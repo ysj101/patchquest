@@ -13,7 +13,7 @@ export default defineConfig({
     environment: 'node',
     // 演習用の機械（本物の Linux）を起動するテスト（*.machine.test.ts）は、CPU を使い切る。ほかのテストと並べると互いの待ち時間を超えるので、
     // ほかのテスト（unit）が終わったあとに、1 ファイルずつ走らせる（E2E の chrome-machine と同じ分け方）。
-    // コミット時のフックは unit だけを走らせる（scripts/test-related.mjs）
+    // コミット時のフック（scripts/test-related.mjs）と pnpm run check は unit だけを走らせる。全件とカバレッジの下限は pnpm run check:ci（PR の CI）
     projects: [
       { extends: true, test: { name: 'unit', include: TESTS.map((glob) => `${glob}.test.ts`), exclude: [...configDefaults.exclude, `**/*${MACHINE_TEST_SUFFIX}`], sequence: { groupOrder: 0 } } },
       { extends: true, test: { name: 'machine', include: TESTS.map((glob) => `${glob}${MACHINE_TEST_SUFFIX}`), fileParallelism: false, sequence: { groupOrder: 1 } } },

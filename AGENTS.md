@@ -4,7 +4,7 @@
 
 ## 完了の条件
 
-- `pnpm run check` がすべて通る（型・lint・依存の境界・新しい重複・未使用コード・ユニットテストとカバレッジ）。
+- `pnpm run check` がすべて通る（型・lint・依存の境界・新しい重複・未使用コード・ユニットテスト）。演習用の機械（本物の Linux）を起動するユニットテストとカバレッジの下限は、手元の負荷と時間を減らすために `check` から外してあり、PR の CI（`pnpm run check:ci`）が全件で確かめる。機械・Linux 端末・機械を使う課題パックを変えたときと、PR の CI がこの部分で落ちたときは、手元でも `pnpm run check:ci` を走らせる。
 - E2E（`pnpm run test:e2e`）と出荷前検証（`pnpm run verify:packs`）は、完了の条件として手元で走らせない。main にマージされたあとに CI で走り、落ちると Issue が自動で作られる。原因を調べるときは、手元で走らせてよい。
 - 課題パックを新しく作る・題材や解き方を変えるときは、実装の前に、学習者に持ち帰ってもらうことと、仕組みをどう理解してもらうかを決める。題材には、独自の仕組みを作らず、広く知られている仕組みを使う。直す操作を教材だけにある設定の切り替えにせず、仕組みは学習者が自分の操作で見られるようにする。手順は [.claude/skills/design-mission/SKILL.md](.claude/skills/design-mission/SKILL.md)。
 - 同じ場合は、実装のあとに、学習者として最初から「解決」まで解いて確かめる。製品ビルドを Chrome で開き、画面に出ている案内だけを頼りに、クリックとキー入力で進める。手順は [.claude/skills/playtest-mission/SKILL.md](.claude/skills/playtest-mission/SKILL.md)。自動テストが通っていても、これを終えるまで完了にしない。試した操作と結果、確かめていないことを報告に書く。教材アプリの画面・コマンドの受け付け方・学習者に見える文だけを変えたときは、これを行わない。
@@ -76,9 +76,9 @@
 
 - テスト名と期待値は日本語で、何を確かめるかが読んで分かるように書く（`tests/unit` の既存のテストに合わせる）。
 - リファクタでは、テストの変更と実装の変更を同じ変更に混ぜない。片方を固定して、もう片方を変える。
-- 画面・Worker・iframe・DOM に触れるコードは E2E（`tests/e2e`）で確かめる（走らせるのは、main へのマージ後の CI）。それ以外はユニットテストで確かめ、カバレッジの下限（`vitest.config.ts`）を下げない。
+- 画面・Worker・iframe・DOM に触れるコードは E2E（`tests/e2e`）で確かめる（走らせるのは、main へのマージ後の CI）。それ以外はユニットテストで確かめ、カバレッジの下限（`vitest.config.ts`。PR の CI が確かめる）を下げない。
 - 演習用の機械（本物の Linux）を起動する E2E には、`MACHINE`（`tests/e2e/fixtures.ts`）の印を付ける。機械は CPU を使い切るので、印のあるテストは、ほかのテストのあとに 1 件ずつ走らせる（手元の `pnpm run test:e2e`。CI は別のジョブに分けて、マージ後に走らせる）。印のないテストが機械を起動すると失敗する。
-- 演習用の機械を起動するユニットテストは、ファイル名を `*.machine.test.ts` にする。コミット時のフック（`.githooks/pre-commit`）は、このテストを走らせない（時間がかかり、ほかの作業と CPU を取り合うと時間切れになるため）。`pnpm run check` と CI は走らせる。印のないテストが機械の配布物を読むと失敗する（`tests/support/machine-assets.ts`）。
+- 演習用の機械を起動するユニットテストは、ファイル名を `*.machine.test.ts` にする。コミット時のフック（`.githooks/pre-commit`）と `pnpm run check` は、このテストを走らせない（時間がかかり、ほかの作業と CPU を取り合うと時間切れになるため）。`pnpm run check:ci`（PR の CI）は、ほかのテストのあとに 1 ファイルずつ走らせる。印のないテストが機械の配布物を読むと失敗する（`tests/support/machine-assets.ts`）。
 - 課題パック固有のテストと検証データは、パックの `missions/<課題>/__tests__/` に置く（[docs/pack-authoring.md](docs/pack-authoring.md) §7）。全パック共通の出荷前検証（全 seed・対策の `expected`）で確かめられることは、パックごとに書かない。
 
 ## 報告

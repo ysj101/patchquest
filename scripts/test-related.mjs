@@ -1,7 +1,7 @@
 // pre-commit 用：stage したファイルに関係するユニットテストだけを走らせる。import をたどれない変更のときは、全件を走らせる。
 // 演習用の機械（本物の Linux）を起動するテスト（*.machine.test.ts）は、どちらの場合も走らせない。1 件に数十秒〜数分かかり、
 // ほかの作業と CPU を取り合うと時間切れになって、コミットできなくなる（Issue #255）。
-// 全体（機械を起動するテストを含む）は `pnpm run check` と CI で確かめる。使い方：git diff --cached --name-only --no-renames -z | node scripts/test-related.mjs
+// 機械を起動しないテストの全体は `pnpm run check`、機械を起動するテストとカバレッジの下限は CI（`pnpm run check:ci`）で確かめる。使い方：git diff --cached --name-only --no-renames -z | node scripts/test-related.mjs
 // （削除したファイルも受け取る。削除したものは vitest に渡さず、テストが読むファイルかどうかの判断にだけ使う）
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
