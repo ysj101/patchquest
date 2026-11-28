@@ -34,6 +34,7 @@ export const cspPack: MissionPack = {
     id: 'csp',
     version: '1.0.0',
     kind: 'mission',
+    release: 'beta',
     title: '書きこまれたスクリプトを、ブラウザに止めさせる',
     summary:
       '掲示板のコメントに書きこまれたスクリプトが、開いた人の画面で動いています。ページの応答に Content-Security-Policy というヘッダを付けて、ブラウザに止めさせます。ページは本物の HTTP 応答として開きます。',

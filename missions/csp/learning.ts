@@ -63,16 +63,16 @@ export const HINTS: HintDef[] = [
   },
   {
     level: 2,
-    text: "Content-Security-Policy の script-src は、動かしてよいスクリプトの場所を決める指定です。場所を決めると、ブラウザは、ページの中に直接書かれたスクリプトを動かさなくなります。'unsafe-inline' と書いたときだけ、動かします。",
+    text: "CSP の `script-src` は、動かしてよいスクリプトの場所を決める指定です。場所を決めると、ブラウザは、ページの中に直接書かれたスクリプトを動かさなくなります。`'unsafe-inline'` と書いたときだけ、動かします。",
   },
   {
     level: 3,
-    text: "表示する利用者を admin に切り替え、応答ヘッダの設定を開きます。Content-Security-Policy の欄に script-src 'self' と入れて保存します。'self' は「ページと同じ場所のファイル」という意味です。'unsafe-inline' は足しません。",
+    text: "`Content-Security-Policy` の欄に `script-src 'self'` と入れて保存します。`'self'` は「ページと同じ場所のファイル」という意味です。`'unsafe-inline'` は足しません。",
   },
 ];
 
 export const SOLUTION =
-  "表示する利用者を admin に切り替え、掲示板の「管理：応答ヘッダの設定」を開きます。Content-Security-Policy の欄に script-src 'self' と入れて保存します。掲示板へ戻ると、コメントのスクリプトは動かず、観測ログに「ブラウザが止めたもの」が出ます。コメントの件数は、今までどおり出ます。script-src 'self' 'unsafe-inline' では、ページの中に書かれたスクリプトも許すので、止まりません。script-src 'none' では、掲示板自身のスクリプトも止まり、件数が出なくなります。";
+  "admin で「管理：応答ヘッダの設定」を開いて入れます。`script-src 'self' 'unsafe-inline'` では、ページの中に書かれたスクリプトも許すので止まりません。`script-src 'none'` では、掲示板自身のスクリプトも止まり、件数が出なくなります。";
 
 export const TRANSFER_CHECK: TransferQuestion[] = [
   {

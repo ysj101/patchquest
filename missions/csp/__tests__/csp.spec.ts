@@ -1,11 +1,18 @@
 // CSP の課題を、学習者と同じ操作（表示する利用者の切り替え・ページの中のリンクとフォーム）で確かめる。
 // ページは Service Worker が本物の HTTP 応答として配り、スクリプトを動かすか止めるかは Chrome が決める
 import type { Page } from '@playwright/test';
-import { expect, expectBrokenNormalThenReset, expectDefended, preview, startMission, test, testRepair, ticketSeals, verifyResults } from '../../../tests/e2e/fixtures';
+import { expect, expectBrokenNormalThenReset, expectDefended, openHome, preview, showBetaMissions, startMission, test, testRepair, ticketSeals, verifyResults } from '../../../tests/e2e/fixtures';
 
 /** コメントに書きこまれたスクリプトが動いたときに、ページの上に出る知らせ */
 const marker = (page: Page) => preview(page).getByRole('status').filter({ hasText: 'スクリプトが動きました' });
 const count = (page: Page) => preview(page).locator('#count');
+
+/** この課題はベータ版なので、設定で表示を有効にしてから始める（設定はブラウザに残り、一覧を開き直しても有効のまま） */
+async function startCsp(page: Page): Promise<void> {
+  await openHome(page);
+  await showBetaMissions(page);
+  await startMission(page, 'csp');
+}
 
 /** 管理者として設定のページを開き、Content-Security-Policy の値を保存して、掲示板へ戻る */
 async function savePolicy(page: Page, value: string): Promise<void> {
@@ -19,7 +26,7 @@ async function savePolicy(page: Page, value: string): Promise<void> {
 }
 
 test('掲示板を開くと書きこまれたスクリプトが動き、応答ヘッダに CSP を付けると Chrome が止める', async ({ page }) => {
-  await startMission(page, 'csp');
+  await startCsp(page);
 
   // 開いただけで、コメントのスクリプトが動く。ページ自身のスクリプトも動き、件数が出る
   await expect(marker(page)).toBeVisible();
@@ -57,7 +64,7 @@ test('掲示板を開くと書きこまれたスクリプトが動き、応答�
 });
 
 test('掲示板のページは不透明なオリジンで開き、学習UIの DOM・保存領域に届かない', async ({ page }) => {
-  await startMission(page, 'csp');
+  await startCsp(page);
   const element = page.locator('.preview-slot iframe');
   const frame = await (await element.elementHandle()).contentFrame();
   if (!frame) throw new Error('教材アプリの枠がありません');
