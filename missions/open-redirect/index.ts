@@ -19,6 +19,8 @@ export const openRedirectPack: MissionPack = {
     id: 'open-redirect',
     version: '1.0.0',
     kind: 'mission',
+    // 新しい課題なので、ベータ版で登録する（設定で表示を有効にした人にだけ出る）。全員に出すのは、開発者の指示があってから
+    release: 'beta',
     title: 'サインインのあとの行き先を守る',
     summary: '「本物のポータルのリンクを開いたのに、サインインしたら知らないサイトに移動した」という問い合わせを調べます。サーバが返す行き先を見て、直します。',
     learningObjectives: [

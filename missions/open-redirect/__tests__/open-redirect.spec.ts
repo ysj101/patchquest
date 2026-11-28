@@ -1,7 +1,7 @@
 // ミッション「サインインのあとの行き先を守る」（オープンリダイレクト、Issue #232）。教材アプリの画面とアドレス欄だけで、
 // 外のサイトへの移動を再現し、文字の並びだけを見る対策は不合格、URL として読む対策だけが合格することを確かめる
 import type { Page } from '@playwright/test';
-import { answerTransferCheck, expect, expectSealMatchesVerdict, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {
@@ -10,6 +10,13 @@ const CORRECT_CHOICES: Record<string, string> = {
 };
 
 const FAKE_SITE = 'https://evil.example/login';
+
+/** ベータ版の課題なので、設定で表示を有効にしてから始める */
+async function start(page: Page): Promise<void> {
+  await openHome(page);
+  await showBetaMissions(page);
+  await startMission(page, 'open-redirect');
+}
 const address = (page: Page) => page.getByRole('textbox', { name: 'アドレス' });
 const external = (page: Page) => page.locator('.preview-slot .http-external');
 
@@ -32,7 +39,7 @@ async function signInWithNext(page: Page, next: string): Promise<void> {
 
 test('next の値で外のサイトへ移動させられ、URL として読む対策だけが合格する', async ({ page }) => {
   test.setTimeout(120_000);
-  await startMission(page, 'open-redirect');
+  await start(page);
   const app = preview(page);
 
   // ふだんの使い方：サインインせずにお知らせを開くと、もとのページを next に入れてサインインの画面へ移動し、サインインすると戻る
@@ -90,7 +97,7 @@ test('next の値で外のサイトへ移動させられ、URL として読む�
 });
 
 test('アドレス欄は教材アプリの中のパスだけを開き、キーボードでも開ける', async ({ page }) => {
-  await startMission(page, 'open-redirect');
+  await start(page);
   const app = preview(page);
 
   // 外のアドレスや、パスでない値は開かずに、入れ方を知らせる

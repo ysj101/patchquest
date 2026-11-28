@@ -1,11 +1,18 @@
 // 画面を HTTP 応答として出す教材アプリ（必要機能 http、Issue #232）。Service Worker が返す応答を Chrome が本物の HTTP 応答として扱うことと、
 // 枠の中の文書が学習UI・保存領域・外部へ届かないこと（spec §14）を、製品の課題（open-redirect）の画面で確かめる
 import type { Frame, Page, Response } from '@playwright/test';
-import { expect, preview, startMission, test } from './fixtures';
+import { expect, openHome, preview, showBetaMissions, startMission, test } from './fixtures';
 
 const address = (page: Page) => page.getByRole('textbox', { name: 'アドレス' });
 /** 教材アプリの置き場所（インスタンスごとのパス） */
 const MOUNT = /^\/assets\/http\/[a-z0-9]+/;
+
+/** open-redirect はベータ版の課題なので、設定で表示を有効にしてから始める */
+async function start(page: Page): Promise<void> {
+  await openHome(page);
+  await showBetaMissions(page);
+  await startMission(page, 'open-redirect');
+}
 
 async function appFrame(page: Page): Promise<Frame> {
   const frame = await (await page.locator('.preview-slot iframe').elementHandle()).contentFrame();
@@ -34,7 +41,7 @@ function summarize(response: Response) {
 }
 
 test('Service Worker が返した応答は、Chrome の開発者ツールの経路（DevTools プロトコル）で、ステータスとヘッダを持つ本物の応答として見える', async ({ page }) => {
-  await startMission(page, 'open-redirect');
+  await start(page);
   await expect(preview(page).getByRole('heading', { name: 'お知らせ' })).toBeVisible();
   // 枠の中の文書は別のプロセスで動くので、Playwright が枠ごとに DevTools プロトコルから受け取った応答を集める
   const responses: Response[] = [];
@@ -73,7 +80,7 @@ test('Service Worker が返した応答は、Chrome の開発者ツールの経�
 });
 
 test('隔離：枠の中の文書は不透明なオリジンになり、学習UIの DOM・保存領域に届かない。枠の中でスクリプトは動かない', async ({ page }) => {
-  await startMission(page, 'open-redirect');
+  await start(page);
   // 枠に sandbox 属性は付けていない（付けると Service Worker を通らない）。隔離は応答のヘッダが担う
   await expect(page.locator('.preview-slot iframe')).not.toHaveAttribute('sandbox');
   await expect(preview(page).getByRole('heading', { name: 'お知らせ' })).toBeVisible();
@@ -121,7 +128,7 @@ test('隔離：枠の中の文書は不透明なオリジンになり、学習UI
 });
 
 test('外のサイトへ移動させる応答に、ブラウザは従おうとするが、通信は起きない（学習UIの CSP が止める）', async ({ page, externalRequests }) => {
-  await startMission(page, 'open-redirect');
+  await start(page);
   const blocked: string[] = [];
   page.on('console', (message) => {
     if (message.text().includes('frame-src')) blocked.push(message.text());
@@ -136,7 +143,7 @@ test('外のサイトへ移動させる応答に、ブラウザは従おうと�
 });
 
 test('Service Worker が止まっても、次の操作で起動し直して続けられる（状態は Service Worker に置いていない）', async ({ page }) => {
-  await startMission(page, 'open-redirect');
+  await start(page);
   await signIn(page, '/');
   await expect(preview(page).getByRole('button', { name: 'サインアウト' })).toBeVisible();
 
@@ -151,7 +158,7 @@ test('Service Worker が止まっても、次の操作で起動し直して続�
 });
 
 test('画面を隔離 iframe に描く課題と、HTTP 応答として出す課題を行き来しても、それぞれの枠で開く', async ({ page }) => {
-  await startMission(page, 'open-redirect');
+  await start(page);
   await expect(preview(page).getByRole('heading', { name: 'お知らせ' })).toBeVisible();
 
   await page.getByRole('button', { name: /課題一覧へ戻る$/ }).first().click();
