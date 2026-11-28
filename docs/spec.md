@@ -321,7 +321,7 @@ PWAのインストールや公開サイトのオフラインキャッシュはMV
 | missions/idor/ | IDORパック |
 | missions/stored-xss/ | 保存型XSSパック |
 | missions/sqli/ | SQLインジェクションパック |
-| missions/xxe/ | XXEパック（MVP 後の拡張） |
+| missions/xxe/ | XXEパック（MVP 後の拡張。ベータ版） |
 | catalog/ | 同梱パックの登録 |
 | tests/ | 契約、隔離、ブラウザ操作の受入検証 |
 

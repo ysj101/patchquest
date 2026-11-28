@@ -2,7 +2,7 @@
 // 通信の API を塞いだ Worker の中の libxml2 で、外部実体が指すサーバのファイル（架空）の中身がメモに入り、
 // 外部実体の読み込みを禁じるオプションを足したときだけ合格する。ネットワークだけを禁じても不合格、取り込みを止めると正常系が壊れる
 import type { Page } from '@playwright/test';
-import { answerTransferCheck, expect, expectSealMatchesVerdict, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {
@@ -33,6 +33,9 @@ function importPointingAt(page: Page, path: string) {
 
 test('外部実体でサーバのファイルがメモに入り、外部実体の読み込みを禁じるオプションだけが合格する', async ({ page }) => {
   test.setTimeout(120_000);
+  // ベータ版の課題なので、設定で表示を有効にしてから始める
+  await openHome(page);
+  await showBetaMissions(page);
   await startMission(page, 'xxe');
   const app = preview(page);
 

@@ -26,6 +26,7 @@ export const xxePack: MissionPack = {
     id: 'xxe',
     version: '1.0.0',
     kind: 'mission',
+    release: 'beta',
     title: 'XML の取り込みで、サーバのファイルが混ざるのを防ぐ',
     estimatedMinutes: 15,
     vulnerability: {
