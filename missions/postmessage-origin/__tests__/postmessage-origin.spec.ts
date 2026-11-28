@@ -3,7 +3,7 @@
 // 広告のメッセージでスタンプが書き込まれることを再現し、オリジンが "null" かの確かめでは不合格、すべて捨てると正常系が壊れ、
 // 送り主の窓の確かめで合格する。埋め込んだページは、画面・学習UI・となりの枠に届かない（docs/poc/postmessage-origin.md）
 import type { FrameLocator, Page } from '@playwright/test';
-import { answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { answerTransferCheck, enterWorkbench, expect, expectSealMatchesVerdict, openHome, openMission, preview, showBetaMissions, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {
@@ -15,6 +15,17 @@ const picker = (app: FrameLocator) => app.frameLocator('iframe[title="スタン�
 const ad = (app: FrameLocator) => app.frameLocator('iframe[title="広告"]');
 const written = (app: FrameLocator) => app.getByRole('list', { name: 'この画面で書き込んだスタンプ' }).getByRole('listitem');
 const log = (page: Page) => page.locator('.log-entry');
+
+/** この課題はベータ版。設定で表示を有効にしてから、一覧のカードで始めて作業台に入る */
+async function startBetaMission(page: Page): Promise<void> {
+  await openHome(page);
+  // 既定では、一覧に出ない
+  await expect(page.locator('[data-mission="postmessage-origin"]')).toHaveCount(0);
+  await showBetaMissions(page);
+  await expect(page.locator('[data-mission="postmessage-origin"]').getByRole('heading', { name: 'スタンプが勝手に付くのを防ぐ' })).toBeVisible();
+  await openMission(page, 'postmessage-origin');
+  await enterWorkbench(page);
+}
 
 /** 教材アプリの「共有ページ」から「スタンプを送る」画面を開く */
 async function openStampScreen(app: FrameLocator): Promise<void> {
@@ -35,9 +46,7 @@ async function reopenStampScreen(page: Page): Promise<FrameLocator> {
 
 test('広告のページが送ったメッセージでスタンプが書き込まれ、送り主の窓の確かめだけが合格する', async ({ page }) => {
   test.setTimeout(180_000);
-  await openHome(page);
-  await expect(page.locator('[data-mission="postmessage-origin"]').getByRole('heading', { name: 'スタンプが勝手に付くのを防ぐ' })).toBeVisible();
-  await startMission(page, 'postmessage-origin');
+  await startBetaMission(page);
   let app = preview(page);
   await page.getByRole('radio', { name: /^carol/ }).check();
   await expect(app.getByText('carol さんとしてログイン中')).toBeVisible();
@@ -107,7 +116,7 @@ test('広告のページが送ったメッセージでスタンプが書き込�
 });
 
 test('教材アプリの画面が埋め込んだページは、画面・学習UI・となりの枠に届かず、学習UIとの通信路にも割り込めない', async ({ page }) => {
-  await startMission(page, 'postmessage-origin');
+  await startBetaMission(page);
   const app = preview(page);
   await openStampScreen(app);
   const hostUrl = page.url();

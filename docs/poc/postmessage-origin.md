@@ -80,4 +80,4 @@ Issue #235。窓どうしの通信（`postMessage`）で送信元を確かめな
 
 - `runtimes/browser`：`AppModule.embeds`（埋め込みページ）、`ViewContext.embedSrc`（その URL）、`embed.ts`（`#` 以降の組み立てと読み取り）、プレビューの CSP の `frame-src 'self'`。
 - `apps/memo`（1.4.0）：「スタンプを送る」画面（`stamp-view.ts`）、交換点 `stamp.message.accept`、観測イベント `message.received`。
-- `missions/postmessage-origin`：課題パック。
+- `missions/postmessage-origin`：課題パック。ベータ版（`release: 'beta'`）で登録する。設定で「ベータ版の課題を表示する」を有効にした人にだけ出る。

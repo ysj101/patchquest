@@ -30,6 +30,7 @@ export const postmessageOriginPack: MissionPack = {
     id: 'postmessage-origin',
     version: '1.0.0',
     kind: 'mission',
+    release: 'beta',
     title: 'スタンプが勝手に付くのを防ぐ',
     summary:
       '押していないスタンプが、自分の名前で書き込まれたという問い合わせを調べます。ほかのページから届いたメッセージを、送り主を確かめてから使うように直します。',
