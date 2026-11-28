@@ -2,7 +2,7 @@
 // 中身の名前を書き換えて送ると他人のメモが返って再現になる。署名が付いているかを見るだけでは不合格、
 // すべて断ると正常系が壊れ、鍵で署名を計算し直して比べると合格する。通信・保存の API を塞いだ Worker の中で、WebCrypto の署名と検証が動くことも兼ねて確かめる
 import type { Page } from '@playwright/test';
-import { answerTransferCheck, expect, expectDefended, expectSealMatchesVerdict, openHome, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { answerTransferCheck, expect, expectDefended, expectSealMatchesVerdict, openHome, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {
@@ -18,7 +18,7 @@ async function issueToken(page: Page): Promise<void> {
   const app = preview(page);
   await app.getByRole('button', { name: 'ログイントークン' }).click();
   await app.getByRole('button', { name: 'トークンを発行する' }).click();
-  // 負荷の高い環境では、発行（署名の計算を待つ応答）と描画が、expect の既定の 5 秒を超えることがある
+  // 負荷の高い端末（ロードアベレージ 100 超）で 1 回、ここで expect の既定の 5 秒を超えた。原因は特定できていないので、長めに待つ
   await expect(app.getByRole('heading', { name: '送るトークン' })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -31,8 +31,11 @@ async function sendAs(page: Page, name: string): Promise<void> {
 
 test('トークンの中身を書き換えて他人のメモを取り出し、署名を計算し直して比べる対策だけが合格する', async ({ page }) => {
   test.setTimeout(120_000);
+  // ベータ版の課題なので、設定で表示を有効にしてから始める
   await openHome(page);
-  await expect(page.locator('[data-mission="jwt-signature"]').getByRole('heading', { name: '書き換えたトークンを断る' })).toBeVisible();
+  await expect(page.locator('[data-mission="jwt-signature"]')).toHaveCount(0);
+  await showBetaMissions(page);
+  await expect(page.getByRole('article', { name: /書き換えたトークンを断る\s*ベータ版$/ })).toBeVisible();
   await startMission(page, 'jwt-signature');
   const app = preview(page);
   await page.getByRole('radio', { name: /^bob/ }).check();
@@ -88,6 +91,8 @@ test('トークンの中身を書き換えて他人のメモを取り出し、�
 });
 
 test('ログインしていないと、ログイントークンの画面は開かない', async ({ page }) => {
+  await openHome(page);
+  await showBetaMissions(page);
   await startMission(page, 'jwt-signature');
   await page.getByRole('radio', { name: /未ログイン/ }).check();
   await expect(preview(page).getByText('ログインしていません。')).toBeVisible();

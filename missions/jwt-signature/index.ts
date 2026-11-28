@@ -26,6 +26,8 @@ export const jwtSignaturePack: MissionPack = {
     id: 'jwt-signature',
     version: '1.0.0',
     kind: 'mission',
+    // 新しい課題はベータ版で登録する（AGENTS.md）。全員に出すのは、開発者の指示があってから
+    release: 'beta',
     title: '書き換えたトークンを断る',
     summary:
       'ログイントークンの中身を書き換えると、他人のメモが取り出せるという問い合わせを調べます。トークンを分けて中身を読み、書き換えたものを見分けられるように直します。',
