@@ -145,7 +145,7 @@ export class ExerciseView {
     fill(this.goal, h('dt', {}, '守るもの'), h('dd', {}, story.protectedAssets.join('／')), h('dt', {}, '壊さないこと'), h('dd', {}, story.normalUse.join('／')));
     fill(
       this.briefing,
-      h('h2', { id: 'briefing-title' }, h('span', { class: 'eyebrow', 'aria-hidden': true }, 'SECURITY ALERT'), 'セキュリティ警報'),
+      h('h2', { id: 'briefing-title', class: 'eyebrow' }, 'SECURITY ALERT'),
       story.requester ? requesterVoice({ ...story.requester, text: story.incident }, 'incident') : h('p', { class: 'incident' }, story.incident),
       h('h3', {}, '依頼'),
       h('p', { class: 'briefing-goal' }, story.goal),
