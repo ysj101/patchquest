@@ -1,14 +1,23 @@
 import { resolve } from 'node:path';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
+import { MACHINE_TEST_SUFFIX } from './scripts/test-related.mjs';
+
+// 共通のテストと、課題パックの固有テスト（missions/<課題>/__tests__）
+const TESTS = ['tests/unit/**/*', 'missions/*/__tests__/**/*'];
 
 export default defineConfig({
   resolve: {
     alias: { '@catalog': resolve('tests/support/catalog.ts') },
   },
   test: {
-    // 共通のテストと、課題パックの固有テスト（missions/<課題>/__tests__）
-    include: ['tests/unit/**/*.test.ts', 'missions/*/__tests__/**/*.test.ts'],
     environment: 'node',
+    // 演習用の機械（本物の Linux）を起動するテスト（*.machine.test.ts）は、CPU を使い切る。ほかのテストと並べると互いの待ち時間を超えるので、
+    // ほかのテスト（unit）が終わったあとに、1 ファイルずつ走らせる（E2E の chrome-machine と同じ分け方）。
+    // コミット時のフック（scripts/test-related.mjs）と pnpm run check は unit だけを走らせる。全件とカバレッジの下限は pnpm run check:ci（PR の CI）
+    projects: [
+      { extends: true, test: { name: 'unit', include: TESTS.map((glob) => `${glob}.test.ts`), exclude: [...configDefaults.exclude, `**/*${MACHINE_TEST_SUFFIX}`], sequence: { groupOrder: 0 } } },
+      { extends: true, test: { name: 'machine', include: TESTS.map((glob) => `${glob}${MACHINE_TEST_SUFFIX}`), fileParallelism: false, sequence: { groupOrder: 1 } } },
+    ],
     // 演習用の機械（本物の Linux）の配布物を、テストの前に用意する
     globalSetup: ['tests/support/machine-setup.ts'],
     coverage: {
