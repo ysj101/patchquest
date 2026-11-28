@@ -1,4 +1,5 @@
-# CI。push（main）と PR ごとに、品質ゲート（pnpm run check：型・lint・重複・未使用コード・ユニットテストとカバレッジ）と
+# CI。push（main）と PR ごとに、品質ゲート（pnpm run check:ci：型・lint・重複・未使用コード・ユニットテスト全件とカバレッジ。手元の pnpm run check が
+# 走らせない、演習用の機械を起動するテストとカバレッジの下限は、ここで確かめる）と
 # ビルド（DOM 安全性・依存の境界・外部参照の検査を含む）、配布物の確認を行う。PR で走るのはこの 2 つだけ。
 # Chrome の E2E とパックの出荷前検証は時間がかかるので、main へのマージ後（push）にだけ走らせる。本物の Linux を動かす「機械」を使う
 # テストは CPU を使い切るので同じ機械の上では並べられない（Issue #173）。そこで別のランナーに分けて並べる：
@@ -66,7 +67,7 @@ jobs:
         with:
           sarif_file: report/jscpd-report.sarif
           category: jscpd
-      - run: pnpm run check
+      - run: pnpm run check:ci
       - run: pnpm run build
 
   e2e:
