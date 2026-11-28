@@ -1,6 +1,8 @@
-// pre-commit で走らせるテストの選び方（scripts/test-related.mjs）。import をたどれない変更は全件に戻し、削除したファイルは vitest に渡さない
+// pre-commit で走らせるテストの選び方（scripts/test-related.mjs）。import をたどれない変更は全件に戻し、削除したファイルは vitest に渡さない。
+// 機械を起動するテスト（*.machine.test.ts）は、フックでは走らせない
 import { describe, expect, it } from 'vitest';
-import { selectTests } from '../../scripts/test-related.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { isMachineTest, selectTests } from '../../scripts/test-related.mjs';
 
 const everything = () => true;
 
@@ -33,5 +35,33 @@ describe('pre-commit で走らせるテストの選び方', () => {
 
   it('変更がなければ、走らせるテストはない', () => {
     expect(selectTests([], everything)).toEqual({ all: false, files: [] });
+  });
+});
+
+describe('機械を起動するテストの印', () => {
+  it('ファイル名が .machine.test.ts で終わるものだけを、機械を起動するテストとして扱う', () => {
+    expect(isMachineTest('tests/unit/linux-app.machine.test.ts')).toBe(true);
+    expect(isMachineTest('/abs/path/missions/x/__tests__/x.machine.test.ts')).toBe(true);
+    expect(isMachineTest('tests/unit/orchestrator-machine.test.ts')).toBe(false);
+    expect(isMachineTest('tests/unit/machine.test.ts')).toBe(false);
+  });
+
+  it('pre-commit は、全件のときも関係するテストだけのときも、印のあるテストを vitest から外す', () => {
+    const source = readFileSync('scripts/test-related.mjs', 'utf8');
+    const runs = source.split('\n').filter((line) => line.includes('return runVitest(['));
+    expect(runs).toHaveLength(2);
+    expect(runs.filter((line) => !line.includes('...WITHOUT_MACHINE'))).toEqual([]);
+    expect(source).toContain("const WITHOUT_MACHINE = ['--project', 'unit'];");
+  });
+
+  it('印のあるテストは project「machine」、それ以外は「unit」に入り、どのテストもどちらか一方で走る', async () => {
+    const { default: config } = await import('../../vitest.config');
+    const projects = (config.test?.projects ?? []).map((project) => (typeof project === 'object' && 'test' in project ? project.test : undefined));
+    expect(projects.map((project) => project?.name)).toEqual(['unit', 'machine']);
+    const [unit, machine] = projects;
+    expect(unit?.exclude).toContain('**/*.machine.test.ts');
+    expect(machine?.include).toEqual(['tests/unit/**/*.machine.test.ts', 'missions/*/__tests__/**/*.machine.test.ts']);
+    expect(machine?.fileParallelism, '機械を起動するテストは 1 ファイルずつ').toBe(false);
+    expect(readdirSync('tests/unit').filter(isMachineTest)).not.toEqual([]);
   });
 });
