@@ -33,6 +33,8 @@ export const redosPack: MissionPack = {
     id: 'redos',
     version: '1.0.0',
     kind: 'mission',
+    // 新しい課題はベータ版で登録する。全員に出す（stable）のは、開発者の指示があってから（AGENTS.md）
+    release: 'beta',
     title: '終わらない入力チェックを直す',
     estimatedMinutes: 15,
     vulnerability: {

@@ -2,7 +2,7 @@
 // 正規表現エンジン PCRE2（WASM）の照合が処理の上限に達して打ち切られる。正規表現を書き直す対策だけが合格し、
 // 縮める・打ち切りを通す・変更を止める、は合格しない。合否は経過時間ではなく、エンジンが上限に達したかどうかで決まる
 import type { Locator, Page } from '@playwright/test';
-import { answerTransferCheck, expect, expectSealMatchesVerdict, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith, openHome } from '../../../tests/e2e/fixtures';
+import { answerTransferCheck, expect, expectSealMatchesVerdict, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith, openHome } from '../../../tests/e2e/fixtures';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {
@@ -40,6 +40,9 @@ async function sendRegistered(page: Page, label: string, status: number): Promis
 test('入れ子のくり返しで照合が打ち切られ、正規表現の書き直しだけが合格する', async ({ page }) => {
   test.setTimeout(180_000);
   await openHome(page);
+  // ベータ版の課題なので、設定で表示を有効にするまで一覧に出ない
+  await expect(page.locator('[data-mission="redos"]')).toHaveCount(0);
+  await showBetaMissions(page);
   await expect(page.locator('[data-mission="redos"]').getByRole('heading', { name: '終わらない入力チェックを直す' })).toBeVisible();
   await startMission(page, 'redos');
   const app = preview(page);

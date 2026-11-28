@@ -321,7 +321,7 @@ PWAのインストールや公開サイトのオフラインキャッシュはMV
 | missions/idor/ | IDORパック |
 | missions/stored-xss/ | 保存型XSSパック |
 | missions/sqli/ | SQLインジェクションパック |
-| missions/redos/ | ReDoSパック（MVP 後の拡張） |
+| missions/redos/ | ReDoSパック（MVP 後の拡張。ベータ版） |
 | vendor/ | リポジトリに入れてある、ビルド済みの同梱物（PCRE2） |
 | catalog/ | 同梱パックの登録 |
 | tests/ | 契約、隔離、ブラウザ操作の受入検証 |
