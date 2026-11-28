@@ -406,3 +406,10 @@ export async function enterAndReproduce(page: Page): Promise<string> {
   await reproduceNoteLeak(page);
   return ticket;
 }
+
+/** 設定で「ベータ版の課題を表示する」を有効にする。ベータ版の課題を開く E2E の最初に呼ぶ */
+export async function showBetaMissions(page: Page): Promise<void> {
+  await settingsButton(page).click();
+  await page.getByRole('dialog', { name: '設定' }).getByRole('checkbox', { name: 'ベータ版の課題を表示する' }).check();
+  await page.getByRole('button', { name: '閉じる', exact: true }).click();
+}

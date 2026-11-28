@@ -1,8 +1,8 @@
-// ミッション「消した鍵を、使えなくする」。カタログに登録しただけで一覧に出て、ターミナルで git の履歴から消したはずの鍵を取り出して再現する。
+// ミッション「消した鍵を、使えなくする」（ベータ版）。カタログに登録し、設定でベータ版の表示を有効にすると一覧に出て、ターミナルで git の履歴から消したはずの鍵を取り出して再現する。
 // 取り出した鍵の指紋が、ログインを許す鍵の一覧にあることを確かめる。新しい鍵を足すだけでは不合格、登録を空にすると正常系の失敗で不合格（A05）、
 // 鍵を作り直して登録を入れ替えると合格する（A04）
 import type { Page } from '@playwright/test';
-import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectStillVulnerableThenReset, guideCodes, loginToTerminal, openHome, repairPanel, terminalInput, terminalOutput, test, testRepair, ticketSeals as seals, typeCommand } from '../../../tests/e2e/fixtures';
+import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectStillVulnerableThenReset, guideCodes, loginToTerminal, openHome, repairPanel, showBetaMissions, terminalInput, terminalOutput, test, testRepair, ticketSeals as seals, typeCommand } from '../../../tests/e2e/fixtures';
 
 const CORRECT_CHOICES: Record<string, string> = {
   'api-key-deleted-cause': '前のコミットに API キーが残っていて、リポジトリを見られる人はだれでも取り出して使える',
@@ -23,6 +23,8 @@ test('履歴から消したはずの鍵を取り出して再現し、新しい�
   // 本物の Linux を起動し、検証のたびに機械の中でコマンドを実行するので、時間がかかる
   test.setTimeout(300_000);
   await openHome(page);
+  // ベータ版の課題なので、設定で表示を有効にしてから始める
+  await showBetaMissions(page);
   const card = page.locator('[data-mission="leaked-key"]');
   await expect(card.getByRole('heading', { name: '消した鍵を、使えなくする' })).toBeVisible();
   await expect(card).toContainText('履歴に残った鍵');

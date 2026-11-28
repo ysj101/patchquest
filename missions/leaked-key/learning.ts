@@ -77,13 +77,13 @@ export const REPAIR_GUIDE: ApproachDef = {
 
 /** ヒントと解法は短く書く（ヒント 1 件 120 文字・解法 160 文字まで）。カードに書いた手順はくり返さない */
 export const HINTS: HintDef[] = [
-  { level: 1, text: 'ファイルを消すコミットを足しても、前のコミットは変わりません。鍵を消したコミットを git show で開くと、消したはずの中身が、- の付いた行として残っています。' },
-  { level: 2, text: '鍵を足したコミットから取り出した鍵の指紋と、authorized_keys に登録されている鍵の指紋を、ssh-keygen -lf で出して見くらべます。同じなら、取り出した鍵でいまもログインできます。' },
-  { level: 3, text: 'admin に替えて、新しい鍵 ~/new_deploy_key を作ります。cat ~/new_deploy_key.pub | sudo tee /home/deploy/.ssh/authorized_keys で登録を入れ替えます。' },
+  { level: 1, text: 'ファイルを消すコミットを足しても、前のコミットは変わりません。鍵を消したコミットを `git show` で開くと、消したはずの中身が、`-` の付いた行として残っています。' },
+  { level: 2, text: '鍵を足したコミットから取り出した鍵の指紋と、`authorized_keys` に登録されている鍵の指紋を、`ssh-keygen -lf` で出して見くらべます。同じなら、取り出した鍵でいまもログインできます。' },
+  { level: 3, text: 'admin に替え、鍵 `~/new_deploy_key` を作り、`cat ~/new_deploy_key.pub | sudo tee /home/deploy/.ssh/authorized_keys` で登録を入れ替えます。' },
 ];
 
 export const SOLUTION =
-  '登録を新しい公開鍵に入れ替えると、履歴に残った鍵ではログインできなくなります。sudo tee -a で足すだけでは、古い鍵の登録が残ります。履歴から消すだけでも足りません。すでに取り出された鍵は、登録がある限り使えます。登録を空にすると、デプロイが止まります。';
+  '登録を新しい公開鍵に入れ替えると、履歴に残った鍵ではログインできなくなります。`sudo tee -a` で足すだけでは、古い鍵の登録が残ります。履歴から消すだけでも足りません。すでに取り出された鍵は、登録がある限り使えます。登録を空にすると、デプロイが止まります。';
 
 export const TRANSFER_CHECK: TransferQuestion[] = [
   {

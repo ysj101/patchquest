@@ -15,6 +15,8 @@ export const leakedKeyPack: MissionPack = {
     id: 'leaked-key',
     version: '1.0.0',
     kind: 'mission',
+    // 新しい課題なので、ベータ版にする。設定で表示を有効にした人にだけ出る（AGENTS.md「新しい課題はベータ版にする」）
+    release: 'beta',
     title: '消した鍵を、使えなくする',
     summary:
       '秘密の鍵をまちがってコミットし、あとから消したリポジトリを調べます。git の履歴から鍵を取り出せること、その鍵がまだ使えることを確かめて、鍵を作り直します。端末の中では、本物の Linux と本物の git が動きます。',

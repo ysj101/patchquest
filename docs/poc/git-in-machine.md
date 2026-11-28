@@ -22,7 +22,7 @@ Issue #230。課題「git の履歴に残った秘密の鍵」のために、演
 | ブラウザ | Google Chrome 158.0.8127.37（Playwright の `channel` で起動） |
 | Node.js | 24.19.0（ユニットテストと、機械の中でのコマンドの計測） |
 | 機械 | Alpine Linux 3.24.4（x86）、v86 0.5.473。足したもの：`git-2.54.1-r0`・`pcre2-10.49-r0`・`openssh-keygen-10.3_p1-r2`（どれも Alpine Linux v3.24 の `main/x86`） |
-| 再現手順 | 大きさ：`node scripts/build-machine.mjs` のあと `.machine/linux.state.zst` を見る。履歴と状態の変化：`pnpm exec vitest run tests/unit/linux-repo.test.ts`。課題の通し：`pnpm exec vitest run tests/unit/pack-verification.test.ts -t leaked-key`。速さを測ったスクリプトは、リポジトリに入れていない |
+| 再現手順 | 大きさ：`node scripts/build-machine.mjs` のあと `.machine/linux.state.zst` を見る。履歴と状態の変化：`pnpm exec vitest run tests/unit/linux-repo.machine.test.ts`。課題の通し：`pnpm exec vitest run tests/unit/pack-verification.machine.test.ts -t leaked-key`。速さを測ったスクリプトは、リポジトリに入れていない |
 
 ## 結果
 
@@ -99,7 +99,7 @@ Issue #230。課題「git の履歴に残った秘密の鍵」のために、演
 ### 同じ seed から同じ初期状態になるか
 
 - 履歴は、初期データを反映するときに、機械の中の本物の git が作る。コミットの作者・日時・説明・中身を固定した `git fast-import` の入力を、初期データ生成器が組み立てる。
-- 同じ seed で 2 回用意して、`git rev-parse HEAD` が同じ値（seed 7 で `2785f61f3c07ef5d3a5c73c691993af2183a94e0`）になることを、`tests/unit/linux-repo.test.ts` が確かめる。
+- 同じ seed で 2 回用意して、`git rev-parse HEAD` が同じ値（seed 7 で `2785f61f3c07ef5d3a5c73c691993af2183a94e0`）になることを、`tests/unit/linux-repo.machine.test.ts` が確かめる。
 - コミットの作者は管理者の名前（seed で変わる）なので、コミットの番号は seed ごとに違う。課題の文とテストは、番号を使わない（学習者は、`git log --oneline` に出た番号を使う）。
 - 鍵は、機械の中では作らない。`ssh-keygen` は毎回違う鍵を作るので、教材のためだけに作った鍵を初期データに持つ（どこの機械にも登録していない）。学習者が作り直す鍵は、毎回違う。合否は、鍵の値ではなく、履歴に残った鍵の指紋が登録に残っているかで決める。
 
