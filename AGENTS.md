@@ -78,6 +78,7 @@
 - リファクタでは、テストの変更と実装の変更を同じ変更に混ぜない。片方を固定して、もう片方を変える。
 - 画面・Worker・iframe・DOM に触れるコードは E2E（`tests/e2e`）で確かめる（走らせるのは、main へのマージ後の CI）。それ以外はユニットテストで確かめ、カバレッジの下限（`vitest.config.ts`）を下げない。
 - 演習用の機械（本物の Linux）を起動する E2E には、`MACHINE`（`tests/e2e/fixtures.ts`）の印を付ける。機械は CPU を使い切るので、印のあるテストは、ほかのテストのあとに 1 件ずつ走らせる（手元の `pnpm run test:e2e`。CI は別のジョブに分けて、マージ後に走らせる）。印のないテストが機械を起動すると失敗する。
+- 演習用の機械を起動するユニットテストは、ファイル名を `*.machine.test.ts` にする。コミット時のフック（`.githooks/pre-commit`）は、このテストを走らせない（時間がかかり、ほかの作業と CPU を取り合うと時間切れになるため）。`pnpm run check` と CI は走らせる。印のないテストが機械の配布物を読むと失敗する（`tests/support/machine-assets.ts`）。
 - 課題パック固有のテストと検証データは、パックの `missions/<課題>/__tests__/` に置く（[docs/pack-authoring.md](docs/pack-authoring.md) §7）。全パック共通の出荷前検証（全 seed・対策の `expected`）で確かめられることは、パックごとに書かない。
 
 ## 報告

@@ -2,6 +2,7 @@
 # コミット前の品質ゲート。pnpm install の prepare で有効になる。
 # 速さのため lint はキャッシュを使い、重複はこのコミットで増えたものだけを見る。
 # ユニットテストは、stage したファイルに関係するものだけを走らせる（scripts/test-related.mjs。import をたどれない変更は全件）。
+# 演習用の機械（本物の Linux）を起動するテスト（*.machine.test.ts）は、ここでは走らせない（Issue #255）。
 # キャッシュや絞り込みでは他のファイルへの影響を拾えないことがあるので、全体は pnpm run check と CI で確かめる。
 set -e
 pnpm run --silent typecheck
