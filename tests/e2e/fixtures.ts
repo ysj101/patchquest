@@ -383,11 +383,17 @@ export async function reproduceNoteLeak(page: Page): Promise<void> {
   await expect(ticketSeals(page)).toContainText('再現：達成');
 }
 
+/** いまの演習票（挑戦の ID）。画面には出ないので、演習画面の属性から読む */
+export async function attemptOf(page: Page): Promise<string> {
+  const ticket = await page.locator('.exercise').getAttribute('data-attempt');
+  if (!ticket) throw new Error('演習票がありません');
+  return ticket;
+}
+
 /** test-pack の作業台に入り、再現の印を付けて、演習票を返す。一覧で「続きから始める」が出るのは、達成印が 1 つ付いてから */
 export async function enterAndReproduce(page: Page): Promise<string> {
   await enterWorkbench(page);
-  const ticket = await page.locator('.ticket-id').textContent();
-  if (!ticket) throw new Error('演習票がありません');
+  const ticket = await attemptOf(page);
   await page.getByRole('tab', { name: '調査' }).click();
   await reproduceNoteLeak(page);
   return ticket;

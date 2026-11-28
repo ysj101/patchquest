@@ -4,7 +4,7 @@ import { backToList, expect, expectWorkbench, launchButton, openMission, reopenB
 
 const briefing = (page: Page) => page.locator('[data-anchor="briefing"]');
 
-test('初回の事件と依頼、フッターの注意書きと演習票を表示し、Escで閉じて同じiframeのまま読み直せる', async ({ page }) => {
+test('初回の事件と依頼、フッターの注意書きを表示し、Escで閉じて同じiframeのまま読み直せる', async ({ page }) => {
   await openHome(page);
   await openMission(page, 'idor');
   await expect(page.getByRole('heading', { name: 'セキュリティ警報', exact: true })).toBeVisible();
