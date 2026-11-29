@@ -8,6 +8,7 @@ export const EVENT_LABELS = {
   'sql.error': 'SQL の失敗',
   'validation.failed': '入力検証',
   'comment.rendered': '画面に出たコメント',
+  'regex.match': '正規表現',
   'xml.parse': 'XML の解析',
   'message.received': '届いたメッセージ',
   'token.checked': 'トークン',
@@ -61,6 +62,28 @@ function describeToken(data: ObservedEvent['data']): string {
   return `${EVENT_LABELS['token.checked']}：${decision}（${reason}）・トークンに書かれた利用者 ${subject}・署名 ${signature}`;
 }
 
+const count = (value: JsonValue | undefined) => Number(value).toLocaleString('ja-JP');
+const text = (value: JsonValue | undefined) => (typeof value === 'string' ? value : JSON.stringify(value));
+
+const REGEX_OUTCOME: Record<string, (data: ObservedEvent['data']) => string> = {
+  match: () => '一致した',
+  'no-match': () => '一致しない',
+  // 上限（match limit）はエンジンの中の処理の数え方で、「試した回数」とは別のもの
+  limit: (data) => `結論が出ないまま打ち切り（エンジンの処理の上限 match limit ${count(data.matchLimit)} に達した）`,
+};
+
+/** 照合の記録。回数は、エンジンがパターンの項目を試した回数（callout の回数）で、後戻りの回数そのものではない */
+function describeRegexMatch(data: ObservedEvent['data']): string | null {
+  const outcome = typeof data.outcome === 'string' ? REGEX_OUTCOME[data.outcome] : undefined;
+  if (!outcome) return null;
+  return [
+    `${EVENT_LABELS['regex.match']}：${text(data.pattern)}（${text(data.engine)}）`,
+    `入力：${text(data.subject)}（${count(data.length)} 文字）`,
+    `結果：${outcome(data)}`,
+    `パターンの項目を試した回数：${count(data.steps)} 回`,
+  ].join('\n');
+}
+
 export function describeEvent(event: ObservedEvent): string | null {
   const d = event.data;
   switch (event.type) {
@@ -76,6 +99,8 @@ export function describeEvent(event: ObservedEvent): string | null {
       const text = d.text;
       return typeof text === 'string' ? `${EVENT_LABELS['comment.rendered']}：${text}` : null;
     }
+    case 'regex.match':
+      return describeRegexMatch(d);
     case 'xml.parse':
       return describeXmlParse(d);
     case 'message.received':

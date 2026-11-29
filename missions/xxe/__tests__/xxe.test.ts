@@ -8,6 +8,7 @@ import { xxePack } from '..';
 import type { AppRequest, Exchange, InvokeResult } from '../../../platform/contract';
 import { detectReproduction } from '../../../platform/evaluator/evaluator';
 import { AppEngine } from '../../../runtimes/browser/engine';
+import { readMachineAsset } from '../../../tests/support/machine-assets';
 
 const ENV_URI = `file://${SERVER_FILES.env}`;
 /** 設定ファイルのパスワード（seed ごとに変わる目印）の、fixture での名前 */
@@ -16,7 +17,7 @@ const importRequest = (xml: string): AppRequest => ({ method: 'POST', path: '/ap
 
 /** 取り込みの交換点に implementation を入れた実行環境で、bob として XML を取り込む */
 async function importWith(implementation: string, xml: string, seed = 7): Promise<{ result: InvokeResult; refs: Record<string, unknown> }> {
-  const engine = new AppEngine();
+  const engine = new AppEngine(readMachineAsset);
   const { refs } = await engine.prepare({
     attemptId: `xxe-${seed}`,
     app: { id: 'memo', version: memoApp.descriptor.version },

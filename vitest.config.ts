@@ -32,6 +32,7 @@ export default defineConfig({
         'apps/memo/view.ts',
         'apps/memo/stamp-view.ts',
         'apps/memo/token-view.ts',
+        'apps/memo/profile-view.ts',
         'apps/shell/view.ts',
         'apps/shell/editor-view.ts',
         'apps/board/enhance.ts',

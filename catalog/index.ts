@@ -8,6 +8,7 @@ import { idorPack } from '../missions/idor';
 import { jwtSignaturePack } from '../missions/jwt-signature';
 import { onboardingPack } from '../missions/onboarding';
 import { postmessageOriginPack } from '../missions/postmessage-origin';
+import { redosPack } from '../missions/redos';
 import { storedXssPack } from '../missions/stored-xss';
 import { sqliPack } from '../missions/sqli';
 import { sudoMisconfigPack } from '../missions/sudo-misconfig';
@@ -33,5 +34,6 @@ export const catalog: Catalog = {
     unverifiedUpdatePack,
     xxePack,
     postmessageOriginPack,
+    redosPack,
   ],
 };

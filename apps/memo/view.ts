@@ -6,6 +6,7 @@ import { el, sentenceLines } from '../shared/dom';
 import type { PickNeighbors, PrepareTitleInput, RenderComment } from './hooks';
 import { IMPORT_MAX_LENGTH, PLAIN_XML } from './import-xml';
 import { BODY_MAX_LENGTH, COMMENT_MAX_LENGTH, QUERY_MAX_LENGTH } from './model';
+import { profileView } from './profile-view';
 import { closeStampScreen, stampScreen } from './stamp-view';
 import { tokenView } from './token-view';
 
@@ -40,6 +41,7 @@ async function header(root: HTMLElement, ctx: ViewContext): Promise<boolean> {
       linkButton('メモ', () => ctx.navigate('/memos')),
       linkButton('共有ページ', () => ctx.navigate('/pages')),
       linkButton('検索', () => ctx.navigate('/search')),
+      linkButton('表示名', () => ctx.navigate('/profile')),
       linkButton('取り込み', () => ctx.navigate('/import')),
       linkButton('ログイントークン', () => ctx.navigate('/token')),
     ),
@@ -235,8 +237,12 @@ function memoScreen(root: HTMLElement, ctx: ViewContext, id: string, action: str
   return action === 'edit' ? form(root, ctx, id) : detail(root, ctx, id);
 }
 
-/** 取り込み・ログイントークンの画面。ほかの画面のように、メモや共有ページの ID は取らない */
-const SIMPLE_SCREENS: Record<string, (root: HTMLElement, ctx: ViewContext) => void> = { import: importView, token: tokenView };
+/** 取り込み・表示名・ログイントークンの画面。ほかの画面のように、メモや共有ページの ID は取らない */
+const SIMPLE_SCREENS: Record<string, (root: HTMLElement, ctx: ViewContext, params: URLSearchParams) => void> = {
+  import: importView,
+  profile: profileView,
+  token: tokenView,
+};
 
 export async function render(root: HTMLElement, route: string, ctx: ViewContext): Promise<void> {
   // 前の画面が「スタンプを送る」画面なら、メッセージの受け取りをやめる
@@ -248,7 +254,7 @@ export async function render(root: HTMLElement, route: string, ctx: ViewContext)
   if (section === 'pages' && id !== undefined && action === 'stamps') return stampScreen(root, ctx, id, params.get('press'));
   if (section === 'pages') return id === undefined ? pageList(root, ctx) : page(root, ctx, id);
   const simple = section === undefined ? undefined : SIMPLE_SCREENS[section];
-  if (simple) return void simple(root, ctx);
+  if (simple) return void simple(root, ctx, params);
   if (section === 'search') return searchView(root, ctx, params.get('q') ?? '');
   if (section !== 'memos' || id === undefined) return list(root, ctx);
   return memoScreen(root, ctx, id, action);

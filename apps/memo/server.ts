@@ -18,6 +18,7 @@ import {
   type Memo,
   type User,
 } from './model';
+import { changeName } from './profile';
 import { handleToken } from './token';
 
 const UNAUTHENTICATED = json(401, { error: 'ログインが必要です' });
@@ -134,6 +135,7 @@ export function handle(ctx: ServerContext, req: AppRequest): AppResponse | Promi
   if (resource === 'me' && idSegment === undefined && req.method === 'GET') {
     return user ? json(200, { user: { id: user.id, key: user.key, name: user.name } }) : UNAUTHENTICATED;
   }
+  if (resource === 'me' && idSegment === undefined && req.method === 'PUT') return user ? changeName(ctx, req, user) : UNAUTHENTICATED;
   if (resource === 'pages' || resource === 'search' || resource === 'import') {
     if (!user) return UNAUTHENTICATED;
     if (resource === 'import' && idSegment === undefined && req.method === 'POST') return importRequest(ctx, req, user);

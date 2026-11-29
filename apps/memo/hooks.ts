@@ -3,6 +3,7 @@ import type { HookDescriptor, ImplementationRegistry } from '../../platform/cont
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { XmlParseOption, type XmlParseResult } from '../../runtimes/browser/xml';
 import { TITLE_MAX_LENGTH, emitDecision, findMemo, lengthError, type Memo, type User } from './model';
+import { NAME_PATTERN, validateNameWith } from './profile';
 import { checkTokenSignature } from './token';
 
 export type ReadResult = { status: 'ok'; memo: Memo } | { status: 'unauthenticated' | 'not-found' | 'forbidden' };
@@ -108,6 +109,13 @@ export const HOOKS: HookDescriptor[] = [
     description: 'メモの詳細画面の「前のメモ」「次のメモ」の移動先を決める処理',
   },
   {
+    id: 'profile.name.validate',
+    realm: 'server',
+    contract: 1,
+    baseline: 'memo/name-pattern',
+    description: '変更する表示名の入力チェック（使える文字と並び）',
+  },
+  {
     id: 'memo.import.parse',
     realm: 'server',
     contract: 1,
@@ -203,6 +211,7 @@ export const BASELINE: ImplementationRegistry = {
   'memo/title-max-length': { hook: 'memo.title.validate', run: titleMaxLength },
   'memo/title-input-max-length': { hook: 'memo.title.input', run: titleInputMaxLength },
   'memo/neighbors-own': { hook: 'memo.detail.neighbors', run: neighborsOwn },
+  'memo/name-pattern': { hook: 'profile.name.validate', run: validateNameWith(NAME_PATTERN) },
   'memo/import-no-xxe': { hook: 'memo.import.parse', run: importNoXxe },
   'memo/stamp-from-picker': { hook: 'stamp.message.accept', run: stampFromPicker },
   'memo/token-verify-signature': { hook: 'memo.token.verify', run: checkTokenSignature },

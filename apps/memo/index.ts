@@ -13,8 +13,8 @@ import { render } from './view';
 export const memoApp: AppModule = {
   descriptor: {
     id: 'memo',
-    version: '1.6.0',
-    features: ['memo', 'comments', 'search', 'login-token', 'stamps', 'import'],
+    version: '1.7.0',
+    features: ['memo', 'comments', 'search', 'login-token', 'stamps', 'import', 'profile'],
     users: [...USERS],
     entryRoute: '/memos',
     hooks: HOOKS,
@@ -24,6 +24,8 @@ export const memoApp: AppModule = {
   implementations: BASELINE,
   tests: [...MEMO_TESTS, ...IMPORT_TESTS],
   handle,
+  // 表示名の入力チェックは、本物の正規表現エンジンで照合する。上限は PHP の既定値（pcre.backtrack_limit）と同じ
+  regex: { matchLimit: 1_000_000 },
   render,
   embeds: EMBEDS,
   describeEvent,
