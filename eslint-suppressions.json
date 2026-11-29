@@ -295,7 +295,7 @@
       "count": 1
     },
     "id-length": {
-      "count": 4
+      "count": 3
     },
     "sonarjs/post-message": {
       "count": 1
@@ -482,11 +482,6 @@
       "count": 2
     },
     "id-length": {
-      "count": 1
-    }
-  },
-  "tests/e2e/ui-repair.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
