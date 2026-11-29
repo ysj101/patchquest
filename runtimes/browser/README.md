@@ -10,8 +10,9 @@
 | `machine.ts` | 演習用の機械（v86 で動かす本物の Linux）の起動と、シリアル回線越しのやり取り |
 | `sqlite.ts` | SQLite（wasm）のメモリ DB を開く |
 | `protocol.ts` | Host・Worker・プレビューの間で交わすメッセージの型 |
-| `preview/` | 教材アプリの画面を動かす隔離 iframe（`sandbox="allow-scripts"`）。CSP は自身のスクリプトと `pqMarker()` だけをハッシュで許可する |
+| `preview/` | 教材アプリの画面を動かす隔離 iframe（`sandbox="allow-scripts"`）。CSP は自身のスクリプトと `pqMarker()` だけをハッシュで許可する。URL に `#` が付いているときは、教材アプリの画面がさらに埋め込んだページとして動く（枠に開けるのは同じ配信元の文書だけ。[PoC](../../docs/poc/postmessage-origin.md)） |
 | `preview-host.ts` | プレビューとのメッセージを送信元ウィンドウ・スキーマ・runId で照合する |
+| `embed.ts` | 教材アプリの画面が埋め込むページ（`AppModule.embeds`）を指す、URL の `#` 以降の組み立てと読み取り |
 | `registry.ts` | カタログに登録された教材アプリと実装の解決 |
 | `pages/pages-host.ts` | ページを返すアプリ（`pages` を持つアプリ。必要機能 `http-pages`）の Host 側。Service Worker を登録し、その問い合わせを、ページを開いた枠へ渡す。枠は `sandbox` 属性を付けず、開いた回ごとの札（URL の一部）で照合する |
 | `pages/service-worker.ts` | サーバ役の Service Worker（`assets/pages-sw.js`、スコープは `assets/pages/`）。リクエストを Host へ問い合わせ、返ってきた中身を本物の HTTP 応答にする。すべての応答に隔離の CSP（`sandbox allow-scripts allow-forms`）を付ける。状態は持たず、外へは通信しない |
