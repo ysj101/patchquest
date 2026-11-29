@@ -1,6 +1,6 @@
 // 課題へ直接入る URL（#/missions/<課題ID>）と、アドレス欄・戻る・進むが画面と揃うことを確かめる
 import type { Page } from '@playwright/test';
-import { enterAndReproduce, enterWorkbench, expect, openHome, openRecords, test } from './fixtures';
+import { attemptOf, enterAndReproduce, enterWorkbench, expect, openHome, openRecords, test } from './fixtures';
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 const testPack = (page: Page) => page.locator('[data-mission="test-pack"]');
@@ -23,7 +23,7 @@ test('途中の記録がある課題の URL を開くと、続きから始まる
   await page.goto('/#/missions/test-pack');
   await page.reload();
   await enterWorkbench(page);
-  await expect(page.locator('.ticket-id')).toHaveText(ticket);
+  await expect(page.locator('.exercise')).toHaveAttribute('data-attempt', ticket);
 });
 
 test('画面を移るとアドレス欄が変わり、戻る・進むで同じ画面に戻れる', async ({ page }) => {
@@ -48,7 +48,7 @@ test('画面を移るとアドレス欄が変わり、戻る・進むで同じ�
 test('演習中に「本文へ移動」を使っても、演習は続く', async ({ page }) => {
   await page.goto('/#/missions/test-pack');
   await enterWorkbench(page);
-  const ticket = await page.locator('.ticket-id').textContent();
+  const ticket = await attemptOf(page);
   await page.getByRole('link', { name: '本文へ移動' }).focus();
   await page.keyboard.press('Enter');
   // 押した直後は URL がまだ変わっていないことがあるので、変わるまで待つ
@@ -56,7 +56,7 @@ test('演習中に「本文へ移動」を使っても、演習は続く', async
   await page.goBack();
   await expect.poll(() => hashOf(page)).toBe('#/missions/test-pack');
   await expect(page.locator('.exercise')).toBeVisible();
-  await expect(page.locator('.ticket-id')).toHaveText(ticket ?? '');
+  await expect(page.locator('.exercise')).toHaveAttribute('data-attempt', ticket);
 });
 
 test('ない課題の URL は、理由を添えて課題一覧を出す', async ({ page }) => {

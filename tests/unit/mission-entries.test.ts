@@ -1,11 +1,15 @@
 // ベータ版の課題を、設定で表示を有効にしたときだけ一覧・URL・記録ページの対象にし、実績「全課題」には数えないことを確かめる。
-// カタログはテスト用（tests/support/catalog.ts）で、ベータ版は検証用の test-beta と、同梱のベータ版の課題
+// カタログはテスト用（tests/support/catalog.ts）で、ベータ版はテスト専用の test-beta と、同梱のベータ版の課題
 import { describe, expect, it } from 'vitest';
 import { missionEntries, visiblePacks } from '../../platform/ui/mission-entries';
 import { profileOptions } from '../../platform/ui/profile-options';
 import { makeAttempt } from '../support/attempt';
 
 const ids = (showBeta: boolean) => visiblePacks(showBeta).map((pack) => pack.manifest.id);
+const stableIds = () =>
+  visiblePacks(true)
+    .filter((pack) => pack.manifest.release !== 'beta')
+    .map((pack) => pack.manifest.id);
 
 describe('ベータ版の課題の表示', () => {
   it('表示を有効にしていなければ、ベータ版の課題を出さない', () => {
@@ -15,8 +19,7 @@ describe('ベータ版の課題の表示', () => {
   });
 
   it('表示を有効にすると、ベータ版の課題も同梱の順のまま出す', () => {
-    const stable = visiblePacks(true).filter((pack) => pack.manifest.release !== 'beta');
-    expect(stable.map((pack) => pack.manifest.id)).toEqual(ids(false));
+    expect(stableIds()).toEqual(ids(false));
     expect(ids(true)).toContain('test-beta');
   });
 

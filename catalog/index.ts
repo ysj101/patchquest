@@ -1,7 +1,9 @@
 // 同梱する教材アプリと課題パックの登録。パックの追加はここへの登録だけで行い、
 // コアUIに課題 ID の分岐を入れない（spec §11.3）
+import { boardApp } from '../apps/board';
 import { memoApp } from '../apps/memo';
 import { linuxApp } from '../apps/shell/linux';
+import { cspPack } from '../missions/csp';
 import { idorPack } from '../missions/idor';
 import { onboardingPack } from '../missions/onboarding';
 import { redosPack } from '../missions/redos';
@@ -11,7 +13,21 @@ import { sudoMisconfigPack } from '../missions/sudo-misconfig';
 import { unverifiedUpdatePack } from '../missions/unverified-update';
 import type { Catalog } from '../runtimes/browser/app-module';
 
+/** 1 行に 1 つ書く。並びが一覧の順になる（同じ難易度の中では、ここの順） */
 export const catalog: Catalog = {
-  apps: [memoApp, linuxApp],
-  packs: [onboardingPack, idorPack, storedXssPack, sqliPack, sudoMisconfigPack, unverifiedUpdatePack, redosPack],
+  apps: [
+    memoApp,
+    linuxApp,
+    boardApp,
+  ],
+  packs: [
+    onboardingPack,
+    idorPack,
+    storedXssPack,
+    cspPack,
+    sqliPack,
+    sudoMisconfigPack,
+    unverifiedUpdatePack,
+    redosPack,
+  ],
 };
