@@ -4,6 +4,7 @@ import { shellApp } from '../../apps/shell';
 import { catalog as bundled } from '../../catalog';
 import { cspVerification } from '../../missions/csp/__tests__/verification';
 import { idorVerification } from '../../missions/idor/__tests__/verification';
+import { postmessageOriginVerification } from '../../missions/postmessage-origin/__tests__/verification';
 import { jwtSignatureVerification } from '../../missions/jwt-signature/__tests__/verification';
 import { sudoMisconfigVerification } from '../../missions/sudo-misconfig/__tests__/verification';
 import { unverifiedUpdateVerification } from '../../missions/unverified-update/__tests__/verification';
@@ -24,6 +25,7 @@ const verifications: PackVerificationData[] = [
   jwtSignatureVerification,
   sudoMisconfigVerification,
   unverifiedUpdateVerification,
+  postmessageOriginVerification,
   shellTestVerification,
 ];
 
