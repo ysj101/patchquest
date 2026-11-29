@@ -16,7 +16,14 @@ import { testPack } from './test-pack';
 import { shellTestPack, shellTestVerification } from './shell-pack';
 import type { PackVerificationData } from './verification-data';
 
-const verifications: PackVerificationData[] = [idorVerification, cspVerification, sudoMisconfigVerification, unverifiedUpdateVerification, shellTestVerification];
+/** 1 行に 1 つ書く */
+const verifications: PackVerificationData[] = [
+  idorVerification,
+  cspVerification,
+  sudoMisconfigVerification,
+  unverifiedUpdateVerification,
+  shellTestVerification,
+];
 
 /** パックの出荷前検証だけで確かめる対策候補（誤った修正など） */
 export const verificationCandidates = (packId: string): VerificationCandidate[] =>

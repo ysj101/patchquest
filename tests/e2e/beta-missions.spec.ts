@@ -1,5 +1,5 @@
 // ベータ版の課題は、設定で表示を有効にしたときだけ一覧と URL から開けて、一覧では「ベータ版」の札で見分けられることを確かめる。
-// テスト用カタログのベータ版は、テスト専用の test-beta と、同梱の csp
+// 同梱するベータ版の課題が増えても数え直さないよう、件数は、表示を有効にする前の行数と「ベータ版」の札の数から求める（ベータ版のテスト専用パックは test-beta）
 import type { Page } from '@playwright/test';
 import { expect, openHome, preflightHeading, settingsButton, test } from './fixtures';
 
@@ -10,7 +10,7 @@ const notFound = 'URL の課題「test-beta」は見つかりませんでした�
 
 test('設定を変えなければ、ベータ版の課題は一覧に出ず、URL でも開けない', async ({ page }) => {
   await openHome(page);
-  await expect(rows(page)).toHaveCount(9);
+  await expect(rows(page).first()).toBeVisible();
   await expect(betaRow(page)).toHaveCount(0);
   await expect(page.locator('.beta-label')).toHaveCount(0);
   await settingsButton(page).click();
@@ -26,16 +26,21 @@ test('設定を変えなければ、ベータ版の課題は一覧に出ず、UR
 
 test('設定で表示を有効にすると、すぐ一覧に「ベータ版」の札つきで出て、無効に戻すと消える', async ({ page }) => {
   await openHome(page);
+  await expect(rows(page).first()).toBeVisible();
+  const hidden = await rows(page).count();
   await settingsButton(page).click();
   await toggle(page).check();
-  // 設定を開いたまま、後ろの一覧が描き直される
-  await expect(rows(page)).toHaveCount(11);
+  // 設定を開いたまま、後ろの一覧が描き直される。増えた行は、「ベータ版」の札が付いた行と同じ数
+  await expect(betaRow(page)).toBeVisible();
+  const labels = await page.locator('.beta-label').count();
+  expect(labels).toBeGreaterThanOrEqual(1);
+  await expect(rows(page)).toHaveCount(hidden + labels);
   await expect(betaRow(page).locator('.beta-label')).toHaveText('ベータ版');
   await expect(toggle(page)).toBeFocused();
   await page.getByRole('button', { name: '閉じる', exact: true }).click();
   // 札は行の名前に入り、ベータ版でない行には付かない
   await expect(page.getByRole('article', { name: /ベータ版の検証用パック\s*ベータ版$/ })).toBeVisible();
-  await expect(page.locator('.beta-label')).toHaveCount(2);
+  await expect(page.locator('.beta-label')).toHaveCount(labels);
 
   await page.reload();
   await expect(betaRow(page)).toBeVisible({ timeout: 15_000 });
@@ -43,7 +48,7 @@ test('設定で表示を有効にすると、すぐ一覧に「ベータ版」�
   await settingsButton(page).click();
   await toggle(page).uncheck();
   await expect(betaRow(page)).toHaveCount(0);
-  await expect(rows(page)).toHaveCount(9);
+  await expect(rows(page)).toHaveCount(hidden);
 });
 
 test('表示を有効にすると、ベータ版の課題を一覧と URL から始められる', async ({ page }) => {
