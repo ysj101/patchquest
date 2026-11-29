@@ -55,7 +55,11 @@ test('調べ方と操作のしかたは、カードを 1 枚ずつ出し、「�
   // 対策タブの操作のしかたも同じ形。1 枚だけなら、どちらへも送れない
   await page.getByRole('tab', { name: '対策' }).click();
   const guide = page.getByRole('region', { name: '操作のしかた' });
-  expect(await readApproachCards(guide)).toEqual([{ title: '設定ファイルを探す', codes: ['sudo ls /etc/sudoers.d'] }]);
+  expect(await readApproachCards(guide)).toEqual([{ title: '設定ファイルを探す', codes: ['sudo ls /etc/sudoers.d', 'sudo cat ファイルのパス'] }]);
+  // 置き換える部分のあるコマンドは、囲みの記号を出さずに目立たせ、コピーするボタンを付けない
+  await expect(guide.locator('.command-slot')).toHaveText(['ファイルのパス']);
+  await expect(guide.getByText('下線の部分は、自分で調べた値に置き換えて打ちます。')).toBeVisible();
+  await expect(guide.getByRole('button', { name: /^コピー：/ })).toHaveCount(1);
   await expect(guide.getByRole('button', { name: '戻る' })).toBeDisabled();
 });
 

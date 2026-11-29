@@ -344,6 +344,9 @@ h1[tabindex='-1']:focus, h3[tabindex='-1']:focus { outline: none; }
 .approach-commands { display: grid; gap: 4px; }
 .approach-commands li { display: flex; gap: 4px; align-items: stretch; }
 .approach-commands .inline-code { flex: 1; min-width: 0; padding: 6px 10px; overflow-wrap: anywhere; }
+/* 学習者が自分で調べた値に置き換える部分。そのまま打つ部分と見分けられるよう、色と破線の下線を付ける */
+.command-slot { font-style: normal; color: var(--warn); border-bottom: 1px dashed currentColor; }
+.command-slot-hint { font-size: 0.82rem; color: var(--muted); }
 /* コマンドをコピーするボタン。印は 2 枚の紙の重なりを CSS で描き、結果が出ている間は ✓・✕ に替える */
 .copy-command {
   flex: none; width: 34px; min-height: 32px; display: grid; place-items: center; cursor: pointer;

@@ -43,13 +43,13 @@ export const REPAIR_GUIDE: ApproachDef = {
   cards: [
     {
       title: '設定ファイルを探す',
-      commands: ['sudo ls /etc/sudoers.d', 'sudo cat ファイルのパス'],
+      commands: ['sudo ls /etc/sudoers.d', 'sudo cat 〈ファイルのパス〉'],
       observe: 'sudo の設定は、`/etc/sudoers` と、`/etc/sudoers.d` の中のファイルに書いてあります。上で一覧を、下で中身を見て、直すファイルを探します。',
       note: '設定を見たり書き換えたりするには、root の権限が要ります。端末を使う利用者は、画面の「表示する利用者」で切り替えられます。',
     },
     {
       title: 'visudo で開く',
-      commands: ['sudo visudo -f ファイルのパス'],
+      commands: ['sudo visudo -f 〈ファイルのパス〉'],
       observe: '設定ファイルが、端末の中の編集画面に開きます。保存した変更は、この下の「あなたが加えた変更」に並びます。',
       note: '`visudo` は、保存する前に書き方を確かめ、読めない内容は保存しません。書きまちがえて sudo が使えなくなるのを防ぎます。',
     },
