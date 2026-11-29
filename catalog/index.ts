@@ -12,7 +12,20 @@ import { sudoMisconfigPack } from '../missions/sudo-misconfig';
 import { unverifiedUpdatePack } from '../missions/unverified-update';
 import type { Catalog } from '../runtimes/browser/app-module';
 
+/** 1 行に 1 つ書く。並びが一覧の順になる（同じ難易度の中では、ここの順） */
 export const catalog: Catalog = {
-  apps: [memoApp, linuxApp, boardApp],
-  packs: [onboardingPack, idorPack, storedXssPack, cspPack, sqliPack, sudoMisconfigPack, unverifiedUpdatePack],
+  apps: [
+    memoApp,
+    linuxApp,
+    boardApp,
+  ],
+  packs: [
+    onboardingPack,
+    idorPack,
+    storedXssPack,
+    cspPack,
+    sqliPack,
+    sudoMisconfigPack,
+    unverifiedUpdatePack,
+  ],
 };
