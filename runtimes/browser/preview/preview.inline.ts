@@ -59,6 +59,7 @@ async function show(route: string): Promise<void> {
     embedSrc: (name, param = '') => new URL(embedHash({ appId: ctx.app.descriptor.id, name, param }), location.href).href,
   };
   try {
+    if (!ctx.app.render) throw new Error(`教材アプリ ${ctx.app.descriptor.id} は、この枠に描く画面を持ちません`);
     await ctx.app.render(root, route, view);
     if (current === ctx) send({ type: 'rendered', runId: ctx.runId, route });
   } catch (e) {
