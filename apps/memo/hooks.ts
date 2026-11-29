@@ -3,6 +3,7 @@ import type { HookDescriptor, ImplementationRegistry } from '../../platform/cont
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { TITLE_MAX_LENGTH, emitDecision, findMemo, lengthError, type Memo, type User } from './model';
 import { NAME_PATTERN, validateNameWith } from './profile';
+import { checkTokenSignature } from './token';
 
 export type ReadResult = { status: 'ok'; memo: Memo } | { status: 'unauthenticated' | 'not-found' | 'forbidden' };
 
@@ -32,6 +33,28 @@ export type PrepareTitleInput = (input: HTMLInputElement) => void;
  * ownIds は閲覧者自身のメモの ID。画面のリンクを決めるだけで、取得してよいかの判断（認可）はしない。契約 1
  */
 export type PickNeighbors = (input: { id: number; ownIds: number[] }) => { prev: number | null; next: number | null };
+
+/** スタンプの部品で選べるスタンプ。押すと、この文字がコメントとして書き込まれる */
+export const STAMPS = ['いいね！', 'ありがとう！', 'おつかれさま！'] as const;
+
+/** スタンプの部品が画面へ送るメッセージの形 */
+export interface StampMessage {
+  type: 'stamp';
+  stamp: string;
+}
+
+/**
+ * 「スタンプを送る」画面に届いたメッセージ（本物の MessageEvent）を、スタンプとして受け入れるかを決める処理（画面側）。
+ * 受け入れるならスタンプの文字、捨てるなら null を返す。picker は、画面がスタンプの部品を開いた iframe。契約 1
+ */
+export type AcceptStamp = (event: MessageEvent, picker: HTMLIFrameElement) => string | null;
+
+/** メッセージの中身が、選べるスタンプを 1 つ指す形（StampMessage）なら、そのスタンプを返す。課題パックの実装もこれで中身を確かめる */
+export function readStamp(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const { type, stamp } = data as Partial<StampMessage>;
+  return type === 'stamp' && typeof stamp === 'string' && (STAMPS as readonly string[]).includes(stamp) ? stamp : null;
+}
 
 export const HOOKS: HookDescriptor[] = [
   {
@@ -82,6 +105,20 @@ export const HOOKS: HookDescriptor[] = [
     contract: 1,
     baseline: 'memo/name-pattern',
     description: '変更する表示名の入力チェック（使える文字と並び）',
+  },
+  {
+    id: 'stamp.message.accept',
+    realm: 'view',
+    contract: 1,
+    baseline: 'memo/stamp-from-picker',
+    description: '「スタンプを送る」画面に届いたメッセージを、スタンプとして受け入れるかを決める処理',
+  },
+  {
+    id: 'memo.token.verify',
+    realm: 'server',
+    contract: 1,
+    baseline: 'memo/token-verify-signature',
+    description: '受け取ったログイントークンを受け付けてよいかを決める処理（署名の検証）',
   },
 ];
 
@@ -142,6 +179,12 @@ const neighborsOwn: PickNeighbors = ({ id, ownIds }) => {
   return { prev: before.length > 0 ? Math.max(...before) : null, next: after.length > 0 ? Math.min(...after) : null };
 };
 
+/** 送り主の窓が、自分で開いたスタンプの部品のときだけ受け入れる。メッセージはどの窓からでも届くので、中身より先に送り主を確かめる */
+const stampFromPicker: AcceptStamp = (event, picker) => {
+  if (event.source !== picker.contentWindow) return null;
+  return readStamp(event.data);
+};
+
 export const BASELINE: ImplementationRegistry = {
   'memo/read-owner-check': { hook: 'memo.read.authorize', run: readOwnerCheck },
   'memo/search-parameterized': { hook: 'memo.search.query', run: searchParameterized },
@@ -150,4 +193,6 @@ export const BASELINE: ImplementationRegistry = {
   'memo/title-input-max-length': { hook: 'memo.title.input', run: titleInputMaxLength },
   'memo/neighbors-own': { hook: 'memo.detail.neighbors', run: neighborsOwn },
   'memo/name-pattern': { hook: 'profile.name.validate', run: validateNameWith(NAME_PATTERN) },
+  'memo/stamp-from-picker': { hook: 'stamp.message.accept', run: stampFromPicker },
+  'memo/token-verify-signature': { hook: 'memo.token.verify', run: checkTokenSignature },
 };

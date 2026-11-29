@@ -11,9 +11,9 @@ export type PackKind = (typeof PACK_KINDS)[number];
 /**
  * 課題が扱う脆弱性の分類。一覧・マップ・習熟度はこの分類だけで組み立て、課題 ID で分岐しない（spec §11.3）。
  * authorization: 認可（誰のものかの照合） / output-encoding: 出力（文字として表示する） / data-access: データアクセス（値をバインドする）
- * misconfiguration: 設定（権限や公開範囲を必要な分だけに絞る） / input-validation: 入力チェック（細工した入力でも、確かめる処理が終わる）
+ * misconfiguration: 設定（権限や公開範囲を必要な分だけに絞る） / authentication: 本人確認（だれからの要求かを確かめる） / input-validation: 入力チェック（細工した入力でも、確かめる処理が終わる）
  */
-export const VULNERABILITY_CATEGORIES = ['authorization', 'output-encoding', 'data-access', 'misconfiguration', 'input-validation'] as const;
+export const VULNERABILITY_CATEGORIES = ['authorization', 'output-encoding', 'data-access', 'misconfiguration', 'authentication', 'input-validation'] as const;
 export type VulnerabilityCategory = (typeof VULNERABILITY_CATEGORIES)[number];
 
 /** 課題が扱う脆弱性の種類。一覧のカードで題名より先に見せる */
@@ -138,7 +138,11 @@ export interface WorkedExample {
 export interface ApproachCard {
   /** 何をするか。文にせず、短い見出しで書く */
   title: string;
-  /** 端末に打つコマンド。1 行ずつ、等幅のコードで出す。打つものがないカードでは省く */
+  /**
+   * 端末に打つコマンド。1 行ずつ、等幅のコードで出す。打つものがないカードでは省く。
+   * 学習者が自分で調べた値に置き換える部分は、〈…〉で囲む（例：`sudo cat 〈ファイルのパス〉`）。囲みの記号は出さず、置き換える部分として目立たせる。
+   * 置き換える部分のあるコマンドには、コピーするボタンを付けない（そのまま貼り付けても動かないため）
+   */
   commands?: string[];
   /** 見るところ・考えること */
   observe: string;

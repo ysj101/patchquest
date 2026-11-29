@@ -5,7 +5,9 @@ import { memoApp } from '../apps/memo';
 import { linuxApp } from '../apps/shell/linux';
 import { cspPack } from '../missions/csp';
 import { idorPack } from '../missions/idor';
+import { jwtSignaturePack } from '../missions/jwt-signature';
 import { onboardingPack } from '../missions/onboarding';
+import { postmessageOriginPack } from '../missions/postmessage-origin';
 import { redosPack } from '../missions/redos';
 import { storedXssPack } from '../missions/stored-xss';
 import { sqliPack } from '../missions/sqli';
@@ -26,8 +28,10 @@ export const catalog: Catalog = {
     storedXssPack,
     cspPack,
     sqliPack,
+    jwtSignaturePack,
     sudoMisconfigPack,
     unverifiedUpdatePack,
+    postmessageOriginPack,
     redosPack,
   ],
 };
