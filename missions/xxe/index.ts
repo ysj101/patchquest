@@ -8,7 +8,7 @@ import { APPROACH, DEBRIEF, HINTS, SOLUTION, TRANSFER_CHECK, WORKED_EXAMPLE } fr
 import { PROBES, TARGET_CASES } from './tests';
 
 const PARSE = { id: 'memo.import.parse', contract: 1 };
-const TARGET_APP = { appId: 'memo', versions: '^1.4.0' };
+const TARGET_APP = { appId: 'memo', versions: '^1.6.0' };
 const RECIPE = 'noent-import';
 
 /** 参考差分。parse は libxml2 を呼び出す関数で、第 2 引数がパーサーのオプション */

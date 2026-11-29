@@ -6,6 +6,8 @@ import { el, sentenceLines } from '../shared/dom';
 import type { PickNeighbors, PrepareTitleInput, RenderComment } from './hooks';
 import { IMPORT_MAX_LENGTH, PLAIN_XML } from './import-xml';
 import { BODY_MAX_LENGTH, COMMENT_MAX_LENGTH, QUERY_MAX_LENGTH } from './model';
+import { closeStampScreen, stampScreen } from './stamp-view';
+import { tokenView } from './token-view';
 
 /** 画面内の移動はフレームを遷移させず、アプリ内で描画し直す */
 function linkButton(label: string, onClick: () => void): HTMLButtonElement {
@@ -39,6 +41,7 @@ async function header(root: HTMLElement, ctx: ViewContext): Promise<boolean> {
       linkButton('共有ページ', () => ctx.navigate('/pages')),
       linkButton('検索', () => ctx.navigate('/search')),
       linkButton('取り込み', () => ctx.navigate('/import')),
+      linkButton('ログイントークン', () => ctx.navigate('/token')),
     ),
   );
   return true;
@@ -170,7 +173,7 @@ async function page(root: HTMLElement, ctx: ViewContext, id: string): Promise<vo
     count,
     list,
     el('label', {}, 'コメントを書く', input),
-    el('div', { className: 'row' }, post),
+    el('div', { className: 'row' }, post, linkButton('スタンプを送る', () => ctx.navigate(`/pages/${id}/stamps`))),
     message,
   );
 }
@@ -226,15 +229,27 @@ function importView(root: HTMLElement, ctx: ViewContext): void {
   );
 }
 
+/** メモの画面。新規・編集・詳細 */
+function memoScreen(root: HTMLElement, ctx: ViewContext, id: string, action: string | undefined): Promise<void> {
+  if (id === 'new') return form(root, ctx);
+  return action === 'edit' ? form(root, ctx, id) : detail(root, ctx, id);
+}
+
+/** 取り込み・ログイントークンの画面。ほかの画面のように、メモや共有ページの ID は取らない */
+const SIMPLE_SCREENS: Record<string, (root: HTMLElement, ctx: ViewContext) => void> = { import: importView, token: tokenView };
+
 export async function render(root: HTMLElement, route: string, ctx: ViewContext): Promise<void> {
+  // 前の画面が「スタンプを送る」画面なら、メッセージの受け取りをやめる
+  closeStampScreen();
   if (!(await header(root, ctx))) return;
   const [path, query] = route.split('?');
   const [, section, id, action] = path!.split('/');
+  const params = new URLSearchParams(query ?? '');
+  if (section === 'pages' && id !== undefined && action === 'stamps') return stampScreen(root, ctx, id, params.get('press'));
   if (section === 'pages') return id === undefined ? pageList(root, ctx) : page(root, ctx, id);
-  if (section === 'import') return void importView(root, ctx);
-  if (section === 'search') return searchView(root, ctx, new URLSearchParams(query ?? '').get('q') ?? '');
+  const simple = section === undefined ? undefined : SIMPLE_SCREENS[section];
+  if (simple) return void simple(root, ctx);
+  if (section === 'search') return searchView(root, ctx, params.get('q') ?? '');
   if (section !== 'memos' || id === undefined) return list(root, ctx);
-  if (id === 'new') return form(root, ctx);
-  if (action === 'edit') return form(root, ctx, id);
-  return detail(root, ctx, id);
+  return memoScreen(root, ctx, id, action);
 }

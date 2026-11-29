@@ -1,15 +1,31 @@
 // 調べ方・操作のしかたのカード。いま行うことを 1 枚だけ出し、「次へ」「戻る」で送る。
 // 「全体の流れ」を押すと、カードの見出しだけの一覧に替わり、どのカードへも移れる
-import type { ApproachCard, ApproachDef } from '../contract';
+import { splitCommandSlots, type ApproachCard, type ApproachDef, type CommandPart } from '../contract';
 import { withCode } from './components';
 import { h } from './dom';
 
 /** コピーの結果を出しておく時間。過ぎたら、ボタンを元の表示に戻す */
 const COPY_RESULT_MS = 2000;
 const COPY_RESULT_TEXT = { copied: 'コピーしました', failed: 'コピーできませんでした' };
+const SLOT_HINT = '下線の部分は、自分で調べた値に置き換えて打ちます。';
 
-/** 打つコマンド 1 行と、それをクリップボードへ入れるボタン。結果は、ボタンの印と読み上げで伝える */
+/** コマンドを、そのまま打つ部分と置き換える部分に分ける。書き誤りは検証で止まっているはずなので、ここでは続けない */
+function commandParts(command: string): CommandPart[] {
+  const parts = splitCommandSlots(command);
+  if (!parts) throw new Error(`置き換える部分の囲みが閉じていません：${command}`);
+  return parts;
+}
+
+const hasSlot = (command: string): boolean => commandParts(command).some((part) => part.slot);
+
+/**
+ * 打つコマンド 1 行と、それをクリップボードへ入れるボタン。結果は、ボタンの印と読み上げで伝える。
+ * 置き換える部分のあるコマンドは、そのまま貼り付けても動かないので、ボタンを付けない
+ */
 function commandItem(command: string): HTMLElement {
+  const parts = commandParts(command);
+  const code = h('code', { class: 'inline-code' }, ...parts.map((part) => (part.slot ? h('var', { class: 'command-slot' }, part.text) : part.text)));
+  if (parts.some((part) => part.slot)) return h('li', {}, code);
   const status = h('span', { class: 'visually-hidden', role: 'status' });
   let timer: number | undefined;
   const button = h('button', { type: 'button', class: 'copy-command', title: 'コピー', 'aria-label': `コピー：${command}`, on: { click: () => void copy() } }, h('span', { class: 'copy-icon', 'aria-hidden': true }));
@@ -36,7 +52,7 @@ function commandItem(command: string): HTMLElement {
     showResult('copied');
   }
 
-  return h('li', {}, h('code', { class: 'inline-code' }, command), button, status);
+  return h('li', {}, code, button, status);
 }
 
 /** カード 1 枚。見出し・打つコマンド・見るところ・記号の意味の順に並べる */
@@ -46,6 +62,7 @@ function cardItem(card: ApproachCard): HTMLElement {
     { class: 'approach-card', hidden: true },
     h('h4', {}, card.title),
     card.commands ? h('ul', { class: 'approach-commands' }, ...card.commands.map(commandItem)) : null,
+    card.commands?.some(hasSlot) ? h('p', { class: 'command-slot-hint' }, SLOT_HINT) : null,
     h('p', {}, ...withCode(card.observe)),
     card.note ? h('p', { class: 'approach-note' }, ...withCode(card.note)) : null,
   );

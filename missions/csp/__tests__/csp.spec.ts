@@ -55,7 +55,7 @@ test('掲示板を開くと書きこまれたスクリプトが動き、応答�
   await expect(count(page)).toHaveText(/^コメント \d 件$/);
   await page.getByRole('tab', { name: '調査' }).click();
   // ページで起きたことは「画面」の記録に入る。掲示板を開き直した直後の 2 件（止めたもの・数えた件数）を開く
-  const pageEvents = page.locator('.log-entry').filter({ hasText: 'admin が画面 /board を表示' });
+  const pageEvents = page.locator('.log-entry').filter({ hasText: /admin (が画面 \/board を表示|の画面 \/board で：)/ });
   await pageEvents.nth(0).locator('summary').click();
   await pageEvents.nth(1).locator('summary').click();
   await expect(page.locator('.log')).toContainText('ブラウザが止めたもの：inline（守った指定：script-src-elem）');

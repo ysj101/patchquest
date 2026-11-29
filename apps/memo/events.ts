@@ -9,6 +9,8 @@ export const EVENT_LABELS = {
   'validation.failed': '入力検証',
   'comment.rendered': '画面に出たコメント',
   'xml.parse': 'XML の解析',
+  'message.received': '届いたメッセージ',
+  'token.checked': 'トークン',
 } as const;
 
 /** 記録した値を、そのまま文字にする。文字列でなければ JSON にする */
@@ -46,6 +48,19 @@ export function describeExchange(request: AppRequest, response: AppResponse): Ex
   };
 }
 
+/** 「スタンプを送る」画面にメッセージを送った窓（message.received の sender）の、観測ログでの呼び名 */
+export const MESSAGE_SENDERS = { picker: 'スタンプの部品', ad: '広告の枠', other: 'そのほかの窓' } as const;
+export type MessageSender = keyof typeof MESSAGE_SENDERS;
+
+/** トークンの判断と、教材ロジックが測った署名の照合の結果 */
+function describeToken(data: ObservedEvent['data']): string {
+  const decision = data.decision === 'accept' ? '受け付けた' : '断った';
+  const reason = typeof data.reason === 'string' ? data.reason : '理由の記録なし';
+  const subject = typeof data.subject === 'string' ? data.subject : '読めない';
+  const signature = data.signatureValid === true ? '鍵で計算した値と合う' : '鍵で計算した値と合わない';
+  return `${EVENT_LABELS['token.checked']}：${decision}（${reason}）・トークンに書かれた利用者 ${subject}・署名 ${signature}`;
+}
+
 export function describeEvent(event: ObservedEvent): string | null {
   const d = event.data;
   switch (event.type) {
@@ -63,6 +78,16 @@ export function describeEvent(event: ObservedEvent): string | null {
     }
     case 'xml.parse':
       return describeXmlParse(d);
+    case 'message.received':
+      // 1 行目は観測ログの見出しにも出る。開かなくても、受け入れたか捨てたかが分かるようにする
+      return [
+        `${EVENT_LABELS['message.received']}：${typeof d.data === 'string' ? d.data : JSON.stringify(d.data)} → ${d.accepted === true ? '受け入れた' : '捨てた'}`,
+        `送り主の窓（event.source）：${MESSAGE_SENDERS[d.sender as MessageSender]}`,
+        `送り主のオリジン（event.origin）：${JSON.stringify(d.origin)}`,
+        d.accepted === true ? '結果：受け入れた（スタンプを書き込んだ）' : '結果：捨てた（何も書き込まない）',
+      ].join('\n');
+    case 'token.checked':
+      return describeToken(d);
     default:
       return null;
   }
