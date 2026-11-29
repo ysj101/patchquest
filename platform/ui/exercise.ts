@@ -1,6 +1,6 @@
 // 演習画面（spec §10）。調査デスクの形で、上に演習票（課題・達成印）、
 // その下の帯に依頼（ボタンに畳み、重ねて出す）・ステージ・守るものと壊さないこと、左に動く教材アプリと観測ログ、右に調査・対策・振り返りの道具、
-// 下に演習票番号と架空サービスの表示を並べる
+// 下に架空サービスの表示を置く
 import { ANONYMOUS, type ActorKey, type AppDescriptor, type AppRequest } from '../contract';
 import { sealStates, stageStates } from '../progress/stages';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
@@ -61,7 +61,6 @@ export class ExerciseView {
   readonly investigation: InvestigationPanel;
   private readonly users = h('fieldset', { class: 'user-switcher', 'data-anchor': 'user-switcher' });
   private readonly title = h('h1', { id: 'exercise-title', tabIndex: -1 });
-  private readonly ticket = h('p', { class: 'ticket-id' });
   private readonly request = h('div', { class: 'desk-request' });
   private incident = '';
   /** 守るものと壊さないこと。対策を選ぶ基準なので、畳まずに帯へ常に出す */
@@ -114,8 +113,8 @@ export class ExerciseView {
       h(
         'footer',
         { class: 'desk-status' },
-        this.ticket,
-        h('p', { class: 'fictional-label', role: 'note' }, '学習用に、わざとセキュリティホールを入れた架空のサービスです。このブラウザの中だけで動いています。'),
+        // 目立たせない 1 行の注記なので、句点ごとに行を改めない
+        h('span', { class: 'fictional-label', role: 'note' }, '学習用に、わざとセキュリティホールを入れた架空のサービスです。このブラウザの中だけで動いています。'),
       ),
     );
   }
@@ -145,7 +144,7 @@ export class ExerciseView {
     fill(this.goal, h('dt', {}, '守るもの'), h('dd', {}, story.protectedAssets.join('／')), h('dt', {}, '壊さないこと'), h('dd', {}, story.normalUse.join('／')));
     fill(
       this.briefing,
-      h('h2', { id: 'briefing-title' }, h('span', { class: 'eyebrow', 'aria-hidden': true }, 'SECURITY ALERT'), 'セキュリティ警報'),
+      h('h2', { id: 'briefing-title', class: 'eyebrow' }, 'SECURITY ALERT'),
       story.requester ? requesterVoice({ ...story.requester, text: story.incident }, 'incident') : h('p', { class: 'incident' }, story.incident),
       h('h3', {}, '依頼'),
       h('p', { class: 'briefing-goal' }, story.goal),
@@ -220,7 +219,8 @@ export class ExerciseView {
     const { attempt, pack, defenseCurrent } = snapshot;
     this.stages.update(attempt, defenseCurrent, this.now(snapshot));
     this.title.textContent = pack.manifest.title;
-    this.ticket.textContent = `演習票 ${attempt.attemptId.slice(0, 8)}・seed ${attempt.seed}`;
+    // 画面には出さない。続きから始めたのか、新しく始めたのかを E2E が見分ける
+    this.element.dataset.attempt = attempt.attemptId;
     // 押印の動きを通知のたびに繰り返さないよう、変わったときだけ描き直す
     const states = sealStates(attempt, defenseCurrent);
     if (this.sealGuard.changed(JSON.stringify(states))) fill(this.sealSlot, seals(states, 'small'));
