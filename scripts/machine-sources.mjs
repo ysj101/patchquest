@@ -21,6 +21,11 @@ export const SOURCES = {
   rootfs: { file: 'alpine-minirootfs-3.24.4-x86.tar.gz', upstream: `${ALPINE}/releases/x86/alpine-minirootfs-3.24.4-x86.tar.gz`, sha256: 'df793865bf166c10acaad3a4d5d40498f9ee3f89fa405d39c7f540464fb3b0c1' },
   zlib: { file: 'zlib-1.4-r0.apk', upstream: `${ALPINE}/main/x86/zlib-1.4-r0.apk`, sha256: '909b895b67a2de227c694764f697a8679570a603560100d050c3193154150396' },
   sudo: { file: 'sudo-1.9.17_p2-r2.apk', upstream: `${ALPINE}/community/x86/sudo-1.9.17_p2-r2.apk`, sha256: '19f34845b079844e8e1b0630e9748a197c1a4d350e87840bc9ebd02b32c257e1' },
+  // PoC（Issue #259）：日本語を表示できるエディタ（vim）と、それが使うライブラリ。保管場所にはまだ置いていない
+  vim: { file: 'vim-9.2.1352-r0.apk', upstream: `${ALPINE}/community/x86/vim-9.2.1352-r0.apk`, sha256: '3a9927759b99b75c23a894f0ae34e87ecb4d367e66e215232709001929d31461' },
+  ncurses: { file: 'libncursesw-6.6_p20260516-r0.apk', upstream: `${ALPINE}/main/x86/libncursesw-6.6_p20260516-r0.apk`, sha256: '49a048c29a93046b3fc5e72a21bb55ef537558d026f1064a42d25f42f19a90e9' },
+  terminfo: { file: 'ncurses-terminfo-base-6.6_p20260516-r0.apk', upstream: `${ALPINE}/main/x86/ncurses-terminfo-base-6.6_p20260516-r0.apk`, sha256: 'dbb8268b7a8c9e98b109dc6bd1a989f846bd49b71a186308a2224f3195620501' },
+  pixman: { file: 'pixman-0.46.4-r0.apk', upstream: `${ALPINE}/main/x86/pixman-0.46.4-r0.apk`, sha256: 'c56de0740091e69fe93473de9c676976d3efe5658f131314f7355e07a8c21955' },
   kernel: { file: 'linux-virt-6.18.64-r0.apk', upstream: `${ALPINE}/main/x86/linux-virt-6.18.64-r0.apk`, sha256: '738a314414f3a9e7e7dd6f23dd480e86a35bb8d3a373c36ef29d2c110fcce5a3' },
   seabios: { file: 'seabios.bin', upstream: `${V86_REPO}/bios/seabios.bin`, sha256: '73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98' },
   vgabios: { file: 'vgabios.bin', upstream: `${V86_REPO}/bios/vgabios.bin`, sha256: 'a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880' },

@@ -80,6 +80,8 @@ export class Machine {
       initial_state: { buffer: initial.slice(0) },
       memory_size: MEMORY_BYTES,
       autostart: true,
+      // 2 本目のシリアル回線。画面を持つプログラム（vi）の端末にする（状態を保存したときと同じ設定にする）
+      uart1: true,
       disable_keyboard: true,
       disable_mouse: true,
       disable_speaker: true,
@@ -100,6 +102,19 @@ export class Machine {
     const result = this.queue.then(() => this.exchange(operation, payload, timeoutMs));
     this.queue = result.catch(() => undefined);
     return result;
+  }
+
+  /** 端末（2 本目のシリアル回線）へ、キー入力のバイト列を送る */
+  sendTerminal(bytes: Uint8Array): void {
+    this.emulator.serial_send_bytes(1, bytes);
+  }
+
+  /** 端末（2 本目のシリアル回線）の出力を 1 バイトずつ受け取る。戻り値を呼ぶと、受け取るのをやめる */
+  onTerminalOutput(listener: (byte: number) => void): () => void {
+    this.emulator.add_listener('serial1-output-byte', listener);
+    return () => {
+      this.emulator.remove_listener('serial1-output-byte', listener);
+    };
   }
 
   destroy(): Promise<void> {

@@ -3,6 +3,8 @@
 #   要求: 操作 番号 本文（base64。空は -）
 #     provision … 本文のスクリプトを root として実行し、初期データを置く。置いたものが、以後の「初期状態」になる
 #     run       … 本文（1 行目 利用者・2 行目 場所・3 行目 コマンド行・4 行目以降 エディタでの編集）を、利用者として実行する
+#     term      … run と同じ本文。コマンド行を、2 本目のシリアル回線（/dev/ttyS1）を端末にして実行する（画面を持つプログラム用）。
+#                 出力は端末へ流れるので、応答の標準出力・標準エラーは空になる
 #     reset     … 機械のファイルを初期状態へ戻す
 #   応答: \002PQ 番号 各値のバイト数（, 区切り） 各値をつないだもの（base64）
 #     provision: 終了コード・標準出力・標準エラー
@@ -20,6 +22,12 @@ UPPER=$L/session/upper
 SHARED=$R/run/pq
 # コマンド行 1 つにかけられる秒数。超えたら止める
 LIMIT=3
+# 端末で動かすプログラムにかけられる秒数（人が操作するので長くする）
+TERM_LIMIT=600
+# 端末にする回線と、その大きさ
+TTY=/dev/ttyS1
+TTY_ROWS=24
+TTY_COLS=80
 # 返す出力の上限（バイト）
 OUT_MAX=32768
 # 変わったかどうかを確かめる場所（/ からの相対パス）。ここにないもの（/tmp や /run など）の変化は、機械の状態の変化として数えない
@@ -128,8 +136,22 @@ run() {
   if [ "$rm_edits" = 1 ]; then rm -f "$SHARED/edits"; fi
   printf '%s\n' "$cwd" > "$SHARED/cwd"
   printf '%s\n' "$line" > "$SHARED/line"
-  # run は、ログインシェルの中へ読み込む（シェルをもう 1 つ起こさない）
-  timeout -s KILL "$LIMIT" chroot "$R" su -l "$user" -c '. /usr/lib/pq/run' </dev/null > "$Q/stdout.all" 2> "$Q/stderr.all" 3> "$SHARED/trailer"
+  if [ "$3" = tty ]; then
+    limit=$TERM_LIMIT
+    : > "$Q/stdout.all"
+    : > "$Q/stderr.all"
+    # 回線を端末として整え（行の編集・エコーは、動かすプログラムが自分で切り替える）、画面の大きさを知らせる
+    # 前のプログラムが読み残したキー入力を捨てる（次のプログラムへ流れ込まないように）
+    stty -F "$TTY" -icanon min 0 time 0
+    cat "$TTY" > /dev/null
+    stty -F "$TTY" sane rows "$TTY_ROWS" cols "$TTY_COLS"
+    # setsid -c で、回線を制御端末にする。TERM は su -l でも引き継がれる（画面の側は xterm 互換の表示を想定する）
+    TERM=xterm timeout -s KILL "$limit" setsid -c chroot "$R" su -l "$user" -c '. /usr/lib/pq/run' <"$TTY" >"$TTY" 2>&1 3> "$SHARED/trailer"
+  else
+    limit=$LIMIT
+    # run は、ログインシェルの中へ読み込む（シェルをもう 1 つ起こさない）
+    timeout -s KILL "$limit" chroot "$R" su -l "$user" -c '. /usr/lib/pq/run' </dev/null > "$Q/stdout.all" 2> "$Q/stderr.all" 3> "$SHARED/trailer"
+  fi
   # 置き去りのプロセスを残さない（PID 1 である自分には届かない）
   kill -KILL -1 2>/dev/null
   head -c "$OUT_MAX" "$Q/stdout.all" > "$Q/stdout"
@@ -139,7 +161,7 @@ run() {
     { IFS= read -r status; IFS= read -r cwd; } < "$SHARED/trailer"
   else
     status=124
-    echo "sh: ${LIMIT} 秒以内に終わらなかったので止めました" >> "$Q/stderr"
+    echo "sh: ${limit} 秒以内に終わらなかったので止めました" >> "$Q/stderr"
   fi
   printf %s "$status" > "$Q/status"
   printf %s "$cwd" > "$Q/cwd"
@@ -159,6 +181,7 @@ while IFS=' ' read -r op id body; do
   case "$op" in
     provision) provision "$id" "$body" ;;
     run) run "$id" "$body" ;;
+    term) run "$id" "$body" tty ;;
     reset) reset "$id" ;;
   esac
 done
