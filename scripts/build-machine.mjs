@@ -85,7 +85,7 @@ function kernelFile(entries, path) {
  * @returns {Promise<Buffer>}
  */
 async function buildInitrd(sources, kernelEntries) {
-  const packages = [sources.zlib, sources.sudo].flatMap((apk) => readTar(gunzipSync(apk)).filter((entry) => !APK_METADATA.test(entry.path)));
+  const packages = [sources.zlib, sources.sudo, sources.vim, sources.ncurses, sources.terminfo, sources.pixman].flatMap((apk) => readTar(gunzipSync(apk)).filter((entry) => !APK_METADATA.test(entry.path)));
   // 層の重ね合わせ（overlayfs）は、カーネルのモジュールとして入っている。起動のときに読み込めるよう、展開して置く
   /** @type {Entry} */
   const overlay = { path: `${GUEST_LIB}/overlay.ko`, type: 'file', mode: 0o644, data: gunzipSync(kernelFile(kernelEntries, OVERLAY_MODULE)) };
@@ -109,6 +109,8 @@ async function bootAndSave(sources, kernel, initrd) {
     cmdline: CMDLINE,
     memory_size: MEMORY_BYTES,
     autostart: true,
+    // 2 本目のシリアル回線。画面を持つエディタ（vim）の端末にする（runtimes/browser/machine.ts と同じ設定にする）
+    uart1: true,
     disable_keyboard: true,
     disable_mouse: true,
     disable_speaker: true,

@@ -11,7 +11,7 @@ const COPYLEFT = /GPL|MPL/;
 
 /** 機械に入っているパッケージを、実物から読む（最小構成に入っているものと、ビルドで足すもの） */
 async function installedPackages() {
-  const [rootfs, ...apks] = await Promise.all([SOURCES.rootfs, SOURCES.kernel, SOURCES.sudo, SOURCES.zlib].map((source) => fetchSource(source, { cacheDir: CACHE_DIR })));
+  const [rootfs, ...apks] = await Promise.all([SOURCES.rootfs, SOURCES.kernel, SOURCES.sudo, SOURCES.zlib, SOURCES.vim, SOURCES.ncurses, SOURCES.terminfo, SOURCES.pixman].map((source) => fetchSource(source, { cacheDir: CACHE_DIR })));
   if (!rootfs) throw new Error('最小構成を取得できません');
   return [...rootfsPackages(rootfs), ...apks.map((apk) => apkPackage(apk))];
 }
@@ -63,5 +63,8 @@ describe('演習用の機械に同梱するソフトウェアの一覧', () => {
     expect(text).toContain('Sudo is distributed under the following license');
     expect(text).toContain('Jean-loup Gailly and Mark Adler');
     expect(text).toContain('Copyright (c) 1996, 1998 The NetBSD Foundation, Inc.');
+    expect(text).toContain('VIM LICENSE');
+    expect(text).toContain('Copyright 2018-2025,2026 Thomas E. Dickey');
+    expect(text).toContain('The following is the MIT license, agreed upon by most contributors.');
   });
 });

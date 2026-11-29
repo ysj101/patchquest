@@ -35,6 +35,7 @@ export default defineConfig({
         'apps/memo/profile-view.ts',
         'apps/shell/view.ts',
         'apps/shell/editor-view.ts',
+        'apps/shell/screen-view.ts',
         'apps/board/enhance.ts',
         'apps/shared/dom.ts',
         'runtimes/browser/adapter.ts',

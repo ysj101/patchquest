@@ -12,8 +12,17 @@ export const MAX_LINE_LENGTH = 1024;
  */
 export const NAMES_PATH = '/sh/names';
 
-/** エディタで開いたファイル（端末の画面が編集画面を出すのに使う） */
-export type EditorFile = { path: string; lines: string[] };
+/**
+ * 画面を持つエディタ（本物の vim。Linux 端末だけ）を開いておくやり取り（POST）のパス。本文は、開く { open }・キー入力を送る { id, keys }・
+ * 閉じる { id, close } のどれか（apps/shell/linux/screen-session.ts）。機械のファイルは変えない
+ */
+export const SCREEN_PATH = '/sh/screen';
+
+/**
+ * エディタで開いたファイル（端末の画面が編集画面を出すのに使う）。
+ * screen があれば、編集画面ではなく、画面を持つエディタ（vim）で開く（vi・vim と打ったとき）。readonly は、利用者が書き込めないファイル
+ */
+export type EditorFile = { path: string; lines: string[]; screen?: { readonly: boolean } };
 
 export interface Output {
   stdout: string;

@@ -1,20 +1,47 @@
 #!/bin/sh
-# visudo と sudoedit が呼ぶエディタ。画面は持たない。編集（操作<TAB>行番号<TAB>内容。操作は r 書き換え・d 削除・a 下に追加。
-# 行番号は開いたときのもの）が届いていれば当てはめ、
-# 届いていなければ中身を学習画面の編集画面へ渡して、何も変えずに閉じる。結果（opened・applied・written・same・range）を書き残す
+# visudo と sudoedit が呼ぶエディタ。vi・vim と打ったときも、これが開く（PQ_TOOL に名前が入る）。画面は持たない。
+# 編集（操作<TAB>行番号<TAB>内容。操作は r 書き換え・d 削除・a 下に追加。行番号は開いたときのもの）が届いていれば当てはめ、
+# 届いていなければ中身を学習画面へ渡して、何も変えずに閉じる。結果を書き残す：
+#   opened … 学習画面の編集画面で開く / screen・screen-ro … 画面を持つエディタ（vim）で開く（-ro は、利用者が書き込めないファイル）
+#   applied・written・same・range … 編集を当てはめた結果 / refused … 書き込めなかった
 Q=/run/pq
 for file; do :; done
-# 渡されるのは作業用の写し。visudo は「元の名前.tmp」を渡すので、元のファイルが分かる。sudoedit は別の場所の写しを渡すので、
-# 呼んだ sudoedit（親のプロセス）の最後の引数から、元のファイルを知る
-case "$file" in
-  *.tmp) tool=visudo; target=${file%.tmp} ;;
-  *) tool=sudoedit; target=$(tr '\0' '\n' < "/proc/$PPID/cmdline" | tail -n 1) ;;
-esac
+# visudo と sudoedit が渡すのは作業用の写し。visudo は「元の名前.tmp」を渡すので、元のファイルが分かる。sudoedit は別の場所の写しを渡すので、
+# 呼んだ sudoedit（親のプロセス）の最後の引数から、元のファイルを知る。vi・vim は、ファイルそのものを渡す
+if [ -n "$PQ_TOOL" ]; then
+  tool=$PQ_TOOL
+  target=$file
+else
+  case "$file" in
+    *.tmp) tool=visudo; target=${file%.tmp} ;;
+    *) tool=sudoedit; target=$(tr '\0' '\n' < "/proc/$PPID/cmdline" | tail -n 1) ;;
+  esac
+fi
+direct=${PQ_TOOL:+1}
 if [ ! -f "$Q/edits" ]; then
-  { readlink -f "$target"; cat "$file"; } > "$Q/editor.dump"
-  printf opened > "$Q/editor.result"
+  if [ -z "$direct" ]; then
+    { readlink -f "$target"; cat "$file"; } > "$Q/editor.dump"
+    printf opened > "$Q/editor.result"
+    exit 0
+  fi
+  if [ -d "$file" ]; then echo "$tool: $file: ディレクトリは編集できません" >&2; exit 1; fi
+  if [ -e "$file" ] && [ ! -r "$file" ]; then echo "$tool: $file: Permission denied" >&2; exit 1; fi
+  # まだないファイルは、置く場所から絶対パスを決める
+  if [ -e "$file" ]; then
+    path=$(readlink -f "$file")
+  else
+    dir=$(cd "$(dirname "$file")" 2>/dev/null && pwd -P) || { echo "$tool: $file: その場所はありません" >&2; exit 1; }
+    path=${dir%/}/$(basename "$file")
+  fi
+  { printf '%s\n' "$path"; if [ -f "$file" ]; then cat "$file"; fi; } > "$Q/editor.dump"
+  # まだないファイルは、置く場所に書き込めるかどうかで決める
+  if [ -w "$file" ] || { [ ! -e "$file" ] && [ -w "$(dirname "$path")" ]; }; then printf screen > "$Q/editor.result"; else printf screen-ro > "$Q/editor.result"; fi
   exit 0
 fi
+# 当てはめた結果は、いったん別のファイルに作る。vi・vim では、ファイルのある場所に書き込めるとは限らないので、/tmp に作る
+if [ -n "$direct" ]; then out=$(mktemp); else out=$file.pq; fi
+source=$file
+if [ ! -f "$file" ]; then source=/dev/null; fi
 awk -v edits="$Q/edits" -v tool="$tool" '
   BEGIN {
     while ((getline row < edits) > 0) {
@@ -26,8 +53,19 @@ awk -v edits="$Q/edits" -v tool="$tool" '
   }
   { if (!(FNR in gone)) print (FNR in text) ? text[FNR] : $0; printf "%s", added[FNR] }
   END { if (last > NR) { printf "%s: 行番号は 1〜%d で指定してください（指定：%d）\n", tool, NR, last > "/dev/stderr"; exit 2 } }
-' "$file" > "$file.pq" || { rm -f "$file.pq"; printf range > "$Q/editor.result"; exit 2; }
+' "$source" > "$out" || { rm -f "$out"; printf range > "$Q/editor.result"; exit 2; }
 # visudo は、このあと構文を確かめてから保存する（applied）。sudoedit は、書き換えた写しをそのまま元のファイルへ書き戻す（written）
-if cmp -s "$file" "$file.pq"; then printf same > "$Q/editor.result"; elif [ "$tool" = visudo ]; then printf applied > "$Q/editor.result"; else printf written > "$Q/editor.result"; fi
-cat "$file.pq" > "$file"
-rm -f "$file.pq"
+if cmp -s "$file" "$out"; then
+  printf same > "$Q/editor.result"
+elif [ "$tool" = visudo ]; then
+  printf applied > "$Q/editor.result"
+else
+  printf written > "$Q/editor.result"
+fi
+if ! { cat "$out" > "$file"; } 2>/dev/null; then
+  rm -f "$out"
+  echo "$tool: $target: 書き込めません（Permission denied）" >&2
+  printf refused > "$Q/editor.result"
+  exit 1
+fi
+rm -f "$out"

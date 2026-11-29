@@ -4,10 +4,16 @@
 #     provision … 本文のスクリプトを root として実行し、初期データを置く。置いたものが、以後の「初期状態」になる
 #     run       … 本文（1 行目 利用者・2 行目 場所・3 行目 コマンド行・4 行目以降 エディタでの編集）を、利用者として実行する
 #     reset     … 機械のファイルを初期状態へ戻す
+#     screen    … 本文（1 行目 行数・2 行目 桁数・3 行目 書き込めるか（rw・ro）・4 行目 ファイルの名前・5 行目以降 中身）を作業用の写しに置き、画面を持つエディタ（vim）を、
+#                 2 本目のシリアル回線（/dev/ttyS1）を端末にして起こす。終わるのを待たずに応答する。
+#                 エディタが終わると、回線に終わりの印（\002PQ-END\003）を流す
+#     screen-end … エディタを（動いていれば）止め、作業用の写しの中身を返す
 #   応答: \002PQ 番号 各値のバイト数（, 区切り） 各値をつないだもの（base64）
 #     provision: 終了コード・標準出力・標準エラー
 #     run: 終了コード・標準出力・標準エラー・場所・エディタで開いた内容・エディタの結果・実行の記録・sudo の記録・変わったファイル
 #     reset: 終了コード
+#     screen: 終了コード
+#     screen-end: 終了コード・作業用の写しの中身
 #
 # ファイルシステムは 3 層の重ね合わせ（overlayfs）にする。下から、起動したときの /、初期データ（provisioned）、
 # 利用者の操作（session）。利用者のコマンドは、重ね合わせた $R を / として実行する。初期状態へ戻すには session の層を捨てる
@@ -20,6 +26,11 @@ UPPER=$L/session/upper
 SHARED=$R/run/pq
 # コマンド行 1 つにかけられる秒数。超えたら止める
 LIMIT=3
+# 画面を持つエディタの端末にする回線と、エディタを開いておける秒数（人が操作するので長い。超えたら止める）
+TTY=/dev/ttyS1
+SCREEN_LIMIT=1800
+# エディタが開く作業用の写しを置く場所（/ からの相対パス）。変化を確かめる場所（TRACKED）の外に置く
+SCREEN_DIR=tmp/pq-screen
 # 返す出力の上限（バイト）
 OUT_MAX=32768
 # 変わったかどうかを確かめる場所（/ からの相対パス）。ここにないもの（/tmp や /run など）の変化は、機械の状態の変化として数えない
@@ -79,7 +90,14 @@ mount_session() {
   : > "$Q/delta"
 }
 
+# 画面を持つエディタを（動いていれば）止める。PID 1 である自分のほかの、すべてのプロセスを止める
+stop_screen() {
+  kill -KILL -1 2>/dev/null
+  wait
+}
+
 unmount_session() {
+  stop_screen
   umount "$R/proc" 2>/dev/null
   umount -l "$R/dev" 2>/dev/null
   umount "$R" 2>/dev/null
@@ -154,11 +172,68 @@ reset() {
   reply "$1" "$Q/status"
 }
 
+# 画面を持つエディタ（vim）を、作業用の写しに対して起こす。写しを書き換えられるだけの利用者（nobody）として、
+# シェルを起こせない形（-Z）で動かす。機械のファイルは、ここでは変わらない（保存は、写しとの違いを run の編集として送り直して行う）
+screen() {
+  payload "$2"
+  stop_screen
+  dir=$R/$SCREEN_DIR
+  rm -rf "$dir"
+  mkdir -p "$dir"
+  {
+    IFS= read -r rows
+    IFS= read -r cols
+    IFS= read -r access
+    IFS= read -r name
+    cat > "$dir/$name"
+  } < "$Q/request"
+  printf '%s\n' "$name" > "$Q/screen.name"
+  chown -R nobody "$dir"
+  # 利用者が書き込めないファイルは、写しも読み取り専用にする（エディタが、読み取り専用と表示する）
+  if [ "$access" = ro ]; then chmod 444 "$dir/$name"; fi
+  # 回線は、開いている間だけ設定（画面の大きさ）を保つので、開いたままで整えて、そのままエディタへ渡す。
+  # 前のエディタが読み残したキー入力を捨ててから、端末として整え、画面の大きさを知らせる。
+  # setsid -c で、回線を制御端末にする。画面の側（apps/shell/terminal-screen.ts）は vt100 の制御文字を解釈する
+  (
+    exec < "$TTY" > "$TTY" 2>&1
+    stty -icanon min 0 time 0
+    cat > /dev/null
+    stty sane rows "$rows" cols "$cols"
+    PQ_FILE=$name TERM=vt100 LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout -s KILL "$SCREEN_LIMIT" setsid -c chroot "$R" su -s /bin/sh nobody \
+      -c "cd /$SCREEN_DIR && exec vim -Z -n -i NONE -u /usr/lib/pq/vimrc -- \"\$PQ_FILE\""
+    # エディタ（制御端末を持つプロセス）が終わると、開いていた回線は使えなくなるので、開き直して印を流す
+    printf '\002PQ-END\003' > "$TTY"
+  ) &
+  printf %s 0 > "$Q/status"
+  reply "$1" "$Q/status"
+}
+
+# エディタを止め、作業用の写しの中身を返す。終了コードは、写しがなければ 1、返せる大きさ（OUT_MAX）を超えていれば 2
+screen_end() {
+  stop_screen
+  name=
+  if [ -f "$Q/screen.name" ]; then IFS= read -r name < "$Q/screen.name"; fi
+  file=$R/$SCREEN_DIR/$name
+  : > "$Q/screen.file"
+  if [ -z "$name" ] || [ ! -f "$file" ]; then
+    printf %s 1 > "$Q/status"
+  elif [ "$(stat -c %s "$file")" -gt "$OUT_MAX" ]; then
+    printf %s 2 > "$Q/status"
+  else
+    printf %s 0 > "$Q/status"
+    cat "$file" > "$Q/screen.file"
+  fi
+  rm -rf "$R/$SCREEN_DIR" "$Q/screen.name"
+  reply "$1" "$Q/status" "$Q/screen.file"
+}
+
 printf '\002PQ ready\n'
 while IFS=' ' read -r op id body; do
   case "$op" in
     provision) provision "$id" "$body" ;;
     run) run "$id" "$body" ;;
     reset) reset "$id" ;;
+    screen) screen "$id" "$body" ;;
+    screen-end) screen_end "$id" ;;
   esac
 done

@@ -94,6 +94,28 @@ export const COMPONENTS = [
     note: '最小構成に入っている 1.3.2-r1 に加えて、sudo と一緒に 1.4-r0 を足している（どちらのライブラリも機械の中にある）',
   },
   {
+    name: 'Vim 9.2.1352（画面を持つエディタ）',
+    packages: ['vim 9.2.1352-r0'],
+    license: 'Vim',
+    texts: ['vim-LICENSE.txt'],
+    source: [],
+    note: '実行ファイルだけを入れている（設定ファイル一式の vim-common は入れていない）',
+  },
+  {
+    name: 'ncurses 6.6（Vim が使う端末のライブラリと、端末の定義）',
+    packages: ['libncursesw 6.6_p20260516-r0', 'ncurses-terminfo-base 6.6_p20260516-r0'],
+    license: 'X11',
+    texts: ['ncurses-COPYING.txt'],
+    source: [],
+  },
+  {
+    name: 'pixman 0.46.4（Vim が使うライブラリ）',
+    packages: ['pixman 0.46.4-r0'],
+    license: 'MIT',
+    texts: ['pixman-COPYING.txt'],
+    source: [],
+  },
+  {
     name: 'Alpine Linux の署名鍵とリリース情報',
     packages: ['alpine-keys 2.6-r0', 'alpine-release 3.24.4-r0'],
     license: 'MIT',

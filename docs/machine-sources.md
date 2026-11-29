@@ -12,6 +12,9 @@
 | Linux カーネルと overlayfs のモジュール | `linux-virt-6.18.64-r0.apk` | Alpine Linux の `main/x86/` |
 | sudo | `sudo-1.9.17_p2-r2.apk` | Alpine Linux の `community/x86/` |
 | zlib（sudo が使う） | `zlib-1.4-r0.apk` | Alpine Linux の `main/x86/` |
+| Vim（画面を持つエディタ） | `vim-9.2.1352-r0.apk` | Alpine Linux の `community/x86/` |
+| ncurses（Vim が使うライブラリと、端末の定義） | `libncursesw-6.6_p20260516-r0.apk`・`ncurses-terminfo-base-6.6_p20260516-r0.apk` | Alpine Linux の `main/x86/` |
+| pixman（Vim が使うライブラリ） | `pixman-0.46.4-r0.apk` | Alpine Linux の `main/x86/` |
 | BIOS | `seabios.bin`・`vgabios.bin` | v86 のリポジトリ（コミット固定）の `bios/` |
 
 - 一覧・版・ハッシュ（SHA-256）は `scripts/machine-sources.mjs` の `SOURCES` に固定してある。保管場所は同じファイルの `MIRROR`。
@@ -24,7 +27,7 @@
 
 ## 2. 版を上げる手順
 
-1. **上げる版を決める。** Alpine Linux の同じ系列（いまは v3.24）で、最小構成・`linux-virt`・`sudo`・`zlib` の新しい版を調べる。系列そのものを上げるとき（v3.25 など）は、`sudo` が必要とする共有ライブラリが最小構成に入っているかも確かめる（足りなければ `SOURCES` にパッケージを足す）。BIOS は、v86 の npm パッケージの版を上げたときに、同じコミットのものへ替える。
+1. **上げる版を決める。** Alpine Linux の同じ系列（いまは v3.24）で、最小構成・`linux-virt`・`sudo`・`zlib`・`vim`・`libncursesw`・`ncurses-terminfo-base`・`pixman` の新しい版を調べる。`vim` は実行ファイルのパッケージだけを入れ、設定ファイル一式（`vim-common`）は入れない。版を上げたら、`vim` が必要とする共有ライブラリ（`.PKGINFO` の `depend = so:…`）が変わっていないかを確かめる。系列そのものを上げるとき（v3.25 など）は、`sudo` が必要とする共有ライブラリが最小構成に入っているかも確かめる（足りなければ `SOURCES` にパッケージを足す）。BIOS は、v86 の npm パッケージの版を上げたときに、同じコミットのものへ替える。
 2. **`scripts/machine-sources.mjs` を書き換える。** `SOURCES` の `file`・`upstream`・`sha256` と、`MIRROR` の番号（`machine-sources-2` など）を上げる。ハッシュは、取得したファイルを `shasum -a 256` に通して求める。カーネルの版を上げたら、`scripts/build-machine.mjs` の `OVERLAY_MODULE`（モジュールのパスにカーネルの版が入っている）も替える。
 3. **機械を作る。** `node scripts/build-machine.mjs` を実行する。新しいリリースはまだないので、配布元から取得した旨の警告が出る。
 4. **動作を確かめる。** `pnpm run check:ci` を通す（機械を起動するユニットテストを含む。`pnpm run check` には含まれない。E2E と出荷前検証は、マージ後の CI で確かめる）。sudo や BusyBox の出力の文言が変わると、共通テスト（`apps/shell/tests.ts`）や課題パックの検証が落ちることがある。

@@ -11,7 +11,7 @@ import { MAX_LINE_LENGTH } from './shell';
 export type LineEdit = { line: number; text: string } | { line: number; remove: true } | { after: number; text: string };
 
 /** 1 回の保存で送れる編集の数 */
-const MAX_EDITS = 100;
+export const MAX_EDITS = 100;
 
 const isRow = (value: unknown, least: number): boolean => Number.isInteger(value) && Number(value) >= least;
 const isText = (value: unknown): boolean => typeof value === 'string' && value.length <= MAX_LINE_LENGTH && !/[\r\n]/.test(value);
