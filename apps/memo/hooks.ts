@@ -1,6 +1,7 @@
 // メモアプリが公開する交換点（フック）と、その安全な基準実装
 import type { HookDescriptor, ImplementationRegistry } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
+import { XmlParseOption, type XmlParseResult } from '../../runtimes/browser/xml';
 import { TITLE_MAX_LENGTH, emitDecision, findMemo, lengthError, type Memo, type User } from './model';
 import { NAME_PATTERN, validateNameWith } from './profile';
 import { checkTokenSignature } from './token';
@@ -34,6 +35,14 @@ export type PrepareTitleInput = (input: HTMLInputElement) => void;
  */
 export type PickNeighbors = (input: { id: number; ownIds: number[] }) => { prev: number | null; next: number | null };
 
+/**
+ * 取り込む XML を、パーサー（libxml2）に渡す処理。parse の第 2 引数が、パーサーのオプション（XmlParseOption の組み合わせ）。
+ * 解析の結果をそのまま返す。取り込みを断るときは、parse を呼ばずに ok: false の結果を返す。契約 1
+ */
+export type ParseImport = (parse: (source: string, options: number) => XmlParseResult, source: string) => XmlParseResult;
+
+/** 課題パックが、パーサーのオプションを名前で書くためのもの */
+export { XmlParseOption };
 /** スタンプの部品で選べるスタンプ。押すと、この文字がコメントとして書き込まれる */
 export const STAMPS = ['いいね！', 'ありがとう！', 'おつかれさま！'] as const;
 
@@ -105,6 +114,13 @@ export const HOOKS: HookDescriptor[] = [
     contract: 1,
     baseline: 'memo/name-pattern',
     description: '変更する表示名の入力チェック（使える文字と並び）',
+  },
+  {
+    id: 'memo.import.parse',
+    realm: 'server',
+    contract: 1,
+    baseline: 'memo/import-no-xxe',
+    description: '取り込む XML を、パーサー（libxml2）に渡す処理（パーサーのオプション）',
   },
   {
     id: 'stamp.message.accept',
@@ -179,6 +195,9 @@ const neighborsOwn: PickNeighbors = ({ id, ownIds }) => {
   return { prev: before.length > 0 ? Math.max(...before) : null, next: after.length > 0 ? Math.min(...after) : null };
 };
 
+/** 実体は置き換えるが、外部実体（別の資源を指す実体）と外部の DTD は読まない */
+const importNoXxe: ParseImport = (parse, source) => parse(source, XmlParseOption.XML_PARSE_NOENT | XmlParseOption.XML_PARSE_NO_XXE);
+
 /** 送り主の窓が、自分で開いたスタンプの部品のときだけ受け入れる。メッセージはどの窓からでも届くので、中身より先に送り主を確かめる */
 const stampFromPicker: AcceptStamp = (event, picker) => {
   if (event.source !== picker.contentWindow) return null;
@@ -193,6 +212,7 @@ export const BASELINE: ImplementationRegistry = {
   'memo/title-input-max-length': { hook: 'memo.title.input', run: titleInputMaxLength },
   'memo/neighbors-own': { hook: 'memo.detail.neighbors', run: neighborsOwn },
   'memo/name-pattern': { hook: 'profile.name.validate', run: validateNameWith(NAME_PATTERN) },
+  'memo/import-no-xxe': { hook: 'memo.import.parse', run: importNoXxe },
   'memo/stamp-from-picker': { hook: 'stamp.message.accept', run: stampFromPicker },
   'memo/token-verify-signature': { hook: 'memo.token.verify', run: checkTokenSignature },
 };

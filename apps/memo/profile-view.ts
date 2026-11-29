@@ -10,7 +10,8 @@ function errorMessage(res: AppResponse): string {
 }
 
 /** 表示名の変更。使える文字の決まりは教材ロジックが確かめ、断られたときは理由をそのまま示す */
-export function profileView(root: HTMLElement, ctx: ViewContext, saved: boolean): void {
+export function profileView(root: HTMLElement, ctx: ViewContext, params: URLSearchParams): void {
+  const saved = params.has('saved');
   const input = el('input', { name: 'name', maxLength: NAME_MAX_LENGTH, autocomplete: 'off', spellcheck: false });
   const change = el('button', { type: 'button' }, '変更する');
   const message = el('p', { className: 'error', role: 'alert' });
