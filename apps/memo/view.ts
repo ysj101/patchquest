@@ -4,6 +4,7 @@ import type { AppResponse } from '../../platform/contract';
 import type { ViewContext } from '../../runtimes/browser/app-module';
 import { el, sentenceLines } from '../shared/dom';
 import type { PickNeighbors, PrepareTitleInput, RenderComment } from './hooks';
+import { IMPORT_MAX_LENGTH, PLAIN_XML } from './import-xml';
 import { BODY_MAX_LENGTH, COMMENT_MAX_LENGTH, QUERY_MAX_LENGTH } from './model';
 import { closeStampScreen, stampScreen } from './stamp-view';
 import { tokenView } from './token-view';
@@ -39,6 +40,7 @@ async function header(root: HTMLElement, ctx: ViewContext): Promise<boolean> {
       linkButton('メモ', () => ctx.navigate('/memos')),
       linkButton('共有ページ', () => ctx.navigate('/pages')),
       linkButton('検索', () => ctx.navigate('/search')),
+      linkButton('取り込み', () => ctx.navigate('/import')),
       linkButton('ログイントークン', () => ctx.navigate('/token')),
     ),
   );
@@ -197,6 +199,45 @@ async function searchView(root: HTMLElement, ctx: ViewContext, initial: string):
   if (initial) await search();
 }
 
+/** XML からの取り込み。取り込んだメモは、タイトルと本文をその場に出す（何が保存されたかを、開き直さずに確かめられる） */
+function importView(root: HTMLElement, ctx: ViewContext): void {
+  const input = el('textarea', { name: 'xml', className: 'mono', maxLength: IMPORT_MAX_LENGTH, rows: 7, spellcheck: false });
+  const sample = el('button', { type: 'button' }, '見本を入れる');
+  sample.addEventListener('click', () => {
+    input.value = PLAIN_XML;
+  });
+  const run = el('button', { type: 'button' }, '取り込む');
+  const results = el('div', { className: 'stack' });
+  const importXml = async () => {
+    results.replaceChildren();
+    const res = await ctx.request({ method: 'POST', path: '/api/import', body: { xml: input.value } });
+    if (res.status !== 201) return void results.append(alert(errorMessage(res)));
+    const imported = (res.body as { imported: { id: number; title: string; body: string }[] }).imported;
+    results.append(
+      el('p', { role: 'status' }, `${imported.length} 件のメモを取り込みました。`),
+      ...imported.map((memo) => el('article', { className: 'memo' }, el('h3', {}, linkButton(memo.title, () => ctx.navigate(`/memos/${memo.id}`))), el('p', { className: 'memo-body' }, memo.body))),
+    );
+  };
+  // 結果は入力欄の下に出る。枠の外にはみ出すので、見える位置まで送る
+  run.addEventListener('click', () => void importXml().then(() => results.scrollIntoView({ block: 'nearest' })));
+  root.append(
+    el('h2', {}, 'メモを取り込む'),
+    el('p', { className: 'muted' }, ...sentenceLines('ほかのメモアプリから書き出した XML を貼り付けて、自分のメモとして取り込みます。<memos> の中に、<title> と <body> を持つ <memo> を並べます。')),
+    el('label', {}, '取り込む XML', input),
+    el('div', { className: 'row' }, sample, run),
+    results,
+  );
+}
+
+/** メモの画面。新規・編集・詳細 */
+function memoScreen(root: HTMLElement, ctx: ViewContext, id: string, action: string | undefined): Promise<void> {
+  if (id === 'new') return form(root, ctx);
+  return action === 'edit' ? form(root, ctx, id) : detail(root, ctx, id);
+}
+
+/** 取り込み・ログイントークンの画面。ほかの画面のように、メモや共有ページの ID は取らない */
+const SIMPLE_SCREENS: Record<string, (root: HTMLElement, ctx: ViewContext) => void> = { import: importView, token: tokenView };
+
 export async function render(root: HTMLElement, route: string, ctx: ViewContext): Promise<void> {
   // 前の画面が「スタンプを送る」画面なら、メッセージの受け取りをやめる
   closeStampScreen();
@@ -206,10 +247,9 @@ export async function render(root: HTMLElement, route: string, ctx: ViewContext)
   const params = new URLSearchParams(query ?? '');
   if (section === 'pages' && id !== undefined && action === 'stamps') return stampScreen(root, ctx, id, params.get('press'));
   if (section === 'pages') return id === undefined ? pageList(root, ctx) : page(root, ctx, id);
-  if (section === 'token') return void tokenView(root, ctx);
+  const simple = section === undefined ? undefined : SIMPLE_SCREENS[section];
+  if (simple) return void simple(root, ctx);
   if (section === 'search') return searchView(root, ctx, params.get('q') ?? '');
   if (section !== 'memos' || id === undefined) return list(root, ctx);
-  if (id === 'new') return form(root, ctx);
-  if (action === 'edit') return form(root, ctx, id);
-  return detail(root, ctx, id);
+  return memoScreen(root, ctx, id, action);
 }
