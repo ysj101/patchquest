@@ -53,7 +53,7 @@ export const shellTestPack: MissionPack = {
         { title: '見くらべる', observe: '仕事に必要な分より多い許可を探す' },
       ],
     },
-    repairGuide: { cards: [{ title: '設定ファイルを探す', commands: ['sudo ls /etc/sudoers.d'], observe: '直すファイルを探す' }] },
+    repairGuide: { cards: [{ title: '設定ファイルを探す', commands: ['sudo ls /etc/sudoers.d', 'sudo cat 〈ファイルのパス〉'], observe: '直すファイルを探す' }] },
     probes: [
       {
         id: 'operator-runs-maintenance',

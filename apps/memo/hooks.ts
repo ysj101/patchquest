@@ -2,6 +2,7 @@
 import type { HookDescriptor, ImplementationRegistry } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { TITLE_MAX_LENGTH, emitDecision, findMemo, lengthError, type Memo, type User } from './model';
+import { checkTokenSignature } from './token';
 
 export type ReadResult = { status: 'ok'; memo: Memo } | { status: 'unauthenticated' | 'not-found' | 'forbidden' };
 
@@ -104,6 +105,13 @@ export const HOOKS: HookDescriptor[] = [
     baseline: 'memo/stamp-from-picker',
     description: '「スタンプを送る」画面に届いたメッセージを、スタンプとして受け入れるかを決める処理',
   },
+  {
+    id: 'memo.token.verify',
+    realm: 'server',
+    contract: 1,
+    baseline: 'memo/token-verify-signature',
+    description: '受け取ったログイントークンを受け付けてよいかを決める処理（署名の検証）',
+  },
 ];
 
 /**
@@ -177,4 +185,5 @@ export const BASELINE: ImplementationRegistry = {
   'memo/title-input-max-length': { hook: 'memo.title.input', run: titleInputMaxLength },
   'memo/neighbors-own': { hook: 'memo.detail.neighbors', run: neighborsOwn },
   'memo/stamp-from-picker': { hook: 'stamp.message.accept', run: stampFromPicker },
+  'memo/token-verify-signature': { hook: 'memo.token.verify', run: checkTokenSignature },
 };

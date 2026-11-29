@@ -6,6 +6,7 @@ import { el, sentenceLines } from '../shared/dom';
 import type { PickNeighbors, PrepareTitleInput, RenderComment } from './hooks';
 import { BODY_MAX_LENGTH, COMMENT_MAX_LENGTH, QUERY_MAX_LENGTH } from './model';
 import { closeStampScreen, stampScreen } from './stamp-view';
+import { tokenView } from './token-view';
 
 /** 画面内の移動はフレームを遷移させず、アプリ内で描画し直す */
 function linkButton(label: string, onClick: () => void): HTMLButtonElement {
@@ -38,6 +39,7 @@ async function header(root: HTMLElement, ctx: ViewContext): Promise<boolean> {
       linkButton('メモ', () => ctx.navigate('/memos')),
       linkButton('共有ページ', () => ctx.navigate('/pages')),
       linkButton('検索', () => ctx.navigate('/search')),
+      linkButton('ログイントークン', () => ctx.navigate('/token')),
     ),
   );
   return true;
@@ -204,6 +206,7 @@ export async function render(root: HTMLElement, route: string, ctx: ViewContext)
   const params = new URLSearchParams(query ?? '');
   if (section === 'pages' && id !== undefined && action === 'stamps') return stampScreen(root, ctx, id, params.get('press'));
   if (section === 'pages') return id === undefined ? pageList(root, ctx) : page(root, ctx, id);
+  if (section === 'token') return void tokenView(root, ctx);
   if (section === 'search') return searchView(root, ctx, params.get('q') ?? '');
   if (section !== 'memos' || id === undefined) return list(root, ctx);
   if (id === 'new') return form(root, ctx);

@@ -15,7 +15,7 @@ import { updateAddition } from './update';
 export const linuxApp: AppModule = {
   descriptor: {
     id: 'linux',
-    version: '1.6.0',
+    version: '1.6.1',
     features: ['terminal', 'sudo', 'update'],
     users: [...ACTORS],
     entryRoute: '/terminal',

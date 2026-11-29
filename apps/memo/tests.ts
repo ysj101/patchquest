@@ -3,6 +3,7 @@
 import type { TestCase } from '../../platform/contract';
 import { TITLE_MAX_LENGTH } from './model';
 import { STAMP_TESTS } from './stamp-tests';
+import { TOKEN_TESTS } from './token-scenario';
 
 const ALICE_PRIVATE = '/api/memos/{{memos.alice.private.id}}';
 const PAGE = '/api/pages/{{pages.shared.id}}';
@@ -303,4 +304,5 @@ export const MEMO_TESTS: TestCase[] = [
     ],
   },
   ...STAMP_TESTS,
+  ...TOKEN_TESTS,
 ];

@@ -12,8 +12,8 @@ import { render } from './view';
 export const memoApp: AppModule = {
   descriptor: {
     id: 'memo',
-    version: '1.4.0',
-    features: ['memo', 'comments', 'search', 'stamps'],
+    version: '1.5.0',
+    features: ['memo', 'comments', 'search', 'login-token', 'stamps'],
     users: [...USERS],
     entryRoute: '/memos',
     hooks: HOOKS,

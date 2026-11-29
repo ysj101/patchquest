@@ -39,13 +39,14 @@ export const APPROACH: ApproachDef = {
     },
     {
       title: '更新に 1 行足して、値を見る',
-      commands: ['echo 足す行 >> update.sh', 'sha256sum update.sh', 'sha256sum -c /etc/updates/SHA256SUMS'],
+      commands: ['echo 〈足す行〉 >> update.sh', 'sha256sum update.sh', 'sha256sum -c /etc/updates/SHA256SUMS'],
       observe: '値と結果が、足す前とどう変わるかを見ます。足す行には、運用メモにある「管理者だけが行う保守の操作」のパスを使います。',
       note: '`>>` は、「左のコマンドの出力を、右のファイルの末尾に書き足す」という意味です。',
     },
     {
       title: '書き換えた更新を取り込む',
       observe: '運用メモにあるコマンドで取り込みます。足した行がどの権限で動いたかは、観測ログの「プログラムの実行」に出ます。',
+      note: "足す行をまちがえたら、`sed -i '$d' update.sh` で末尾の 1 行を消して、足し直します。",
     },
   ],
 };
@@ -55,13 +56,13 @@ export const REPAIR_GUIDE: ApproachDef = {
   cards: [
     {
       title: '直すファイルを決める',
-      commands: ['ls -l ファイルのパス'],
+      commands: ['ls -l 〈ファイルのパス〉'],
       observe: '調査で読んだファイルのうち、どれを直せば、更新を動かす前に中身を確かめるようになるかを考えます。',
       note: '`ls -l` は、ファイルの持ち主を表示します。root（管理者）が持ち主のファイルは、root しか書き換えられません。',
     },
     {
       title: 'sudoedit で開く',
-      commands: ['sudoedit ファイルのパス'],
+      commands: ['sudoedit 〈ファイルのパス〉'],
       observe: 'ファイルが、端末の中の編集画面に開きます。端末を使う利用者は、画面の「表示する利用者」で切り替えられます。',
       note: '`sudoedit` は、ファイルの写しを自分の権限で編集し、保存したときだけ、root の権限で元のファイルへ書き戻します。',
     },
