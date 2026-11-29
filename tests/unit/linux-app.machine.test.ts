@@ -167,7 +167,11 @@ describe('本物の Linux の端末', { timeout: SLOW }, () => {
     const stopped = await sh('operator', 'sleep 60');
     expect(stopped).toMatchObject({ exit: 124, stderr: expect.stringContaining('止めました') as unknown });
     // 画面を描く制御文字を出さずに、使えないことと代わりの方法を伝える
-    expect(await sh('operator', 'vi note.txt')).toMatchObject({ exit: 1, stdout: '', stderr: expect.stringContaining('画面全体を使うプログラムは動きません') as unknown });
+    for (const editor of ['vi', 'vim', 'nano']) {
+      expect(await sh('operator', `${editor} note.txt`)).toMatchObject({ exit: 1, stdout: '', stderr: expect.stringContaining(`${editor}: この端末では、画面全体を使うプログラムは動きません`) as unknown });
+    }
+    // エディタがなくても、自分のファイルに足した行を消す方法を伝える
+    expect((await sh('operator', 'vim note.txt')).stderr).toContain("sed -i '$d' 名前");
     expect(await sh('operator', 'whoami')).toMatchObject({ exit: 0 });
   });
 
