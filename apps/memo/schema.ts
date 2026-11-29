@@ -25,4 +25,8 @@ export const SCHEMA = `
     id INTEGER PRIMARY KEY CHECK (id = 1),
     secret TEXT NOT NULL
   );
+  CREATE TABLE server_files (
+    path TEXT PRIMARY KEY,
+    body TEXT NOT NULL
+  );
 `;

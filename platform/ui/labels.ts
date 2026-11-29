@@ -33,6 +33,7 @@ export const VULNERABILITY_CATEGORY_LABEL: Record<VulnerabilityCategory, string>
   'output-encoding': '画面への表示',
   'data-access': 'データの取り出し',
   misconfiguration: '設定',
+  'input-validation': '入力のチェック',
   authentication: '本人の確認',
 };
 
@@ -42,6 +43,7 @@ export const VULNERABILITY_CATEGORY_NOTE: Record<VulnerabilityCategory, string> 
   'output-encoding': '受け取った文字を画面に出すときの扱いの問題',
   'data-access': 'データベースへの問い合わせの組み立て方の問題',
   misconfiguration: '権限や公開範囲の設定が、必要以上に広くなっている問題',
+  'input-validation': '受け取った入力を確かめる処理が、細工した入力に耐えられない問題',
   authentication: '「この要求はだれからのものか」を確かめる仕組みの問題',
 };
 

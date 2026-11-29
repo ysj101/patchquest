@@ -9,10 +9,12 @@ import { leakedKeyPack } from '../missions/leaked-key';
 import { jwtSignaturePack } from '../missions/jwt-signature';
 import { onboardingPack } from '../missions/onboarding';
 import { postmessageOriginPack } from '../missions/postmessage-origin';
+import { redosPack } from '../missions/redos';
 import { storedXssPack } from '../missions/stored-xss';
 import { sqliPack } from '../missions/sqli';
 import { sudoMisconfigPack } from '../missions/sudo-misconfig';
 import { unverifiedUpdatePack } from '../missions/unverified-update';
+import { xxePack } from '../missions/xxe';
 import type { Catalog } from '../runtimes/browser/app-module';
 
 /** 1 行に 1 つ書く。並びが一覧の順になる（同じ難易度の中では、ここの順） */
@@ -31,7 +33,9 @@ export const catalog: Catalog = {
     jwtSignaturePack,
     sudoMisconfigPack,
     unverifiedUpdatePack,
+    xxePack,
     leakedKeyPack,
     postmessageOriginPack,
+    redosPack,
   ],
 };

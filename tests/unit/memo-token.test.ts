@@ -5,6 +5,7 @@ import { describeEvent } from '../../apps/memo/events';
 import { composeToken, decodeText, decodeToken, encodeText, fromBase64Url, signToken, splitToken, toBase64Url, verifyToken } from '../../apps/memo/jwt';
 import type { AppRequest, ImplementationSelection, InvokeResult, JsonValue } from '../../platform/contract';
 import { AppEngine } from '../../runtimes/browser/engine';
+import { readMachineAsset } from '../support/machine-assets';
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
@@ -73,7 +74,7 @@ describe('JWT（HS256）の組み立てと検証', () => {
 });
 
 async function prepared(seed: number, implementations: ImplementationSelection = {}) {
-  const engine = new AppEngine();
+  const engine = new AppEngine(readMachineAsset);
   const { refs } = await engine.prepare({ attemptId: `token-${seed}`, app: { id: 'memo', version: memoApp.descriptor.version }, fixture: { generator: 'memo.default', seed }, implementations });
   const send = async (actor: string, request: AppRequest): Promise<InvokeResult> => {
     const session = (await engine.invoke({ kind: 'session', actor })).session ?? null;
