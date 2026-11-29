@@ -1,5 +1,5 @@
 // 学習UI：対策パネル・検証結果・ヒント・振り返り（Issue #13）
-import { backToList, enterWorkbench, expect, openMission, openRawRequest, reproduceNoteLeak, preview, startMission, test, ticketSeals as seals, verifyResults, verifyWith } from './fixtures';
+import { attemptOf, backToList, enterWorkbench, expect, openMission, openRawRequest, reproduceNoteLeak, preview, startMission, test, ticketSeals as seals, verifyResults, verifyWith } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await startMission(page, 'test-pack');
@@ -126,11 +126,11 @@ test('最初の状態に戻すと対策とデータが戻り、課題一覧か�
   await expect(preview(page).getByRole('heading', { name: 'ノート（alice）' })).toBeVisible();
   await expect(preview(page).getByText('あとで消えるノート')).toHaveCount(0);
 
-  const ticket = await page.locator('.ticket-id').textContent();
+  const ticket = await attemptOf(page);
   await backToList(page).click();
   await openMission(page, 'test-pack');
   await enterWorkbench(page);
-  await expect(page.locator('.ticket-id')).not.toHaveText(ticket!);
+  await expect(page.locator('.exercise')).not.toHaveAttribute('data-attempt', ticket);
   await expect(seals(page)).toContainText('再現：未達成');
 });
 

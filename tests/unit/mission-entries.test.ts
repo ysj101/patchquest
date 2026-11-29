@@ -6,6 +6,10 @@ import { profileOptions } from '../../platform/ui/profile-options';
 import { makeAttempt } from '../support/attempt';
 
 const ids = (showBeta: boolean) => visiblePacks(showBeta).map((pack) => pack.manifest.id);
+const stableIds = () =>
+  visiblePacks(true)
+    .filter((pack) => pack.manifest.release !== 'beta')
+    .map((pack) => pack.manifest.id);
 
 describe('ベータ版の課題の表示', () => {
   it('表示を有効にしていなければ、ベータ版の課題を出さない', () => {
@@ -15,8 +19,7 @@ describe('ベータ版の課題の表示', () => {
   });
 
   it('表示を有効にすると、ベータ版の課題も同梱の順のまま出す', () => {
-    // ベータ版は test-beta のほかにも、同梱のパックにある。ベータ版を除くと、表示しないときと同じ並びになる
-    expect(visiblePacks(true).filter((pack) => pack.manifest.release !== 'beta').map((pack) => pack.manifest.id)).toEqual(ids(false));
+    expect(stableIds()).toEqual(ids(false));
     expect(ids(true)).toContain('test-beta');
   });
 
