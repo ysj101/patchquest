@@ -10,7 +10,7 @@ import { testApp } from '../support/test-app';
 /** 準備のたびに、同じ理由で止まる実行環境（演習用の機械の配布物を読めないときなど） */
 class BrokenRuntime extends EngineRuntime {
   override prepare(): never {
-    throw new RuntimeError('crashed', '演習用の機械の配布物 linux.state.zst を読めません（404）');
+    throw new RuntimeError('crashed', '配布物 linux.state.zst を読めません（404）');
   }
 }
 
@@ -26,6 +26,6 @@ it('基準状態のテストを実行環境が動かせなかったら、止ま�
   });
   const snapshot = await orchestrator.start('test-pack');
   const count = testApp.tests.length + nodePack.manifest.tests.cases.length;
-  expect(snapshot.blocked).toEqual({ kind: 'platform-error', message: `安全な基準状態のテストを実行できませんでした: 演習用の機械の配布物 linux.state.zst を読めません（404）（${count} 件）` });
+  expect(snapshot.blocked).toEqual({ kind: 'platform-error', message: `安全な基準状態のテストを実行できませんでした: 配布物 linux.state.zst を読めません（404）（${count} 件）` });
   expect(snapshot.preflight.at(-1)).toMatchObject({ step: 'baseline', status: 'failed' });
 });
