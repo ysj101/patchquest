@@ -45,32 +45,6 @@ export const SOLUTION =
 
 export const TRANSFER_CHECK: TransferQuestion[] = [
   {
-    id: 'profile-role-cause',
-    situation:
-      '別の会員サイトでは、PUT /api/profile で自分の表示名と自己紹介を変えられます。dave さんが、要求の本文に "role": "admin" を書き足して送ると、管理者の画面を開けるようになりました。',
-    prompt: 'この事故のいちばんの原因はどれでしょうか。',
-    choices: [
-      {
-        id: 'saves-everything',
-        label: '保存する処理が、本文に書かれた項目を、選ばずにそのまま保存している',
-        correct: true,
-        explanation: '本文は送る人が自由に書けます。受け取る項目を表示名と自己紹介だけにしていれば、role は書き足されても使われません。',
-      },
-      {
-        id: 'guessable-name',
-        label: 'role という項目の名前が、予想しやすい',
-        correct: false,
-        explanation: '名前を予想しにくくしても、知られれば同じように書き足せます。受け取る項目を選んでいないことが原因です。',
-      },
-      {
-        id: 'not-logged-in',
-        label: 'dave さんがログインしているかを確かめていない',
-        correct: false,
-        explanation: 'dave さんはログインしています。ログインした人が、自分に決めさせてはいけない項目まで書けたことが問題です。',
-      },
-    ],
-  },
-  {
     id: 'order-price-defense',
     situation:
       '通販サイトの注文は POST /api/orders で送ります。画面は商品の番号・数・値段を本文に入れて送り、サーバは本文の項目をそのまま注文として保存します。erin さんが値段を 1 円に書き換えて送ると、1 円で注文できました。',
