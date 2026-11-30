@@ -36,6 +36,8 @@ export interface Matcher {
 export interface ResponseExpectation {
   status?: number | number[];
   body?: Matcher[];
+  /** 応答ヘッダ（名前は小文字）の確かめ。path にはヘッダの名前（例：'location'）を書く */
+  headers?: Matcher[];
 }
 
 export interface EventExpectation {

@@ -1,5 +1,4 @@
-// ブラウザ用 RuntimeAdapter（spec §11.2, §14）。教材ロジックと SQLite は Worker、画面は隔離 iframe で動かす。
-// 画面を HTTP 応答として出すアプリ（AppModule.http）では、Service Worker が返す本物の HTTP 応答を枠で開く
+// ブラウザ用 RuntimeAdapter（spec §11.2, §14）。教材ロジックと SQLite は Worker、画面は隔離 iframe で動かす
 import {
   ANONYMOUS,
   CAPABILITIES,
@@ -19,8 +18,8 @@ import {
   type SessionToken,
 } from '../../platform/contract';
 import type { AppModule } from './app-module';
-import { HttpFrame, canServeHttp } from './http/frame';
-import { PreviewFrame, type FrameRequestHandler, type Preview } from './preview-host';
+import { PagesFrame } from './pages/pages-host';
+import { PreviewFrame, type FrameRequestHandler } from './preview-host';
 import type { WorkerEnvelope, WorkerReply, WorkerRequest, WorkerResult } from './protocol';
 import { checkImplementation, findApp, hookDescriptor, splitByRealm } from './registry';
 
@@ -78,8 +77,7 @@ const inputSize = (request: AppRequest) => new TextEncoder().encode(JSON.stringi
 
 export class BrowserRuntimeAdapter implements RuntimeAdapter {
   readonly id = 'browser';
-  /** http（Service Worker が返す本物の HTTP 応答）は、Service Worker を使えるアドレス（localhost か HTTPS）でだけ提供する */
-  readonly capabilities = CAPABILITIES.filter((capability) => capability !== 'http' || canServeHttp());
+  readonly capabilities = CAPABILITIES;
   private readonly limits: RuntimeLimits;
   private readonly assetsBase: URL;
   private phase: Phase = { name: 'idle' };
@@ -89,8 +87,8 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
   private viewSelection: ImplementationSelection = {};
   /** 発行したセッションの利用者。画面に閲覧者として表示する */
   private readonly sessionActors = new Map<SessionToken, ActorKey>();
-  private frame: Preview | undefined;
-  private started = false;
+  /** 教材アプリの画面を出す枠。画面を描くアプリは隔離 iframe、ページを返すアプリ（pages）は Service Worker が配るページを開く枠 */
+  private frame: PreviewFrame | PagesFrame | undefined;
   /** 教材データの世代。用意し直す・初期状態へ戻すたびに進め、画面が前のデータのときの表示を持ち越さないようにする */
   private dataGeneration = 0;
 
@@ -104,7 +102,6 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
     const app = findApp(options.app.id, options.app.version);
     const { view } = splitByRealm(app, options.implementations);
     this.frame?.detach();
-    if (this.started) this.frameFor(app);
     // 演習用の機械（本物の Linux）は起動直後の動きが遅いので、同じアプリを準備し直すときは Worker ごと使い回す
     // （初期データの置き直しは Worker の中で行う）。それ以外は、前の状態を残さないよう Worker を作り直す
     const reusable = this.phase.name === 'ready' && app.machine && this.phase.prepared.app === app ? this.phase.worker : undefined;
@@ -123,21 +120,24 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
 
   async start(): Promise<void> {
     this.assertAlive();
-    this.started = true;
-    this.frameFor(this.phase.name === 'ready' || this.phase.name === 'halted' ? this.phase.prepared.app : undefined);
+    const prepared = this.phase.name === 'ready' || this.phase.name === 'halted' ? this.phase.prepared : undefined;
+    this.frameFor(prepared?.app);
   }
 
   /**
-   * アプリの画面の出し方に合う枠を返す。合う枠がまだなければ作り、違う種類の枠が残っていれば捨てる。
-   * アプリが決まる前（準備の前）は、隔離 iframe の枠を用意しておく
+   * アプリに合う枠を返す。画面を描くアプリは隔離 iframe、ページを返すアプリ（pages）は Service Worker が配るページを開く枠。
+   * 前に準備したアプリと種類が違うときは、枠を作り直す。準備の前（アプリがまだない）は隔離 iframe にする
    */
-  private frameFor(app: AppModule | undefined): Preview {
-    const kind = app?.http ? 'http' : 'dom';
+  private frameFor(app: AppModule | undefined): PreviewFrame | PagesFrame {
+    const kind = app?.pages ? 'pages' : 'preview';
     if (this.frame?.kind === kind) return this.frame;
     this.frame?.dispose();
     const container = this.options.container ?? null;
     const forward: FrameRequestHandler = (request, session, runId) => this.forwardFromFrame(request, session, runId);
-    this.frame = kind === 'http' ? new HttpFrame(this.assetsBase, container, forward, this.options.onExchange) : new PreviewFrame(new URL('preview.html', this.assetsBase), container, forward, this.options.onExchange);
+    this.frame =
+      kind === 'pages'
+        ? new PagesFrame(this.assetsBase, container, forward, this.options.onExchange)
+        : new PreviewFrame(new URL('preview.html', this.assetsBase), container, forward, this.options.onExchange);
     return this.frame;
   }
 
@@ -188,7 +188,6 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
     await this.stop();
     this.frame?.dispose();
     this.frame = undefined;
-    this.started = false;
     this.phase = { name: 'disposed' };
   }
 
@@ -199,7 +198,7 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
 
   private async render(route: string, session: SessionToken | null, runId: string, timeoutMs: number, settleMs: number): Promise<InvokeResult> {
     const { app } = this.requirePrepared();
-    if (!this.started) throw new RuntimeError('not-prepared', 'プレビューが開始されていません');
+    if (!this.frame) throw new RuntimeError('not-prepared', 'プレビューが開始されていません');
     const started = performance.now();
     const viewer = (session && this.sessionActors.get(session)) ?? ANONYMOUS;
     const events = await this.frameFor(app).render({

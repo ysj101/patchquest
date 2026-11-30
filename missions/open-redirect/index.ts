@@ -1,5 +1,5 @@
 // ミッション「サインインのあとの行き先を守る」（オープンリダイレクト）。サインインのあとの行き先を、アドレスの next の値のまま
-// Location に入れる実装へ切り替える。応答は Service Worker が本物の HTTP 応答として返し、ブラウザが実際に従う（必要機能 http）
+// Location に入れる実装へ切り替える。応答は Service Worker が本物の HTTP 応答として返し、ブラウザが実際に従う（必要機能 http-pages）
 import type { MissionPack } from '../../platform/contract';
 import { IMPLEMENTATIONS } from './implementations';
 import { APPROACH, DEBRIEF, HINTS, SOLUTION, TRANSFER_CHECK, WORKED_EXAMPLE } from './learning';
@@ -41,7 +41,7 @@ export const openRedirectPack: MissionPack = {
       normalUse: ['サインインのあと、開こうとしていたお知らせへ戻れる'],
     },
     appCompatibility: TARGET_APP,
-    runtime: { adapter: 'browser', capabilities: ['sqlite', 'http'] },
+    runtime: { adapter: 'browser', capabilities: ['sqlite', 'http-pages'] },
     hooks: [REDIRECT],
     conflicts: [],
     prerequisites: { features: ['signin'] },
@@ -56,7 +56,7 @@ export const openRedirectPack: MissionPack = {
         revert: 'baseline',
       },
     ],
-    // 操作はすべて教材アプリの画面（リンク・フォーム・アドレス欄）から行う
+    // 操作はすべてページの中のリンクとフォームから行う
     actions: [],
     approach: APPROACH,
     defenses: [

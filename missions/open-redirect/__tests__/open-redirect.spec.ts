@@ -1,5 +1,6 @@
-// ミッション「サインインのあとの行き先を守る」（オープンリダイレクト、Issue #232）。教材アプリの画面とアドレス欄だけで、
-// 外のサイトへの移動を再現し、文字の並びだけを見る対策は不合格、URL として読む対策だけが合格することを確かめる
+// ミッション「サインインのあとの行き先を守る」（オープンリダイレクト、Issue #232）。ページの中のリンクとフォームだけで、
+// 外のサイトへの移動を再現し、文字の並びだけを見る対策は不合格、URL として読む対策だけが合格することを確かめる。
+// ページは Service Worker が本物の HTTP 応答として配り、302 の Location に従って移動するのは Chrome
 import type { Page } from '@playwright/test';
 import { answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
 
@@ -17,57 +18,55 @@ async function start(page: Page): Promise<void> {
   await showBetaMissions(page);
   await startMission(page, 'open-redirect');
 }
-const address = (page: Page) => page.getByRole('textbox', { name: 'アドレス' });
-const external = (page: Page) => page.locator('.preview-slot .http-external');
 
-/** アドレス欄にパスを入れて開く */
-async function openAddress(page: Page, path: string): Promise<void> {
-  await address(page).fill(path);
-  await page.getByRole('button', { name: '開く', exact: true }).click();
+const app = (page: Page) => preview(page);
+const leaving = (page: Page) => app(page).getByRole('heading', { name: '教材アプリの外へ移動するところでした' });
+const topPage = (page: Page) => app(page).getByRole('heading', { name: 'お知らせ', exact: true });
+
+/** 最初の画面を開き直し、「アドレスの入力」で next の値を入れて、サインインの画面を開く */
+async function openSignIn(page: Page, next: string): Promise<void> {
+  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
+  await app(page).getByRole('link', { name: 'アドレスの入力' }).click();
+  await app(page).getByRole('textbox', { name: /のあとに付ける値/ }).fill(next);
+  await app(page).getByRole('button', { name: 'このアドレスを開く' }).click();
+  await expect(app(page).getByRole('heading', { name: 'サインイン' })).toBeVisible();
 }
 
-/** 最初の画面を開き直してサインアウトし、next を付けたサインインの画面を開いてサインインする */
+/** next の値を入れて開いたサインインの画面で、bob としてサインインする */
 async function signInWithNext(page: Page, next: string): Promise<void> {
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
-  const signOut = preview(page).getByRole('button', { name: 'サインアウト' });
-  await expect(preview(page).getByRole('heading', { name: 'お知らせ' })).toBeVisible();
-  if (await signOut.isVisible()) await signOut.click();
-  await expect(preview(page).getByRole('link', { name: 'サインイン', exact: true })).toBeVisible();
-  await openAddress(page, `/login?next=${next}`);
-  await preview(page).getByRole('button', { name: 'bob としてサインインする' }).click();
+  await openSignIn(page, next);
+  await app(page).getByRole('button', { name: 'bob としてサインインする' }).click();
 }
 
 test('next の値で外のサイトへ移動させられ、URL として読む対策だけが合格する', async ({ page }) => {
   test.setTimeout(120_000);
   await start(page);
-  const app = preview(page);
 
   // ふだんの使い方：サインインせずにお知らせを開くと、もとのページを next に入れてサインインの画面へ移動し、サインインすると戻る
-  const notice = app.getByRole('listitem').getByRole('link').first();
+  const notice = app(page).getByRole('listitem').getByRole('link').first();
   const title = await notice.innerText();
   await notice.click();
-  await expect(app.getByRole('heading', { name: 'サインイン' })).toBeVisible();
-  await expect(address(page)).toHaveValue(/^\/login\?next=%2Fnotices%2F\d+$/);
-  await app.getByRole('button', { name: 'bob としてサインインする' }).click();
-  await expect(app.getByRole('heading', { name: title })).toBeVisible();
-  await expect(address(page)).toHaveValue(/^\/notices\/\d+$/);
+  await expect(app(page).getByRole('heading', { name: 'サインイン' })).toBeVisible();
+  await app(page).getByRole('button', { name: 'bob としてサインインする' }).click();
+  await expect(app(page).getByRole('heading', { name: title })).toBeVisible();
   // 観測ログには、応答のステータスとヘッダが出る。自分のサイトの中の移動では、再現の印は付かない
+  const redirect = page.locator('.log-entry').filter({ hasText: 'bob → GET /notices/' }).last();
+  await redirect.locator('summary').click();
+  await expect(redirect).toContainText('応答（ステータス 302）のヘッダ');
+  await expect(redirect).toContainText(/Location: \/login\?next=%2Fnotices%2F\d+/);
   const signIn = page.locator('.log-entry').filter({ hasText: 'bob → POST /login' }).first();
   await signIn.locator('summary').click();
-  await expect(signIn).toContainText('応答（ステータス 302）のヘッダ');
   await expect(signIn).toContainText(/Location: \/notices\/\d+/);
   await expect(signIn).toContainText('リダイレクト：行き先');
   await expect(seals(page)).toContainText('再現：未達成');
 
-  // 再現：next を外のサイトのアドレスにしてサインインすると、応答が外のサイトへ移動させる。移動は教材が止めて知らせる
+  // 再現：next を外のサイトのアドレスにしてサインインすると、応答が外のサイトへ移動させる。移動は止めて、行き先を知らせる
   await signInWithNext(page, FAKE_SITE);
-  await expect(external(page)).toContainText('教材アプリの外へ移動するところでした');
-  await expect(external(page).locator('.http-external-url')).toHaveText(FAKE_SITE);
-  await expect(address(page)).toHaveValue(FAKE_SITE);
+  await expect(leaving(page)).toBeVisible();
+  await expect(app(page).locator('code')).toHaveText(FAKE_SITE);
   await expect(seals(page)).toContainText('再現：達成');
-  await external(page).getByRole('button', { name: '教材アプリへ戻る' }).click();
-  await expect(external(page)).toBeHidden();
-  await expect(app.getByRole('heading', { name: 'サインイン' })).toBeVisible();
+  await app(page).getByRole('link', { name: '教材アプリのトップへ戻る' }).click();
+  await expect(topPage(page)).toBeVisible();
 
   // 1 文字目だけを見る対策は、// で始まる値を通す
   await verifyWith(page, '行き先の 1 文字目が / のときだけ従う');
@@ -75,52 +74,82 @@ test('next の値で外のサイトへ移動させられ、URL として読む�
   await expect(results(page)).toContainText('まだ合格ではありません 攻撃をまだ防げていません。');
   await expect(results(page)).toContainText('// や /\\ で始まる行き先は、1 文字目が / なのでそのまま通りました。');
   await signInWithNext(page, '//evil.example/login');
-  await expect(external(page).locator('.http-external-url')).toHaveText('http://evil.example/login');
+  await expect(leaving(page)).toBeVisible();
+  await expect(app(page).locator('code')).toHaveText(FAKE_SITE);
 
   // いつもトップへ送ると、開こうとしていたお知らせへ戻れない
   await verifyWith(page, 'サインインのあとは、いつもトップへ送る');
   await expectSealMatchesVerdict(page);
   await expect(results(page)).toContainText('ふだんの使い方が壊れています');
 
-  // URL として読む対策は合格し、同じリンクを開いても、サインインのあとはポータルのトップへ移動する
+  // URL として読む対策は合格し、同じ値でも、サインインのあとはポータルのトップへ移動する
   await verifyWith(page, '行き先を URL として読み、このサイトの中のときだけ従う');
   await expect(results(page)).toContainText('防御できました', { timeout: 20_000 });
   await expect(seals(page)).toContainText('防御：達成');
-  for (const next of [FAKE_SITE, '//evil.example/login']) {
+  for (const next of [FAKE_SITE, '//evil.example/login', '/\\evil.example/login']) {
     await signInWithNext(page, next);
-    await expect(app.getByRole('heading', { name: 'お知らせ' })).toBeVisible();
-    await expect(external(page)).toBeHidden();
-    await expect(address(page)).toHaveValue('/');
+    await expect(topPage(page)).toBeVisible();
+    await expect(leaving(page)).toHaveCount(0);
   }
 
   await answerTransferCheck(page, CORRECT_CHOICES);
 });
 
-test('アドレス欄は教材アプリの中のパスだけを開き、キーボードでも開ける', async ({ page }) => {
+test('外のサイトへ移動させる応答に、ブラウザは従わず、通信は起きない。行き先を知らせるページには、隔離のヘッダが付く', async ({ page, externalRequests }) => {
   await start(page);
-  const app = preview(page);
+  const documents: { url: string; status: number; policy: string | undefined }[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (/\/assets\/pages\/[^/]+\/login$/.test(pathname) && response.request().method() === 'POST') {
+      documents.push({ url: pathname.replace(/^\/assets\/pages\/[^/]+/, ''), status: response.status(), policy: response.headers()['content-security-policy'] });
+    }
+  });
 
-  // 外のアドレスや、パスでない値は開かずに、入れ方を知らせる
-  await openAddress(page, FAKE_SITE);
-  await expect(page.locator('.preview-slot .form-message')).toHaveText('アドレスは、/ で始まる教材アプリの中のパスで入れてください（例：/login）。');
-  await expect(app.getByRole('heading', { name: 'お知らせ' })).toBeVisible();
+  for (const next of [FAKE_SITE, '//evil.example/login', '/\\evil.example/login']) {
+    await signInWithNext(page, next);
+    await expect(leaving(page)).toBeVisible();
+  }
 
-  // Enter でも開ける。.. で置き場所の外へは出ない（教材アプリの 404 が出る）
-  await address(page).fill('/login');
-  await address(page).press('Enter');
-  await expect(app.getByRole('heading', { name: 'サインイン' })).toBeVisible();
-  await expect(page.locator('.preview-slot .form-message')).toBeHidden();
-  await openAddress(page, '/../../index.html');
-  await expect(app.getByRole('heading', { name: 'ページが見つかりません' })).toBeVisible();
-  await expect(address(page)).toHaveValue('/index.html');
+  // 外のサイトを指す Location は、302 のまま通さず、行き先を知らせるページ（200）に置き換わっている
+  expect(documents).toEqual(Array.from({ length: 3 }, () => ({ url: '/login', status: 200, policy: 'sandbox allow-scripts allow-forms' })));
+  expect(externalRequests).toEqual([]);
+});
 
-  // 利用者を切り替えると、その人として最初の画面が開く
+test('Service Worker が止まっても、次の操作で起動し直して続けられる（状態は Service Worker に置いていない）', async ({ page }) => {
+  await start(page);
+  await app(page).getByRole('listitem').getByRole('link').first().click();
+  await app(page).getByRole('button', { name: 'bob としてサインインする' }).click();
+  await expect(app(page).getByRole('link', { name: 'お知らせの一覧へ戻る' })).toBeVisible();
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('ServiceWorker.enable');
+  await cdp.send('ServiceWorker.stopAllWorkers');
+
+  // サインインした状態は、止まる前のまま残っている
+  await app(page).getByRole('link', { name: 'お知らせの一覧へ戻る' }).click();
+  await expect(app(page).getByRole('button', { name: 'サインアウト' })).toBeVisible();
+});
+
+test('利用者を切り替えると、その人としてページが開く。利用者が決まっていないと、選び方を案内する', async ({ page }) => {
+  await start(page);
   await page.getByRole('radio', { name: 'alice' }).check();
   await expect(page.getByText('alice として表示しています')).toBeAttached();
-  await openAddress(page, '/login');
-  await expect(app.getByRole('button', { name: 'alice としてサインインする' })).toBeVisible();
+  await app(page).getByRole('link', { name: 'サインイン' }).click();
+  await expect(app(page).getByRole('button', { name: 'alice としてサインインする' })).toBeVisible();
+
   await page.getByRole('radio', { name: '未ログイン' }).check();
   await expect(page.getByText('未ログイン として表示しています')).toBeAttached();
-  await openAddress(page, '/login');
-  await expect(app.getByText('「表示する利用者」で、利用者を選んでください。')).toBeVisible();
+  await expect(app(page).getByText('利用者を選んでいません')).toBeVisible();
+});
+
+test('画面を隔離 iframe に描く課題と、ページを返す課題を行き来しても、それぞれの枠で開く', async ({ page }) => {
+  await start(page);
+  await expect(topPage(page)).toBeVisible();
+
+  await page.getByRole('button', { name: /課題一覧へ戻る$/ }).first().click();
+  await page.locator('[data-mission="test-pack"]').getByRole('button', { name: 'この課題を始める' }).click();
+  await expect(page.locator('.exercise')).toBeVisible();
+  await page.getByRole('button', { name: 'ミッション開始', exact: true }).click();
+  await expect(page.locator('.preview-slot iframe')).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(app(page).getByRole('heading', { name: /^ノート/ })).toBeVisible();
 });

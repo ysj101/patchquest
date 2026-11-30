@@ -1,9 +1,9 @@
-// 社内ポータルの教材ロジック。どのリクエストにも、HTTP の応答（ステータス・ヘッダ・HTML）を返す。
+// 社内ポータルの教材ロジック。どのリクエストにも、ページ（HTML）と応答ヘッダを返す。応答は Service Worker が本物の HTTP 応答にする。
 // だれの操作かは、演習ハーネスが発行したセッションから決める（この実行方式では Cookie を使えない）
 import { isObj, type AppRequest, type AppResponse } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
-import { HOME, isExternal, withinSite, type PickRedirect } from './hooks';
-import { homePage, messagePage, noticePage, redirectTo, signInPage, type Visitor } from './pages';
+import { isExternal, withinSite, type PickRedirect } from './hooks';
+import { ADDRESS_ROUTE, HOME_ROUTE, LOGIN_ROUTE, addressPage, homePage, messagePage, noticePage, redirectTo, signInPage, type Visitor } from './pages';
 
 function visitorOf(ctx: ServerContext): Visitor {
   const signedIn = ctx.principal === null ? undefined : (ctx.db.selectValue('SELECT signed_in FROM users WHERE key = ?', [ctx.principal]) as number | undefined);
@@ -23,33 +23,37 @@ function setSignedIn(ctx: ServerContext, key: string, signedIn: boolean): void {
 
 function notice(ctx: ServerContext, visitor: Visitor, path: string, idSegment: string): AppResponse {
   // サインインしていなければ、サインインの画面へ送る。もとのページを next で渡し、サインインのあとに戻れるようにする
-  if (!visitor.signedIn) return redirect(ctx, `/login?next=${encodeURIComponent(path)}`);
+  if (!visitor.signedIn) return redirect(ctx, `${LOGIN_ROUTE}?next=${encodeURIComponent(path)}`);
   const found = /^[1-9]\d{0,8}$/.test(idSegment) ? (ctx.db.selectObject('SELECT title, body FROM notices WHERE id = ?', [Number(idSegment)]) as { title: string; body: string } | undefined) : undefined;
-  return found ? noticePage(visitor, found) : messagePage(404, 'ページが見つかりません', visitor, 'このお知らせはありません。');
+  return found ? noticePage(visitor, Number(idSegment), found) : messagePage(path, 404, 'ページが見つかりません', visitor, 'このお知らせはありません。');
 }
 
+/** サインインの画面に渡された行き先。空の値は、渡されなかったものとして扱う */
+const nextOf = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
+
 function signIn(ctx: ServerContext, visitor: Visitor, body: AppRequest['body']): AppResponse {
-  if (visitor.key === null) return messagePage(401, 'サインインできません', visitor, 'だれとしてサインインするかが決まっていません。');
+  if (visitor.key === null) return messagePage(LOGIN_ROUTE, 401, 'サインインできません', visitor, 'だれとしてサインインするかが決まっていません。');
   setSignedIn(ctx, visitor.key, true);
-  const next = isObj(body) && typeof body.next === 'string' ? body.next : null;
+  const next = nextOf(isObj(body) ? body.next : undefined);
   // 行き先は交換点（portal.signin.redirect）が決める
   return redirect(ctx, ctx.hook<PickRedirect>('portal.signin.redirect')(next));
 }
 
 function get(ctx: ServerContext, visitor: Visitor, path: string, query: string): AppResponse | null {
   const [, resource = '', idSegment, ...rest] = path.split('/');
-  if (path === HOME) return homePage(visitor, ctx.db.selectObjects('SELECT id, title FROM notices ORDER BY id') as { id: number; title: string }[]);
-  if (path === '/login') return signInPage(visitor, new URLSearchParams(query).get('next'));
+  if (path === HOME_ROUTE) return homePage(visitor, ctx.db.selectObjects('SELECT id, title FROM notices ORDER BY id') as { id: number; title: string }[]);
+  if (path === ADDRESS_ROUTE) return addressPage(visitor);
+  if (path === LOGIN_ROUTE) return signInPage(visitor, nextOf(new URLSearchParams(query).get('next')));
   if (resource === 'notices' && idSegment !== undefined && rest.length === 0) return notice(ctx, visitor, path, idSegment);
   return null;
 }
 
 function post(ctx: ServerContext, visitor: Visitor, path: string, request: AppRequest): AppResponse | null {
   if (request.method !== 'POST') return null;
-  if (path === '/login') return signIn(ctx, visitor, request.body);
+  if (path === LOGIN_ROUTE) return signIn(ctx, visitor, request.body);
   if (path !== '/logout') return null;
   if (visitor.key !== null) setSignedIn(ctx, visitor.key, false);
-  return redirect(ctx, HOME);
+  return redirect(ctx, HOME_ROUTE);
 }
 
 export function handle(ctx: ServerContext, request: AppRequest): AppResponse {
@@ -59,5 +63,5 @@ export function handle(ctx: ServerContext, request: AppRequest): AppResponse {
   const query = mark < 0 ? '' : request.path.slice(mark + 1);
   const visitor = visitorOf(ctx);
   const routed = request.method === 'GET' ? get(ctx, visitor, path, query) : post(ctx, visitor, path, request);
-  return routed ?? messagePage(404, 'ページが見つかりません', visitor, 'このアドレスにページはありません。');
+  return routed ?? messagePage(path, 404, 'ページが見つかりません', visitor, 'このアドレスにページはありません。');
 }

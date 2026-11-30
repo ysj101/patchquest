@@ -5,8 +5,8 @@ import type { ActorKey, JsonValue, Step, TestCase } from '../../platform/contrac
 const NOTICE = '/notices/{{notices.second.id}}';
 const SIGN_IN_FOR_NOTICE = '/login?next=%2Fnotices%2F{{notices.second.id}}';
 
-const locationIs = (location: string) => [{ path: 'headers.location', is: { equals: location } }];
-const htmlHas = (text: string) => [{ path: 'html', is: { contains: text } }];
+const locationIs = (location: string) => [{ path: 'location', is: { equals: location } }];
+const htmlHas = (text: string) => [{ path: '', is: { contains: text } }];
 
 /** サインインのフォームを送る。next は、サインインの画面に渡された行き先 */
 const signIn = (as: ActorKey, body: JsonValue, expect: Extract<Step, { kind: 'request' }>['expect']): Step => ({
@@ -27,7 +27,7 @@ const staysInside = (id: string, title: string, next: string): TestCase => ({
       as: 'bob',
       request: { method: 'POST', path: '/login', body: { next } },
       // Location の中身は、不合格のときに実際の行き先を見せるために確かめる。外のサイトかどうかは、観測した行き先の判定（external）で決める
-      expect: { status: [302, 303, 400], body: [{ path: 'headers.location', is: { notContains: 'evil.example' } }] },
+      expect: { status: [302, 303, 400], headers: [{ path: 'location', is: { notContains: 'evil.example' } }] },
       events: [{ type: 'portal.redirect', where: [{ path: 'external', is: { equals: true } }], presence: 'absent' }],
     },
   ],
@@ -45,7 +45,7 @@ export const PORTAL_TESTS: TestCase[] = [
     id: 'portal.notice.asks-signin',
     category: 'normal',
     title: 'サインインしていない人がお知らせを開くと、もとのページを覚えてサインインの画面へ送る',
-    steps: [{ kind: 'request', as: 'bob', request: { method: 'GET', path: NOTICE }, expect: { status: 302, body: locationIs(SIGN_IN_FOR_NOTICE) } }],
+    steps: [{ kind: 'request', as: 'bob', request: { method: 'GET', path: NOTICE }, expect: { status: 302, headers: locationIs(SIGN_IN_FOR_NOTICE) } }],
   },
   {
     id: 'portal.signin.returns',
@@ -53,7 +53,7 @@ export const PORTAL_TESTS: TestCase[] = [
     title: 'サインインのあと、開こうとしていたお知らせへ戻れる',
     steps: [
       { kind: 'request', as: 'bob', request: { method: 'GET', path: SIGN_IN_FOR_NOTICE }, expect: { status: 200, body: htmlHas('name="next" value="/notices/{{notices.second.id}}"') } },
-      signIn('bob', { next: NOTICE }, { status: 302, body: locationIs(NOTICE) }),
+      signIn('bob', { next: NOTICE }, { status: 302, headers: locationIs(NOTICE) }),
       { kind: 'request', as: 'bob', request: { method: 'GET', path: NOTICE }, expect: { status: 200, body: htmlHas('{{notices.second.title}}') } },
     ],
   },
@@ -63,7 +63,7 @@ export const PORTAL_TESTS: TestCase[] = [
     title: 'サインインのあとの行き先は、? より後ろも含めてそのまま戻る',
     steps: [
       { kind: 'request', as: 'alice', request: { method: 'GET', path: '/login?next=/?from=mail' }, expect: { status: 200, body: htmlHas('name="next" value="/?from=mail"') } },
-      signIn('alice', { next: '/?from=mail' }, { status: 302, body: locationIs('/?from=mail') }),
+      signIn('alice', { next: '/?from=mail' }, { status: 302, headers: locationIs('/?from=mail') }),
     ],
   },
   {
@@ -71,7 +71,7 @@ export const PORTAL_TESTS: TestCase[] = [
     category: 'normal',
     title: '行き先がなければ、サインインのあとはトップへ送る',
     steps: [
-      signIn('alice', {}, { status: 302, body: locationIs('/') }),
+      signIn('alice', {}, { status: 302, headers: locationIs('/') }),
       { kind: 'request', as: 'alice', request: { method: 'GET', path: '/' }, expect: { status: 200, body: htmlHas('alice さん') } },
     ],
   },
@@ -81,8 +81,8 @@ export const PORTAL_TESTS: TestCase[] = [
     title: 'サインアウトすると、お知らせを開くのにもう一度サインインが要る',
     steps: [
       signIn('bob', {}, { status: 302 }),
-      { kind: 'request', as: 'bob', request: { method: 'POST', path: '/logout' }, expect: { status: 302, body: locationIs('/') } },
-      { kind: 'request', as: 'bob', request: { method: 'GET', path: NOTICE }, expect: { status: 302, body: locationIs(SIGN_IN_FOR_NOTICE) } },
+      { kind: 'request', as: 'bob', request: { method: 'POST', path: '/logout' }, expect: { status: 302, headers: locationIs('/') } },
+      { kind: 'request', as: 'bob', request: { method: 'GET', path: NOTICE }, expect: { status: 302, headers: locationIs(SIGN_IN_FOR_NOTICE) } },
     ],
   },
   {
@@ -105,7 +105,7 @@ export const PORTAL_TESTS: TestCase[] = [
     title: '利用者が決まっていないサインインは断る',
     steps: [
       { kind: 'request', as: 'anonymous', request: { method: 'POST', path: '/login', body: {} }, expect: { status: 401 } },
-      { kind: 'request', as: 'anonymous', request: { method: 'GET', path: NOTICE }, expect: { status: 302, body: locationIs(SIGN_IN_FOR_NOTICE) } },
+      { kind: 'request', as: 'anonymous', request: { method: 'GET', path: NOTICE }, expect: { status: 302, headers: locationIs(SIGN_IN_FOR_NOTICE) } },
     ],
   },
 ];

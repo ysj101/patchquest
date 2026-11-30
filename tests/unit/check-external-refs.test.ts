@@ -30,7 +30,7 @@ describe('findExternalRefs', () => {
 
   it('教材の文とテストに出てくる架空のサイト（予約済みの .example）は、決めた名前だけを許可する', () => {
     const violations = findExternalRefs([
-      { path: 'main.js', content: 'const site="https://portal.example";const fake="https://evil.example/login";const like="https://portal.example.attacker.example/login";const other="https://portal.example.other.example/";fetch("https://evil.example")' },
+      { path: 'main.js', content: 'const site="https://portal.example";const fake="https://evil.example/login";const like="https://portal.example.attacker.example/login";const base="https://app.invalid";const other="https://portal.example.other.example/";fetch("https://evil.example")' },
     ]);
     expect(violations.map((violation) => violation.match)).toEqual(['https://portal.example.other.example/', 'https://evil.example']);
   });
