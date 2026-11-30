@@ -59,13 +59,13 @@ test('演習画面・準備画面・記録ページからロゴで課題一覧�
   await expect(page.getByRole('navigation', { name: 'ページ' }).getByRole('button', { name: '課題' })).toHaveAttribute('aria-current', 'page');
 
   // 点検の途中でも、ロゴで一覧へ戻れる
-  await testPack(page).getByRole('button', { name: 'この課題を始める' }).click();
+  await testPack(page).getByRole('button', { name: '始める', exact: true }).click();
   await expect(preflightHeading(page)).toHaveText('検証用パック');
   await logo(page).click();
   await expect(missionHeading(page)).toBeFocused();
 
-  // 準備の途中で戻った記録には達成印がないので、ボタンは「この課題を始める」のまま
-  await testPack(page).getByRole('button', { name: 'この課題を始める' }).click();
+  // 準備の途中で戻った記録には達成印がないので、ボタンは「始める」のまま
+  await testPack(page).getByRole('button', { name: '始める', exact: true }).click();
   const ticket = await enterAndReproduce(page);
   await logo(page).click();
   await expect(missionHeading(page)).toBeFocused();
@@ -91,7 +91,7 @@ test('ロゴはキーボードで操作でき、フォーカスが見える', as
   await page.keyboard.press('Enter');
   await expectListKept(page);
 
-  await testPack(page).getByRole('button', { name: 'この課題を始める' }).click();
+  await testPack(page).getByRole('button', { name: '始める', exact: true }).click();
   await expect(preflightHeading(page)).toHaveText('検証用パック');
   await tabToLogo(page);
   await page.keyboard.press('Space');

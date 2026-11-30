@@ -7,6 +7,7 @@ import { linuxApp } from '../apps/shell/linux';
 import { cspPack } from '../missions/csp';
 import { errorLeakPack } from '../missions/error-leak';
 import { idorPack } from '../missions/idor';
+import { massAssignmentPack } from '../missions/mass-assignment';
 import { leakedKeyPack } from '../missions/leaked-key';
 import { jwtSignaturePack } from '../missions/jwt-signature';
 import { onboardingPack } from '../missions/onboarding';
@@ -43,5 +44,6 @@ export const catalog: Catalog = {
     postmessageOriginPack,
     redosPack,
     openRedirectPack,
+    massAssignmentPack,
   ],
 };

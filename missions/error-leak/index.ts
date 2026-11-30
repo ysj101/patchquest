@@ -10,7 +10,7 @@ import { CASES, PROBES, TARGET_CASES } from './tests';
 
 const FAILURE = { id: 'profile.name.failure', contract: 1 };
 /** 表示名の重なりをデータベースが断り、その応答を交換点（profile.name.failure）が作る版から対応する */
-const TARGET_APP = { appId: 'memo', versions: '^1.8.0' };
+const TARGET_APP = { appId: 'memo', versions: '^1.9.0' };
 const RECIPE = 'internals-in-response';
 const DIFF_FILE = 'apps/memo/profile.ts';
 

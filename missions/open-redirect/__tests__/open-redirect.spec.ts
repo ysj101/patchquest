@@ -147,7 +147,7 @@ test('画面を隔離 iframe に描く課題と、ページを返す課題を行
   await expect(topPage(page)).toBeVisible();
 
   await page.getByRole('button', { name: /課題一覧へ戻る$/ }).first().click();
-  await page.locator('[data-mission="test-pack"]').getByRole('button', { name: 'この課題を始める' }).click();
+  await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '始める', exact: true }).click();
   await expect(page.locator('.exercise')).toBeVisible();
   await page.getByRole('button', { name: 'ミッション開始', exact: true }).click();
   await expect(page.locator('.preview-slot iframe')).toHaveAttribute('sandbox', 'allow-scripts');

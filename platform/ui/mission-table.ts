@@ -1,5 +1,5 @@
 // 課題の表（spec §9, §10）。練習課題を先頭に、課題を難易度順（同じ難易度ではカタログの順）に並べ、
-// 各行に脆弱性名・題名・難易度・進捗（記録どおりの達成印）・目安・開始を置く。開始のボタンは達成印から決める（3 つとも未＝始める、途中＝続きから／最初から、3 つとも済＝もう一度解く）。順番は見せ方だけで、どの課題もロックしない
+// 各行に脆弱性名・題名・難易度・進捗（記録どおりの達成印）・目安時間・開始を置く。開始のボタンは達成印から決める（3 つとも未＝始める、途中＝続きから／最初から、3 つとも済＝もう一度解く）。順番は見せ方だけで、どの課題もロックしない
 import { DIFFICULTIES, type AttemptRecord, type MissionPack, type VulnerabilityDef } from '../contract';
 import { allBadgesAchieved, progressOf, recordedSeals } from '../progress/stages';
 import { seals } from './components';
@@ -43,59 +43,55 @@ function tableOrder(entries: MissionEntry[]): MissionEntry[] {
 export const nextEntry = (entries: MissionEntry[]): MissionEntry | undefined => tableOrder(entries).find((entry) => !entry.completed);
 
 /**
- * 行の見出し。脆弱性の通称と題名を「IDOR - 非公開メモを守る」の 1 行にし、「一言でいうと」・正式名・分類・CWE は ⓘ の説明に畳む。練習課題は題名だけ。
+ * 行の見出し。脆弱性の通称と題名を「IDOR - 非公開メモを守る」の 1 行にし、概要・「一言でいうと」・正式名・分類・CWE は ⓘ の説明に畳む。練習課題は題名だけ。
  * ベータ版の課題には、題名の後に「ベータ版」の札を付ける（読み上げでも行の名前に入るよう、見出しの中に置く）
  */
-function heading(manifest: MissionPack['manifest'], titleId: string): HTMLElement {
+function heading(entry: MissionEntry, titleId: string, mastery: MasterySummary): HTMLElement {
+  const { manifest } = entry.pack;
   const { vulnerability } = manifest;
+  const name = vulnerability ? [h('strong', { class: 'vulnerability-name' }, vulnerability.name), h('span', { class: 'mission-title-separator' }, ' - ')] : [];
   const title = h('span', { class: 'mission-title' }, manifest.title);
   const beta = manifest.release === 'beta' ? h('span', { class: 'beta-label' }, BETA_LABEL) : null;
-  if (!vulnerability) return h('div', { class: 'mission-heading' }, h('h3', { id: titleId }, title, beta));
-  return h(
-    'div',
-    { class: 'mission-heading' },
-    h('h3', { id: titleId }, h('strong', { class: 'vulnerability-name' }, vulnerability.name), h('span', { class: 'mission-title-separator' }, ' - '), title, beta),
-    infoFor(manifest, vulnerability),
-  );
+  return h('div', { class: 'mission-heading' }, h('h3', { id: titleId }, ...name, title, beta), infoFor(entry, mastery));
 }
 
-/** ⓘ の説明。初めての人の順に、一言でいうと → できるようになること → 用語 */
-function infoFor(manifest: MissionPack['manifest'], vulnerability: VulnerabilityDef): HTMLElement {
+/** ⓘ の説明のうち、脆弱性の「一言でいうと」 */
+const plainOf = (vulnerability: VulnerabilityDef): HTMLElement[] => [h('p', { class: 'eyebrow' }, '一言でいうと'), h('p', {}, vulnerability.plain)];
+
+/** ⓘ の説明のうち、脆弱性の用語 */
+const termsOf = (vulnerability: VulnerabilityDef): HTMLElement[] => [h('p', { class: 'eyebrow' }, '用語'), vulnerabilityTerms(vulnerability, 'inline')];
+
+/**
+ * ⓘ の説明。初めての人の順に、課題の概要 → 一言でいうと → できるようになること → 用語。行は名前だけで読めるようにし、概要もここに畳む。
+ * 練習課題は脆弱性を扱わないので、概要とできるようになることだけ。習熟度は完了した課題にだけ添える
+ */
+function infoFor(entry: MissionEntry, mastery: MasterySummary): HTMLElement {
+  const { manifest } = entry.pack;
+  const { vulnerability } = manifest;
   return infoPopover(
-    `${vulnerability.name} の説明`,
-    h('p', { class: 'eyebrow' }, '一言でいうと'),
-    h('p', {}, vulnerability.plain),
+    `${vulnerability?.name ?? manifest.title} の説明`,
+    h('p', { class: 'eyebrow' }, '課題の概要'),
+    h('p', { class: 'mission-summary' }, manifest.summary),
+    ...(vulnerability ? plainOf(vulnerability) : []),
     h('p', { class: 'eyebrow' }, 'この課題でできるようになること'),
     h('ul', { class: 'objectives' }, ...manifest.learningObjectives.map((objective) => h('li', {}, objective))),
-    h('p', { class: 'eyebrow' }, '用語'),
-    vulnerabilityTerms(vulnerability, 'inline'),
+    ...(vulnerability ? termsOf(vulnerability) : []),
+    entry.completed && vulnerability ? masteryLine(mastery[vulnerability.category]) : null,
   );
 }
 
 /** 続きから始める記録。途中（達成印が 1 つか 2 つ）で、教材の版が記録と同じときだけある */
 export const resumeTarget = (entry: MissionEntry): AttemptRecord | undefined => (entry.resumable && progressOf(entry.latest) === 'doing' ? entry.latest : undefined);
 
-/** 開始のボタン。3 つとも未なら「この課題を始める」、3 つとも済なら「もう一度解く」、途中なら「続きから始める」（続けられる記録のときだけ）と「最初から始める」 */
+/** 開始のボタン。3 つとも未なら「始める」、3 つとも済なら「もう一度解く」、途中なら「続きから始める」（続けられる記録のときだけ）と「最初から始める」 */
 function buttons(entry: MissionEntry, actions: MissionActions): HTMLElement[] {
   const start = (label: string, quiet = false) => h('button', { type: 'button', class: quiet ? 'button button-quiet' : 'button', on: { click: () => actions.start(entry.pack.manifest.id) } }, label);
   const progress = progressOf(entry.latest);
-  if (progress === 'todo') return [start('この課題を始める')];
+  if (progress === 'todo') return [start('始める')];
   if (progress === 'done') return [start('もう一度解く')];
   const target = resumeTarget(entry);
   if (!target) return [start('最初から始める')];
   return [h('button', { type: 'button', class: 'button', on: { click: () => actions.resume(target) } }, '続きから始める'), start('最初から始める', true)];
-}
-
-/** 概要は畳んでおき、行は名前だけで読めるようにする（一言の説明と学習目標は ⓘ にある）。習熟度は完了した課題にだけ添える */
-function details(entry: MissionEntry, mastery: MasterySummary): HTMLElement {
-  const { manifest } = entry.pack;
-  return h(
-    'details',
-    { class: 'summary-fold' },
-    h('summary', {}, '課題の概要'),
-    h('p', { class: 'mission-summary' }, manifest.summary),
-    entry.completed && manifest.vulnerability ? masteryLine(mastery[manifest.vulnerability.category]) : null,
-  );
 }
 
 /** 難易度の札。練習課題は難易度の代わりに「練習」 */
@@ -113,25 +109,20 @@ function row(entry: MissionEntry, actions: MissionActions, mastery: MasterySumma
     h(
       'article',
       { class: 'mission-card', 'aria-labelledby': titleId },
-      h(
-        'div',
-        { class: 'mission-main' },
-        heading(manifest, titleId),
-        details(entry, mastery),
-      ),
+      h('div', { class: 'mission-main' }, heading(entry, titleId, mastery)),
       h('p', { class: 'mission-difficulty' }, difficultyLabel(entry)),
       // 進捗は達成印だけで示す。未着手の行にも「未」の印を出し、どの行も同じ形にする
       h('div', { class: 'mission-progress' }, seals(recordedSeals(entry.latest), 'small')),
-      h('p', { class: 'meta mission-time' }, `目安 ${manifest.estimatedMinutes} 分`),
+      h('p', { class: 'meta mission-time' }, `${manifest.estimatedMinutes} 分`),
       h('div', { class: 'actions mission-actions' }, ...buttons(entry, actions)),
     ),
   );
 }
 
 /** 表の見出し行。読み上げでは各行の中の文字で足りるので、見た目だけの行として置く */
-const tableHead = () => h('div', { class: 'mission-table-head', 'aria-hidden': true }, ...['課題', '難易度', '進捗', '目安', ''].map((text) => h('span', {}, text)));
+const tableHead = () => h('div', { class: 'mission-table-head', 'aria-hidden': true }, ...['課題', '難易度', '進捗', '目安時間', ''].map((text) => h('span', {}, text)));
 
-/** 課題の表。mastery は分類ごとの習熟度で、完了した課題の詳細にその分類の 1 行を添える */
+/** 課題の表。mastery は分類ごとの習熟度で、完了した課題の ⓘ の説明にその分類の 1 行を添える */
 export function missionTable(entries: MissionEntry[], actions: MissionActions, mastery: MasterySummary): HTMLElement | null {
   if (entries.length === 0) return null;
   return h(

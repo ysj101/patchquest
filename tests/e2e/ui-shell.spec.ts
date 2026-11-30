@@ -7,7 +7,7 @@ const card = (page: Page, id: string) => page.locator(`[data-mission="${id}"]`);
 /** 課題一覧で test-pack の開始ボタンの文言（進捗の有無）を確かめる */
 async function expectTestPackButton(page: Page, name: string): Promise<void> {
   await openMissions(page);
-  await expect(card(page, 'test-pack').getByRole('button', { name })).toBeVisible();
+  await expect(card(page, 'test-pack').getByRole('button', { name, exact: true })).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -27,21 +27,26 @@ test('一覧の行は通称だけで、一言の説明・正式名・CWE・分�
   const rectOf = (selector: string) => idor.locator(selector).evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect);
   expect((await rectOf('.mission-title')).top).toBeLessThan((await rectOf('.vulnerability-name')).bottom);
   expect((await rectOf('.mission-title')).left).toBeGreaterThan((await rectOf('.vulnerability-name')).right);
-  await expect(idor.getByText('目安 15 分')).toBeVisible();
+  await expect(idor.getByText('15 分', { exact: true })).toBeVisible();
   // 行に見えている文字に専門用語を出さない
   const panel = idor.locator('.info-panel');
   await expect(panel).toBeHidden();
   await expect(idor.getByText('CWE-639')).toBeHidden();
   await expect(idor.getByText('安全でない直接オブジェクト参照')).toBeHidden();
+  // 概要も行には出さず、ⓘ の説明に畳む
   await expect(idor.locator('.mission-summary')).toBeHidden();
-  await idor.getByText('課題の概要').click();
-  await expect(idor.locator('.mission-summary')).toBeVisible();
+  await expect(idor.getByText('課題の概要')).toBeHidden();
   // 未着手の課題に習熟度の★は出さない
   await expect(idor.locator('.mastery-line')).toHaveCount(0);
-  // 練習課題は操作の練習なので、脆弱性名も ⓘ も出さない
-  await expect(card(page, 'onboarding').locator('.vulnerability-name')).toHaveCount(0);
-  await expect(card(page, 'onboarding').locator('.info-button')).toHaveCount(0);
-  await expect(card(page, 'onboarding').getByRole('heading', { level: 3 })).toHaveText('練習：はじめての修正');
+  // 練習課題は操作の練習なので、脆弱性名は出さない。ⓘ には概要とできるようになることだけを畳む
+  const onboarding = card(page, 'onboarding');
+  await expect(onboarding.locator('.vulnerability-name')).toHaveCount(0);
+  await onboarding.getByRole('button', { name: '練習：はじめての修正 の説明' }).click();
+  await expect(onboarding.locator('.info-panel .eyebrow')).toHaveText(['課題の概要', 'この課題でできるようになること']);
+  await expect(onboarding.locator('.mission-summary')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(onboarding.locator('.info-panel')).toBeHidden();
+  await expect(onboarding.getByRole('heading', { level: 3 })).toHaveText('練習：はじめての修正');
   await expect(page.getByRole('button', { name: /まずは練習/ })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'PatchQuest', exact: true })).toBeVisible();
   await expect(page.locator('.hero-catch')).toContainText('セキュリティホールを自分で体験して、なおしてみよう。');
@@ -51,7 +56,7 @@ test('一覧の行は通称だけで、一言の説明・正式名・CWE・分�
   await expect(page).toHaveTitle('PatchQuest');
 });
 
-test('ⓘ はクリックとキーボード（Enter・Space・Esc）で開閉し、一言 → できるようになること → 用語の順で CWE の説明を添える', async ({ page }) => {
+test('ⓘ はクリックとキーボード（Enter・Space・Esc）で開閉し、概要 → 一言 → できるようになること → 用語の順で CWE の説明を添える', async ({ page }) => {
   const idor = card(page, 'idor');
   const info = idor.getByRole('button', { name: 'IDOR の説明' });
   const panel = idor.locator('.info-panel');
@@ -60,7 +65,8 @@ test('ⓘ はクリックとキーボード（Enter・Space・Esc）で開閉し
   await expect(info).toHaveAttribute('aria-expanded', 'true');
   await expect(panel).toBeVisible();
   const headings = panel.locator('.eyebrow');
-  await expect(headings).toHaveText(['一言でいうと', 'この課題でできるようになること', '用語']);
+  await expect(headings).toHaveText(['課題の概要', '一言でいうと', 'この課題でできるようになること', '用語']);
+  await expect(panel.locator('.mission-summary')).toBeVisible();
   await expect(panel.locator('.terms')).toContainText('IDOR（安全でない直接オブジェクト参照）');
   await expect(panel.locator('.terms')).toContainText('持ち主の確認');
   await expect(panel.locator('.terms')).toContainText('CWE-639');
@@ -110,15 +116,15 @@ test('課題は練習を先頭に難易度順に並び、難易度と進捗を�
     // 進捗は達成印だけで示す。未着手の行にも「未」の印が並び、「未着手」などの札は出さない
     await expect(card(page, id).locator('.mission-progress .status')).toHaveCount(0);
     await expect(card(page, id).getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');
-    await expect(card(page, id).getByRole('button', { name: 'この課題を始める' })).toBeEnabled();
+    await expect(card(page, id).getByRole('button', { name: '始める', exact: true })).toBeEnabled();
   }
   // Tab 順は表の順。練習の開始ボタンの次に入門の開始ボタンが来る
-  await tabTo(page, card(page, 'onboarding').getByRole('button', { name: 'この課題を始める' }));
-  await tabTo(page, card(page, 'idor').getByRole('button', { name: 'この課題を始める' }), 3);
+  await tabTo(page, card(page, 'onboarding').getByRole('button', { name: '始める', exact: true }));
+  await tabTo(page, card(page, 'idor').getByRole('button', { name: '始める', exact: true }), 3);
 });
 
 test('キーボードだけで課題一覧から始めると、開始前チェックに合格したところでそのまま導入へ進む', async ({ page }) => {
-  await tabTo(page, 'この課題を始める');
+  await tabTo(page, '始める');
   await page.keyboard.press('Enter');
   // 見出しは課題名。長く待つ課題ではないので、待ち時間の案内は出さない
   await expect(preflightHeading(page)).toBeVisible();
@@ -140,7 +146,7 @@ test('キーボードだけで課題一覧から始めると、開始前チェ�
 });
 
 test('攻撃が成立しない課題は開始できず、理由と次の操作を示す', async ({ page }) => {
-  await card(page, 'test-broken').getByRole('button', { name: 'この課題を始める' }).click();
+  await card(page, 'test-broken').getByRole('button', { name: '始める', exact: true }).click();
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('開始できません（あなたの不合格には数えません）', { timeout: 15_000 });
   await expect(alert).toContainText('注入後に攻撃が成立しませんでした');
@@ -152,15 +158,15 @@ test('攻撃が成立しない課題は開始できず、理由と次の操作�
 });
 
 test('進捗を保存し、続きから始め、書き出し・読み込み・削除ができる', async ({ page }) => {
-  await card(page, 'test-pack').getByRole('button', { name: 'この課題を始める' }).click();
+  await card(page, 'test-pack').getByRole('button', { name: '始める', exact: true }).click();
   await enterWorkbench(page);
-  // 始めただけ（達成印が 3 つとも未）の記録では、ボタンは「この課題を始める」のまま
+  // 始めただけ（達成印が 3 つとも未）の記録では、ボタンは「始める」のまま
   await backToList(page).click();
   await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');
-  await expect(card(page, 'test-pack').locator('.mission-actions').getByRole('button')).toHaveText(['この課題を始める']);
+  await expect(card(page, 'test-pack').locator('.mission-actions').getByRole('button')).toHaveText(['始める']);
 
   // 達成印が 1 つ付くと「続きから始める」と「最初から始める」になる
-  await card(page, 'test-pack').getByRole('button', { name: 'この課題を始める' }).click();
+  await card(page, 'test-pack').getByRole('button', { name: '始める', exact: true }).click();
   const ticket = await enterAndReproduce(page);
   await backToList(page).click();
   await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toContainText('再現：達成');
@@ -198,7 +204,7 @@ test('進捗を保存し、続きから始め、書き出し・読み込み・�
   await expectTestPackButton(page, '続きから始める');
   await dialog.getByRole('button', { name: '進捗をすべて削除' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '削除する' }).click();
-  await expectTestPackButton(page, 'この課題を始める');
+  await expectTestPackButton(page, '始める');
 
   // 書き出したファイルを読み込めば元に戻る
   await dialog.locator('input[type=file]').setInputFiles({ name: 'progress.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exported)) });
