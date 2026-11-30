@@ -74,8 +74,8 @@ export interface PageContext {
  * ページは handle が返した HTML で、ブラウザがそのまま開く。スクリプトは、ページと同じ場所から配る静的ファイル（assets/page.js）が呼ぶ
  */
 export interface PagesSpec {
-  /** ページの DOM ができたあとに 1 回呼ばれる、アプリ自身のスクリプト。ブラウザがスクリプトを止めた（CSP）ページでは呼ばれない */
-  enhance(document: Document, ctx: PageContext): void;
+  /** ページの DOM ができたあとに 1 回呼ばれる、アプリ自身のスクリプト。ページのスクリプトを持たないアプリは省ける。ブラウザがスクリプトを止めた（CSP）ページでは呼ばれない */
+  enhance?(document: Document, ctx: PageContext): void;
 }
 
 /**

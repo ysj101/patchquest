@@ -92,7 +92,7 @@ export interface AppResponse {
   status: number;
   /** ページを返すアプリ（http-pages）では、文字列の本文を HTML としてそのまま返す */
   body: JsonValue;
-  /** 応答ヘッダ（名前は小文字）。ページを返すアプリ（http-pages）では、ブラウザがこのヘッダに従う。location は、アプリの中のパス（/ で始まる）だけを書ける */
+  /** 応答ヘッダ（名前は小文字）。ページを返すアプリ（http-pages）では、ブラウザがこのヘッダに従う。location は、アプリの中を指すなら同じ札の下のページへの移動になる。外のサイトを指すなら、移動せず、移動しようとしたアドレスを知らせるページになる */
   headers?: Record<string, string>;
 }
 

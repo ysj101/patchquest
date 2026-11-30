@@ -134,7 +134,8 @@ export function checkResponse(response: AppResponse, expectation: ResponseExpect
     const allowed = Array.isArray(expectation.status) ? expectation.status : [expectation.status];
     if (!allowed.includes(response.status)) failures.push(`status が ${allowed.join(' か ')} ではない（実際は ${response.status}）`);
   }
-  return [...failures, ...checkMatchers(response.body, expectation.body ?? [], scope)];
+  const headers = checkMatchers(response.headers ?? {}, expectation.headers ?? [], scope).map((failure) => `応答ヘッダ ${failure}`);
+  return [...failures, ...checkMatchers(response.body, expectation.body ?? [], scope), ...headers];
 }
 
 export function checkEvents(events: ObservedEvent[], expectations: EventExpectation[], scope: Scope): string[] {

@@ -30,6 +30,13 @@ describe('checkResponse', () => {
     expect(checkResponse(res, { status: 200, body: [{ path: 'memo.body', is: { equals: '{{memos.alice.private.body}}' } }] }, scope)).toEqual([]);
   });
 
+  it('応答ヘッダ（名前は小文字）の条件を確かめ、違いをヘッダの名前つきで説明する。ヘッダのない応答は、値がないものとして扱う', () => {
+    const moved = { status: 302, body: '', headers: { location: '//evil.example/login' } };
+    expect(checkResponse(moved, { headers: [{ path: 'location', is: { equals: '//evil.example/login' } }] }, scope)).toEqual([]);
+    expect(checkResponse(moved, { headers: [{ path: 'location', is: { notContains: 'evil.example' } }] }, scope)).toEqual(['応答ヘッダ location が を含まない "evil.example" ではない（実際は "//evil.example/login"）']);
+    expect(checkResponse({ status: 200, body: '' }, { headers: [{ path: 'location', is: { exists: false } }] }, scope)).toEqual([]);
+  });
+
   it("'*' の条件は全要素に求め、空配列は満たす", () => {
     const ok = { status: 200, body: { memos: [{ ownerId: 101 }] } };
     const leak = { status: 200, body: { memos: [{ ownerId: 101 }, { ownerId: 202 }] } };
