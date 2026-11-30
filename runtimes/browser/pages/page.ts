@@ -42,5 +42,5 @@ document.addEventListener('securitypolicyviolation', (event) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-  findApp(appId).pages?.enhance(document, { emit: (type, data) => notify({ type, data }) });
+  findApp(appId).pages?.enhance?.(document, { emit: (type, data) => notify({ type, data }) });
 });

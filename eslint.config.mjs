@@ -41,6 +41,7 @@ const LAYERS = [
   { target: 'apps/memo', allow: ['platform/contract', 'runtimes/browser', 'apps/shared'], role: '教材アプリ' },
   { target: 'apps/board', allow: ['platform/contract', 'runtimes/browser', 'apps/shared'], role: '教材アプリ（掲示板。ページを返す）' },
   { target: 'apps/shell', allow: ['platform/contract', 'runtimes/browser', 'apps/shared'], role: '教材アプリ（擬似シェル）' },
+  { target: 'apps/portal', allow: ['platform/contract', 'runtimes/browser', 'apps/shared'], role: '教材アプリ（社内ポータル。ページを返す）' },
   { target: 'missions', allow: ['platform/contract', 'apps'], role: '課題パック' },
   { target: 'catalog', allow: ['apps', 'missions', 'runtimes/browser'], role: '同梱パックの登録' },
 ];

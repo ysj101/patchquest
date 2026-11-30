@@ -29,7 +29,8 @@ export interface PageDocument {
  * 文書の中にスクリプトを書かないので、CSP で「同じ場所のファイルだけ」に絞ってもアプリ自身のスクリプトは動く
  */
 export function pageDocument({ appId, route, title, stylesheet, body }: PageDocument): string {
-  const assets = '../'.repeat(segments(route) + 1);
+  // ページの URL は <札>/<route>。トップ（/）も札の下のフォルダの中にあるので、少なくとも 2 つ上がる
+  const assets = '../'.repeat(Math.max(segments(route), 1) + 1);
   return [
     '<!doctype html>',
     '<html lang="ja">',

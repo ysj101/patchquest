@@ -1,6 +1,7 @@
 // ページを返すアプリ（http-pages）のサーバ役。スコープ（<assets>/pages/）の下へのリクエストを、札の持ち主の Host へ問い合わせ、
 // 返ってきた中身を本物の HTTP 応答にしてブラウザへ返す。教材ロジックと状態は持たない（止まるとメモリを失うため）。外へは通信しない
 import { HTTP_METHODS, type AppRequest, type AppResponse, type HttpMethod } from '../../../platform/contract';
+import { classifyLocation, externalNotice } from './location';
 import { ISOLATION_POLICY, type RelayAnswer, type RelayAsk } from './protocol';
 
 /** lib.dom にない Service Worker の型のうち、ここで使う分 */
@@ -28,6 +29,9 @@ const RELAY_TIMEOUT_MS = 30_000;
 
 const plain = (status: number, message: string): Response =>
   new Response(message, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'content-security-policy': ISOLATION_POLICY } });
+
+/** 基盤が作るページ（教材アプリの応答ではないもの）。隔離の CSP を付ける */
+const page = (html: string): Response => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': ISOLATION_POLICY } });
 
 /** 1 つの Host に尋ねる。知らない札・時間切れは null */
 function ask(host: WindowClientLike, message: RelayAsk): Promise<RelayAnswer> {
@@ -68,16 +72,19 @@ async function formBody(request: Request): Promise<Record<string, string>> {
 }
 
 /**
- * 教材アプリの応答を HTTP 応答にする。location は、同じ札の下のパスへ書き換える（アプリの外へは移動させない）。
- * 隔離の CSP は、教材アプリのヘッダとは別のポリシーとして必ず付ける
+ * 教材アプリの応答を HTTP 応答にする。location は、アプリの中を指すなら同じ札の下のパスへ書き換える。外のサイトを指すなら、移動させず、
+ * 移動しようとしたアドレスを知らせるページに置き換える（アプリの外へは移動させない）。隔離の CSP は、教材アプリのヘッダとは別のポリシーとして必ず付ける
  */
 function toHttp(response: AppResponse, pageBase: string): Response {
+  const moved = response.headers?.location;
+  const movement = moved === undefined ? undefined : classifyLocation(moved);
+  if (moved !== undefined && movement === null) throw new Error(`移動先 ${moved} は、アプリの中のパスでも、外のサイトのアドレスでもありません`);
+  if (movement?.kind === 'outside') return page(externalNotice(movement.url, `${pageBase}/`));
   const text = typeof response.body === 'string';
   const headers = new Headers({ 'content-type': text ? 'text/html; charset=utf-8' : 'application/json' });
   for (const [name, value] of Object.entries(response.headers ?? {})) {
     if (name !== 'location') headers.append(name, value);
-    else if (/^\/(?!\/)/.test(value)) headers.set(name, `${pageBase}${value}`);
-    else throw new Error(`移動先 ${value} は、アプリの中のパスではありません`);
+    else if (movement?.kind === 'inside') headers.set(name, `${pageBase}${movement.path}`);
   }
   headers.append('content-security-policy', ISOLATION_POLICY);
   return new Response(text ? (response.body as string) : JSON.stringify(response.body), { status: response.status, headers });

@@ -2,12 +2,14 @@
 // コアUIに課題 ID の分岐を入れない（spec §11.3）
 import { boardApp } from '../apps/board';
 import { memoApp } from '../apps/memo';
+import { portalApp } from '../apps/portal';
 import { linuxApp } from '../apps/shell/linux';
 import { cspPack } from '../missions/csp';
 import { idorPack } from '../missions/idor';
 import { leakedKeyPack } from '../missions/leaked-key';
 import { jwtSignaturePack } from '../missions/jwt-signature';
 import { onboardingPack } from '../missions/onboarding';
+import { openRedirectPack } from '../missions/open-redirect';
 import { postmessageOriginPack } from '../missions/postmessage-origin';
 import { redosPack } from '../missions/redos';
 import { storedXssPack } from '../missions/stored-xss';
@@ -23,6 +25,7 @@ export const catalog: Catalog = {
     memoApp,
     linuxApp,
     boardApp,
+    portalApp,
   ],
   packs: [
     onboardingPack,
@@ -37,5 +40,6 @@ export const catalog: Catalog = {
     leakedKeyPack,
     postmessageOriginPack,
     redosPack,
+    openRedirectPack,
   ],
 };
