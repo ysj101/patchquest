@@ -159,11 +159,21 @@ test('別サイトからのフォームの POST には、None と、付けて間
 });
 
 test('Service Worker は別サイトからの POST を受け取れるが、Cookie は見えない。応答の文書からは Strict も見える', async ({ page, origins }) => {
-  // #232 の PoC の Service Worker を、教材アプリの役のオリジンに登録する
-  await page.goto(`${origins.app}/test/poc-sw.html`);
-  await expect(page.locator('body[data-ready="true"]')).toBeAttached();
+  // 検証用の Service Worker（tests/pages/poc-origins-sw.ts）を、教材アプリの役のオリジンに登録し、動き出すまで待つ
+  const scope = `${origins.app}/test/poc-origins-sw/`;
+  await page.evaluate(async (url) => {
+    const registration = await navigator.serviceWorker.register('poc-origins-sw.js', { scope: url, type: 'module' });
+    const worker = registration.installing ?? registration.waiting ?? registration.active;
+    if (!worker) throw new Error('Service Worker を登録できません');
+    await new Promise<void>((resolve) => {
+      const check = () => {
+        if (worker.state === 'activated') resolve();
+      };
+      worker.addEventListener('statechange', check);
+      check();
+    });
+  }, scope);
   await page.goto(origins.trap + PAGE);
-  const scope = `${origins.app}/test/poc-sw/a/`;
 
   // わなのページの中からの取得は、相手のオリジンの Service Worker を通らない（静的サーバの 404）
   await page.evaluate((url) => fetch(url, { mode: 'no-cors', credentials: 'include' }), `${scope}api?fetch`);
