@@ -13,7 +13,7 @@ import { render } from './view';
 export const memoApp: AppModule = {
   descriptor: {
     id: 'memo',
-    version: '1.8.0',
+    version: '1.9.0',
     features: ['memo', 'comments', 'search', 'login-token', 'stamps', 'import', 'profile'],
     users: [...USERS],
     entryRoute: '/memos',

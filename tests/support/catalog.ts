@@ -3,6 +3,7 @@
 import { shellApp } from '../../apps/shell';
 import { catalog as bundled } from '../../catalog';
 import { cspVerification } from '../../missions/csp/__tests__/verification';
+import { errorLeakVerification } from '../../missions/error-leak/__tests__/verification';
 import { idorVerification } from '../../missions/idor/__tests__/verification';
 import { leakedKeyVerification } from '../../missions/leaked-key/__tests__/verification';
 import { massAssignmentVerification } from '../../missions/mass-assignment/__tests__/verification';
@@ -26,6 +27,7 @@ import type { PackVerificationData } from './verification-data';
 /** 1 行に 1 つ書く */
 const verifications: PackVerificationData[] = [
   idorVerification,
+  errorLeakVerification,
   cspVerification,
   jwtSignatureVerification,
   sudoMisconfigVerification,
