@@ -79,9 +79,10 @@ bash を動かすのではなく、固定のコマンド集合を機械の状態
 | `linux/server.ts` | 教材ロジック。要求の形は擬似シェルと同じ（`POST /sh { line, cwd?, edits? }`）で、コマンド行を機械の中で、ログインした利用者として実行する |
 | `linux/provision.ts` | 初期データ（SQLite の表）を機械へ反映するスクリプトを組み立てる。利用者・ファイル・プログラム・sudo の設定を置く |
 | `linux/events.ts` | 機械の中の記録（プログラムの実行・sudo の記録・変わったファイル）を観測イベントにする |
-| `linux/hooks.ts` | 交換点 `linux.sudoers.provision`（処理の形は `shell.sudoers.provision` と同じ。契約 1）と、`linux.update.verify`（配備時に、取り込みのプログラムが更新を動かす前に行う確認を決める。契約 1）、`linux.deploy.authorize`（配備時に、デプロイ用の利用者へのログインを許す公開鍵を決める。契約 1） |
+| `linux/hooks.ts` | 交換点 `linux.sudoers.provision`（処理の形は `shell.sudoers.provision` と同じ。契約 1）と、`linux.update.verify`（配備時に、取り込みのプログラムが更新を動かす前に行う確認を決める。契約 1）、`linux.deploy.authorize`（配備時に、デプロイ用の利用者へのログインを許す公開鍵を決める。契約 1）、`linux.secret.readable`（配備時に、パスワードを書いた設定ファイルを読める範囲を決める。契約 1） |
 | `linux/update.ts` | 初期データ `linux.update`。共通の機械に、更新の取り込みを足す。受け取った更新の置き場（`/var/cache/updates/`）、配布元が知らせたハッシュの一覧（`/etc/updates/SHA256SUMS`。名前と書式は、配布元が公開するものと同じ）、取り込むプログラム（`apply-update`。運用担当が sudo で実行するシェルスクリプトで、管理者が `sudoedit` で書き換える）を置く。中身の確認は、本物の `sha256sum -c` が行う。独自の設定ファイルは置かない（確かめるかどうかは、取り込みのプログラムに確かめる行があるかどうかで決まる） |
 | `linux/repo.ts` | 初期データ `linux.repo`。共通の機械に、デプロイ用の利用者（`deploy`）と、ログインを許す鍵の一覧（`/home/deploy/.ssh/authorized_keys`。場所と書式は、本物の sshd が読むものと同じ）、運用担当の手元の git のリポジトリ（`~/app`）を足す。リポジトリの履歴には、まちがってコミットした秘密の鍵と、それを消したコミットが残っている。履歴は、本物の git が作る（`git fast-import`。作者と日時を固定するので、同じ seed からは同じコミットの番号になる）。鍵は、教材のためだけに `ssh-keygen` で作ったもので、どこの機械にも登録していない |
+| `linux/secret.ts` | 初期データ `linux.secret`。共通の機械の、管理者のホームに、パスワードを書いた設定ファイル（`~/.my.cnf`。MySQL のクライアントが読むものと同じ名前と書き方）を足す。場所は運用メモに書く。利用者とパスワードは教材用で、機械に MySQL は入れていない。だれが読めるかは、本物のファイルの権限で決まる |
 | `linux/script.ts` | 機械の中で実行するシェルスクリプトを組み立てる部品（語の引用・ヒアドキュメント） |
 | `linux/screen-session.ts`・`linux/screen-output.ts` | 本物の vim を開いておくやり取り（`POST /sh/screen`）。キー入力を機械の 2 本目のシリアル回線へ送り、vim の出力をためて返す |
 | `linux/guest/` | 機械の中で動くシェルスクリプト。`init`（起動）、`agent`（要求を受ける係）、`run`（利用者としてコマンド行を実行）、`editor`（visudo・sudoedit・vi が呼ぶエディタ）、`vimrc`（vim の設定） |

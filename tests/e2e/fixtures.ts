@@ -172,6 +172,12 @@ export const verifyResults = (page: Page) => page.locator('[data-anchor="results
 export const ticketSeals = (page: Page) => page.locator('.ticket').getByRole('list', { name: 'スタンプ' });
 
 /** 導入を閉じてミッションを始めるボタン */
+/** プレイヤーの操作で再現の達成印が付き、再現できたことを通知で伝えていることを確かめる */
+export async function expectReproduced(page: Page): Promise<void> {
+  await expect(ticketSeals(page)).toContainText('再現：達成');
+  await expect(page.locator('.result-callout')).toContainText('セキュリティホールを再現できました');
+}
+
 /** いまのステージの印。マウスを乗せるか押すと、今やることを重ねて出す */
 export const currentStage = (page: Page) => page.getByRole('list', { name: 'ステージ', exact: true }).locator('[aria-current="step"]');
 

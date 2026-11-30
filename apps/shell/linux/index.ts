@@ -10,14 +10,15 @@ import { describeEvent } from './events';
 import { BASELINE, HOOKS, PROVISION_HOOK } from './hooks';
 import { provision, reset } from './provision';
 import { repoAddition } from './repo';
+import { secretAddition } from './secret';
 import { handle } from './server';
 import { updateAddition } from './update';
 
 export const linuxApp: AppModule = {
   descriptor: {
     id: 'linux',
-    version: '1.8.0',
-    features: ['terminal', 'sudo', 'update', 'git'],
+    version: '1.9.0',
+    features: ['terminal', 'sudo', 'update', 'git', 'secret-file'],
     users: [...ACTORS],
     entryRoute: '/terminal',
     hooks: HOOKS,
@@ -26,7 +27,13 @@ export const linuxApp: AppModule = {
   schema: SCHEMA,
   // linux.update は、同じ機械に更新の取り込み（置き場・ハッシュの一覧・取り込むプログラム）を足したもの
   // linux.repo は、同じ機械に git のリポジトリとデプロイ用の鍵（デプロイ用の利用者・ログインを許す鍵の一覧）を足したもの
-  fixtures: { 'linux.default': machineFixture(PROVISION_HOOK), 'linux.update': machineFixture(PROVISION_HOOK, updateAddition), 'linux.repo': machineFixture(PROVISION_HOOK, repoAddition) },
+  // linux.secret は、同じ機械の管理者のホームに、パスワードを書いた設定ファイル（~/.my.cnf）を足したもの
+  fixtures: {
+    'linux.default': machineFixture(PROVISION_HOOK),
+    'linux.update': machineFixture(PROVISION_HOOK, updateAddition),
+    'linux.repo': machineFixture(PROVISION_HOOK, repoAddition),
+    'linux.secret': machineFixture(PROVISION_HOOK, secretAddition),
+  },
   implementations: BASELINE,
   // 擬似シェルと同じテストが、本物の Linux でも通る
   tests: SHELL_TESTS,
