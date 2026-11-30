@@ -56,7 +56,7 @@ test('表示を有効にすると、ベータ版の課題を一覧と URL から
   await settingsButton(page).click();
   await toggle(page).check();
   await page.getByRole('button', { name: '閉じる', exact: true }).click();
-  await betaRow(page).getByRole('button', { name: 'この課題を始める' }).click();
+  await betaRow(page).getByRole('button', { name: '始める', exact: true }).click();
   await expect(preflightHeading(page)).toBeVisible();
   expect(new URL(page.url()).hash).toBe('#/missions/test-beta');
 

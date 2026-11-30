@@ -30,7 +30,7 @@ test('登録済みの検索語で他人のメモが返り、値としてのバ�
   test.setTimeout(120_000);
   await openHome(page);
   await expect(page.locator('[data-mission="sqli"]').getByRole('heading', { name: '検索から他人のメモがもれるのを防ぐ' })).toBeVisible();
-  await expect(page.locator('[data-mission="sqli"]')).toContainText('目安 15 分');
+  await expect(page.locator('[data-mission="sqli"] .mission-time')).toHaveText('15 分');
   await startMission(page, 'sqli');
   const app = preview(page);
 
