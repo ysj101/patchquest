@@ -124,7 +124,7 @@ describe('操作で直す課題の進行', () => {
     expect(failed.map((outcome) => `${outcome.testId}(${outcome.group})`)).toEqual(['shell.operation-allowed(normal)']);
     // 不合格の実測も、終了コードを先に示す
     expect(failed[0]).toMatchObject({ expected: `operator が $ sudo ${String(snapshot.refs['programs.operation.path'])} → 終了コード 0` });
-    expect(failed[0]?.actual).toMatch(/^終了コード 1：exit が ＝ 0 ではない（実際は 1）/);
+    expect(failed[0]?.actual).toMatch(/^終了コード 1：exit が 0 ではない（実際は 1）/);
     expect(snapshot.attempt.badges.defense.achieved).toBe(false);
   });
 

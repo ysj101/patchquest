@@ -5,7 +5,7 @@ import type { TransferQuestion, VulnerabilityDef } from '../contract';
 import { isCurrent } from '../evaluator/evaluator';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { confirmDialog, radioOption, status, withCode } from './components';
-import { fill, h, renderGuard } from './dom';
+import { fill, h, renderGuard, sentenceLines } from './dom';
 import { headingWithInfo } from './info-popover';
 import { securityHistory } from './security-history';
 import { HINT_LABEL, STALE_VERIFICATION } from './labels';
@@ -182,7 +182,7 @@ export class DebriefPanel {
             radioOption(
               { name: q.id, value: c.id, checked: answers[q.id] === c.id, className: 'choice', required: true },
               h('span', {}, c.label),
-              result !== undefined && answers[q.id] === c.id ? h('span', { class: 'note choice-explanation' }, c.explanation) : null,
+              result !== undefined && answers[q.id] === c.id ? h('span', { class: 'note choice-explanation' }, ...sentenceLines([c.explanation])) : null,
             ),
           ),
           result === undefined ? null : status(result ? 'passed' : 'failed', result ? '正解' : '不正解。ほかの答えも考えてみましょう'),

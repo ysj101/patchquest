@@ -123,7 +123,7 @@ test('今やることは、いまのステージの印に畳んであり、マ�
   await preview(page).getByRole('button', { name: '非公開のメモ' }).click();
   await expect(currentStage(page)).toContainText('セキュリティホールを再現');
   await currentStage(page).hover();
-  await expect(now).toHaveText('今やること：同じ操作をして、問題を再現します。');
+  await expect(now).toHaveText('今やること：報告されたトラブルを、教材アプリで自分でも起こします。');
 });
 
 test('教材アプリでメモを開くだけで手がかりを探すステージに到達する', async ({ page }) => {

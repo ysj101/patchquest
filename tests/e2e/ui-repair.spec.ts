@@ -1,5 +1,5 @@
 // 学習UI：対策パネル・検証結果・ヒント・振り返り（Issue #13）
-import { attemptOf, backToList, enterWorkbench, expect, openMission, openRawRequest, reproduceNoteLeak, preview, startMission, test, ticketSeals as seals, verifyResults, verifyWith } from './fixtures';
+import { attemptOf, backToList, enterWorkbench, expect, openMission, openRawRequest, reproduceNoteLeak, preview, repairPanel, startMission, test, ticketSeals as seals, verifyResults, verifyWith } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await startMission(page, 'test-pack');
@@ -172,11 +172,44 @@ test('対策を適用した演習を続きから始めると、開始前チェ�
 
   await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '続きから始める' }).click();
   await enterWorkbench(page);
-  await expect(page.locator('.exercise').getByText('前回の対策「所有者を照合する」を使い直しました')).toBeVisible();
+  const resumed = page.locator('.exercise').getByText('前回の対策「所有者を照合する」を使い直しました');
+  await expect(resumed).toBeVisible();
   await page.getByRole('tab', { name: '対策' }).click();
   await expect(page.getByText('使っている対策：所有者を照合する')).toBeVisible();
   // 記録の合格は、再検証するまで現在の合格として扱わない
   await expect(seals(page)).toContainText('防御：記録あり（もう一度テストすると確定）');
+  // 対策を外すと、使い直した知らせは合わなくなるので消える
+  await page.getByRole('button', { name: '対策を外す' }).click();
+  await expect(resumed).toBeHidden();
+});
+
+test('再現より先に対策を使うと、対策を外して再現する案内が出て、対策を外すか再現が済むと消える', async ({ page }) => {
+  const note = repairPanel(page).getByText('「再現」がまだです。');
+  await page.getByRole('tab', { name: '対策' }).click();
+  await expect(note).toBeHidden();
+  await page.getByRole('radio', { name: /所有者を照合する/ }).check();
+  await expect(note).toContainText('「対策を外す」を押してから、報告されたトラブルを教材アプリで起こします。');
+  await page.getByRole('button', { name: '対策を外す' }).click();
+  await expect(note).toBeHidden();
+
+  await page.getByRole('tab', { name: '調査' }).click();
+  await reproduceNoteLeak(page);
+  await page.getByRole('tab', { name: '対策' }).click();
+  await page.getByRole('radio', { name: /所有者を照合する/ }).check();
+  await expect(page.getByText('使っている対策：所有者を照合する')).toBeVisible();
+  await expect(note).toBeHidden();
+});
+
+test('説明の外を押すと、開いていた ⓘ の説明が閉じる', async ({ page }) => {
+  await page.getByRole('tab', { name: '対策' }).click();
+  const panel = repairPanel(page);
+  await panel.getByRole('button', { name: '② テストする の説明' }).click();
+  const note = panel.getByRole('note').filter({ hasText: '自動で確かめます' });
+  await expect(note).toBeVisible();
+  await note.click();
+  await expect(note).toBeVisible();
+  await panel.getByRole('heading', { name: 'やり直す' }).click();
+  await expect(note).toBeHidden();
 });
 
 test('区画の補足は ⓘ に畳んであり、キーボードで開いて読め、Esc で閉じる', async ({ page }) => {
@@ -197,7 +230,7 @@ test('区画の補足は ⓘ に畳んであり、キーボードで開いて読
   await panel.getByRole('button', { name: '② テストする の説明' }).click();
   await expect(panel.getByRole('note').filter({ hasText: '攻撃を防げたか、ふだんの使い方ができるかを、自動で確かめます。' })).toBeVisible();
   await panel.getByRole('button', { name: 'やり直す の説明' }).click();
-  await expect(panel.getByRole('note').filter({ hasText: '使った対策を外し、データも最初の状態に戻します。スタンプは残ります。' })).toBeVisible();
+  await expect(panel.getByRole('note').filter({ hasText: '使った対策を外し、データも最初の状態に戻します。「再現・防御・理解」のスタンプは残ります。' })).toBeVisible();
 
   const log = page.locator('[data-anchor="investigation-log"]');
   await expect(log).not.toContainText('本物の通信ではありません', { useInnerText: true });

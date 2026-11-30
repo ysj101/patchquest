@@ -1,4 +1,4 @@
-// ⓘ ボタンや文字のボタンで開く小さな説明。クリック・Enter・Space で開閉、Esc で閉じ、マウスを乗せても同じ中身を出す。
+// ⓘ ボタンや文字のボタンで開く小さな説明。クリック・Enter・Space で開閉、Esc か説明の外を押すと閉じ、マウスを乗せても同じ中身を出す。
 // マウスオーバーだけに頼らず、キーボードでも同じ操作ができる（spec §10, A22）
 import { h } from './dom';
 import { isPopoverOpen, nextPopoverState, type PopoverEvent, type PopoverState } from './popover-model';
@@ -9,7 +9,7 @@ type Content = (Node | string | null)[];
 
 /**
  * 説明を畳んだ ⓘ ボタンと、その説明の入れ物を返す。label はボタンの読み上げ名（例：「IDOR の説明」）。
- * フォーカスが移っただけでは閉じず、Esc か再度の押下で閉じる。マウスを乗せて開いただけなら、マウスが離れたときにも閉じる
+ * フォーカスが移っただけでは閉じず、Esc・再度の押下・説明の外の押下で閉じる。マウスを乗せて開いただけなら、マウスが離れたときにも閉じる
  */
 export function infoPopover(label: string, ...content: Content): HTMLElement {
   return popover(h('button', { type: 'button', class: 'info-button', 'aria-label': label }, h('span', { 'aria-hidden': true }, 'i')), content);
@@ -37,13 +37,20 @@ export function popover(button: HTMLElement, content: Content): HTMLElement {
   // 押す・キーで開いたものはマウスが離れても残る。マウスを乗せただけなら離れたら閉じる。
   // 閉じた直後は、マウスがまだ乗っていても開き直さない（離れたら元に戻る）。遷移は POPOVER_MACHINE に従う
   let state: PopoverState = 'closed';
+  const root = h('span', { class: 'info' }, button, panel);
+  // 説明は下のボタンに重なって出る。開いたままでも下を押しに行けるよう、説明の外を押したら閉じる（Esc と同じ扱い）
+  const closeFromOutside = (event: PointerEvent) => {
+    if (!(event.target instanceof Node) || !root.contains(event.target)) apply('escape');
+  };
   const apply = (event: PopoverEvent) => {
     state = nextPopoverState(state, event);
     panel.hidden = !isPopoverOpen(state);
     button.setAttribute('aria-expanded', String(isPopoverOpen(state)));
+    // 開いている間だけ聞く（描き直しで捨てられた説明が、文書に聞き手を残さない）
+    if (isPopoverOpen(state)) document.addEventListener('pointerdown', closeFromOutside);
+    else document.removeEventListener('pointerdown', closeFromOutside);
   };
   button.addEventListener('click', () => apply('press'));
-  const root = h('span', { class: 'info' }, button, panel);
   root.addEventListener('mouseenter', () => apply('enter'));
   root.addEventListener('mouseleave', () => apply('leave'));
   root.addEventListener('keydown', (event) => {
