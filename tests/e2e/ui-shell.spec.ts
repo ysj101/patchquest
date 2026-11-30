@@ -33,15 +33,20 @@ test('一覧の行は通称だけで、一言の説明・正式名・CWE・分�
   await expect(panel).toBeHidden();
   await expect(idor.getByText('CWE-639')).toBeHidden();
   await expect(idor.getByText('安全でない直接オブジェクト参照')).toBeHidden();
+  // 概要も行には出さず、ⓘ の説明に畳む
   await expect(idor.locator('.mission-summary')).toBeHidden();
-  await idor.getByText('課題の概要').click();
-  await expect(idor.locator('.mission-summary')).toBeVisible();
+  await expect(idor.getByText('課題の概要')).toBeHidden();
   // 未着手の課題に習熟度の★は出さない
   await expect(idor.locator('.mastery-line')).toHaveCount(0);
-  // 練習課題は操作の練習なので、脆弱性名も ⓘ も出さない
-  await expect(card(page, 'onboarding').locator('.vulnerability-name')).toHaveCount(0);
-  await expect(card(page, 'onboarding').locator('.info-button')).toHaveCount(0);
-  await expect(card(page, 'onboarding').getByRole('heading', { level: 3 })).toHaveText('練習：はじめての修正');
+  // 練習課題は操作の練習なので、脆弱性名は出さない。ⓘ には概要とできるようになることだけを畳む
+  const onboarding = card(page, 'onboarding');
+  await expect(onboarding.locator('.vulnerability-name')).toHaveCount(0);
+  await onboarding.getByRole('button', { name: '練習：はじめての修正 の説明' }).click();
+  await expect(onboarding.locator('.info-panel .eyebrow')).toHaveText(['課題の概要', 'この課題でできるようになること']);
+  await expect(onboarding.locator('.mission-summary')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(onboarding.locator('.info-panel')).toBeHidden();
+  await expect(onboarding.getByRole('heading', { level: 3 })).toHaveText('練習：はじめての修正');
   await expect(page.getByRole('button', { name: /まずは練習/ })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'PatchQuest', exact: true })).toBeVisible();
   await expect(page.locator('.hero-catch')).toContainText('セキュリティホールを自分で体験して、なおしてみよう。');
@@ -51,7 +56,7 @@ test('一覧の行は通称だけで、一言の説明・正式名・CWE・分�
   await expect(page).toHaveTitle('PatchQuest');
 });
 
-test('ⓘ はクリックとキーボード（Enter・Space・Esc）で開閉し、一言 → できるようになること → 用語の順で CWE の説明を添える', async ({ page }) => {
+test('ⓘ はクリックとキーボード（Enter・Space・Esc）で開閉し、概要 → 一言 → できるようになること → 用語の順で CWE の説明を添える', async ({ page }) => {
   const idor = card(page, 'idor');
   const info = idor.getByRole('button', { name: 'IDOR の説明' });
   const panel = idor.locator('.info-panel');
@@ -60,7 +65,8 @@ test('ⓘ はクリックとキーボード（Enter・Space・Esc）で開閉し
   await expect(info).toHaveAttribute('aria-expanded', 'true');
   await expect(panel).toBeVisible();
   const headings = panel.locator('.eyebrow');
-  await expect(headings).toHaveText(['一言でいうと', 'この課題でできるようになること', '用語']);
+  await expect(headings).toHaveText(['課題の概要', '一言でいうと', 'この課題でできるようになること', '用語']);
+  await expect(panel.locator('.mission-summary')).toBeVisible();
   await expect(panel.locator('.terms')).toContainText('IDOR（安全でない直接オブジェクト参照）');
   await expect(panel.locator('.terms')).toContainText('持ち主の確認');
   await expect(panel.locator('.terms')).toContainText('CWE-639');

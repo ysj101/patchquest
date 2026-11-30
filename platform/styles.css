@@ -217,7 +217,6 @@ main > section > * + * { margin-top: 16px; }
 .debrief-fold[open] > summary { margin-bottom: 6px; }
 .summary-fold summary { cursor: pointer; color: var(--link); font-size: 0.82rem; width: fit-content; }
 .summary-fold[open] { display: grid; gap: 6px; padding: 6px 0 4px; }
-.mission-summary { font-size: 0.87rem; color: var(--muted); max-width: 46em; }
 .objectives { margin: 0; padding-left: 1.2em; font-size: 0.87rem; }
 .difficulty-label { display: inline-block; font-size: 0.75rem; font-weight: 700; border-radius: 4px; padding: 1px 8px; background: var(--raised); color: var(--muted); border: 1px solid var(--line); }
 .beta-label { display: inline-block; margin-left: 8px; font-size: 0.75rem; font-weight: 700; border-radius: 4px; padding: 1px 8px; white-space: nowrap; color: #c9b6f5; border: 1px solid #54407f; }
