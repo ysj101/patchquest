@@ -115,7 +115,7 @@ test('ガイドのステップは飛ばせる。練習用でない課題を始�
 
   await backToList(page).click();
   await expect(guide(page)).toBeVisible();
-  await page.locator('[data-mission="test-pack"]').getByRole('button', { name: 'この課題を始める' }).click();
+  await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '始める', exact: true }).click();
   await expect(guide(page)).toBeHidden();
   await expect(target(page)).toHaveCount(0);
 });
