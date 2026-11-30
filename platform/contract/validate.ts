@@ -18,7 +18,7 @@ import { ANONYMOUS, CAPABILITIES, HTTP_METHODS, type AppDescriptor, type Impleme
 import { STEP_KINDS, TEST_CATEGORIES } from './scenario';
 import { Checker, isObj, type Obj } from './checker';
 import { isVersion, isVersionRange, satisfies } from './version';
-import { splitInlineCode } from './inline-code';
+import { splitCommandSlots, splitInlineCode } from './inline-code';
 
 export interface ValidationContext {
   /** 対応する教材アプリ。与えるとフック・機能・利用者・版の整合も確かめる */
@@ -302,6 +302,9 @@ function checkApproach(checker: Checker, path: string, value: unknown): void {
     if (card.commands === undefined) return;
     const commands = checker.texts(`${at}.commands`, card.commands, true);
     if (commands.length > APPROACH_CARD_LIMITS.commands) checker.fail(`${at}.commands`, `${APPROACH_CARD_LIMITS.commands} 件以内にしてください（カードを分ける）`);
+    commands.forEach((command, index) => {
+      if (splitCommandSlots(command) === null) checker.fail(`${at}.commands[${index}]`, '置き換える部分は〈…〉で囲み、閉じ忘れや空の〈〉がないようにしてください');
+    });
   });
 }
 

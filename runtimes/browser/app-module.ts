@@ -16,12 +16,16 @@ import type {
   TestCase,
 } from '../../platform/contract';
 import type { Machine } from './machine';
+import type { RegexEngine } from './regex';
 import type { Database } from './sqlite';
+import type { XmlParser } from './xml';
 
 export type HookFunction = (...args: never[]) => unknown;
 
 export interface ServerContext {
   db: Database;
+  /** XML のパーサー（libxml2）。外部の資源は、呼び出し側が渡す読み手からだけ読む */
+  xml: XmlParser;
   /** セッションから解決した利用者。未ログインや不明なセッションは null。リクエストの値からは決まらない */
   principal: ActorKey | null;
   /** フックの現在の実装 */
@@ -30,6 +34,8 @@ export interface ServerContext {
   emit(type: string, data: Record<string, JsonValue>): void;
   /** 演習用の機械（本物の Linux）。machine を宣言したアプリにだけ渡る */
   machine?: Machine;
+  /** 正規表現エンジン（PCRE2）。regex を宣言したアプリにだけ渡る */
+  regex?: RegexEngine;
 }
 
 export interface ViewContext {
@@ -50,6 +56,11 @@ export interface ViewContext {
    * 教材データは文字列のまま渡し、Host の DOM へ HTML としては入れない
    */
   emit(type: string, data: Record<string, JsonValue>): void;
+  /**
+   * 埋め込みページ（AppModule.embeds の name）を開く URL。画面が iframe の src に入れる。
+   * param は埋め込みページへそのまま渡す文字列（省くと空）
+   */
+  embedSrc(name: string, param?: string): string;
 }
 
 /** ページの中で動く、アプリ自身のスクリプトに渡すもの */
@@ -66,6 +77,12 @@ export interface PagesSpec {
   /** ページの DOM ができたあとに 1 回呼ばれる、アプリ自身のスクリプト。ページのスクリプトを持たないアプリは省ける。ブラウザがスクリプトを止めた（CSP）ページでは呼ばれない */
   enhance?(document: Document, ctx: PageContext): void;
 }
+
+/**
+ * 教材アプリの画面が、iframe でさらに埋め込むページ（部品・外部のページ）を描く処理。
+ * 画面とは別の文書として開かれ、オリジンも別（不透明）になる。画面とのやり取りは、本物の postMessage で行う
+ */
+export type EmbedRenderer = (root: HTMLElement, param: string) => void;
 
 /** フックの現在の実装を解決する。初期データ生成器が、注入され得る処理（例：配備時の設定）を呼ぶのに使う */
 export type HookAccessor = ServerContext['hook'];
@@ -92,8 +109,15 @@ export interface AppModule {
    * 使うパックは runtime.capabilities に linux-vm を挙げる
    */
   machine?: { provision(machine: Machine, db: Database): Promise<void>; reset(machine: Machine): Promise<void> };
+  /**
+   * 正規表現エンジン PCRE2（WASM）を使うアプリが宣言する。matchLimit は照合 1 回あたりの処理の上限（PCRE2 の match limit）で、
+   * 達した照合は、結論が出ないまま打ち切られる。使うパックは runtime.capabilities に pcre2 を挙げる
+   */
+  regex?: { matchLimit: number };
   /** 隔離 iframe の中に画面を描く（dom-preview）。ページを返すアプリ（pages を持つアプリ）は持たない */
   render?(root: HTMLElement, route: string, ctx: ViewContext): Promise<void>;
+  /** 画面が iframe で埋め込むページ（名前 → 描く処理）。ViewContext.embedSrc の URL で開く。使わないアプリは省く */
+  embeds?: Record<string, EmbedRenderer>;
   /** 宣言すると、画面を描く代わりに、handle の応答を本物の HTTP 応答としてブラウザに渡し、ページとして開く。使うパックは runtime.capabilities に http-pages を挙げる */
   pages?: PagesSpec;
   /** アプリが記録する観測イベントの説明（調査パネルで表示する）。知らない種類は null */

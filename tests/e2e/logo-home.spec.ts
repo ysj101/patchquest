@@ -71,7 +71,7 @@ test('演習画面・準備画面・記録ページからロゴで課題一覧�
   await expect(missionHeading(page)).toBeFocused();
   await testPack(page).getByRole('button', { name: '続きから始める' }).click();
   await enterWorkbench(page);
-  await expect(page.locator('.ticket-id')).toHaveText(ticket);
+  await expect(page.locator('.exercise')).toHaveAttribute('data-attempt', ticket);
 });
 
 test('課題一覧を表示しているときにロゴを押しても一覧を描き直さない', async ({ page }) => {

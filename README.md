@@ -50,7 +50,7 @@ pnpm run test:dist      # ZIP を展開して localhost で開き、Chrome で�
 node scripts/check-dom-safety.mjs  # 学習UIが HTML として挿入する API を使っていないか（ビルドでも実行）
 ```
 
-演習用の機械（本物の Linux を動かす課題で使う）の配布物は、ビルドとユニットテストの前に `.machine/` へ自動で作ります（`node scripts/build-machine.mjs` でも作れます）。初回は、Alpine Linux の最小構成・sudo・カーネルと v86 の BIOS を、版とハッシュを固定して取得します（約 31MB。取得したものは `.machine/cache/` に残し、次からは取りに行きません）。取得元は、このリポジトリのリリース（[machine-sources-1](https://github.com/ysj101/patchquest/releases/tag/machine-sources-1)）に保管したものです。Alpine Linux の配布元から古い版が消えても、ビルドできます。版を上げる手順は [docs/machine-sources.md](docs/machine-sources.md) にあります。取得するのはこのときだけで、配布物は実行時に外へ取りに行きません。
+演習用の機械（本物の Linux を動かす課題で使う）の配布物は、ビルドとユニットテストの前に `.machine/` へ自動で作ります（`node scripts/build-machine.mjs` でも作れます）。初回は、Alpine Linux の最小構成・sudo・git・ssh-keygen・カーネルと v86 の BIOS を、版とハッシュを固定して取得します（約 35MB。取得したものは `.machine/cache/` に残し、次からは取りに行きません）。取得元は、このリポジトリのリリース（[machine-sources-1](https://github.com/ysj101/patchquest/releases/tag/machine-sources-1)）に保管したものです。Alpine Linux の配布元から古い版が消えても、ビルドできます。版を上げる手順は [docs/machine-sources.md](docs/machine-sources.md) にあります。取得するのはこのときだけで、配布物は実行時に外へ取りに行きません。
 
 ### 品質ゲート
 
@@ -110,6 +110,7 @@ E2E と出荷前検証は、マージ後の CI で確かめます（手元で通
 | apps/shell/ | 教材アプリ「擬似シェル」と「Linux 端末」（`linux/`。本物の Linux を WASM のエミュレータで動かす）、交換フック（ターミナルで設定を調べて直す課題の土台） |
 | missions/ | 課題パック。開発用の固有テストと検証データは各パックの `__tests__/` |
 | catalog/ | 同梱パックの登録 |
+| vendor/ | リポジトリに入れてある、ビルド済みの同梱物（正規表現エンジン PCRE2。[docs/pcre2-wasm.md](docs/pcre2-wasm.md)） |
 | tests/ | 共通のユニットテスト（tests/unit）と E2E テスト（tests/e2e）、テスト用の部品（tests/support） |
 | scripts/ | ビルドと検査のスクリプト、効果の検証の集計（`pnpm run metrics`。[docs/evaluation-metrics.md](docs/evaluation-metrics.md)） |
 
@@ -119,6 +120,9 @@ E2E と出荷前検証は、マージ後の CI で確かめます（手元で通
 | - | - | - |
 | SQLite（`@sqlite.org/sqlite-wasm` に同梱） | 教材アプリのデータベース（配布物に同梱） | パブリックドメイン |
 | `@sqlite.org/sqlite-wasm` | SQLite の WebAssembly 版ラッパー（配布物に同梱） | Apache License 2.0 |
+| libxml2 2.15.1（`libxml2-wasm` に同梱） | XML のパーサー（ベータ版の課題「XML の取り込みで、サーバのファイルが混ざるのを防ぐ」で使う。配布物に同梱） | MIT |
+| `libxml2-wasm` 0.7.2 | libxml2 の WebAssembly 版とラッパー（配布物に同梱。ライセンスの全文は `assets/libxml2.LEGAL.txt`） | MIT |
+| PCRE2 10.49（公式のソースから WebAssembly にビルドしたもの。`vendor/pcre2/`） | 教材アプリの入力チェックの正規表現エンジン（配布物に同梱） | BSD-3-Clause WITH PCRE2-exception |
 | v86 | 演習用の機械（x86 のエミュレータ。配布物に同梱） | BSD-2-Clause |
 | SeaBIOS rel-1.16.2 と、その VGA BIOS（v86 のリポジトリにあるビルド済みのもの） | 演習用の機械の BIOS（配布物に同梱） | LGPL-3.0 |
 | Linux カーネル 6.18.64（Alpine Linux の `linux-virt`） | 演習用の機械の中身（起動を済ませた状態として配布物に同梱。以下同じ） | GPL-2.0 |
@@ -127,11 +131,15 @@ E2E と出荷前検証は、マージ後の CI で確かめます（手元で通
 | OpenSSL 3.5.9（libcrypto・libssl） | Alpine Linux 3.24.4 の最小構成 | Apache License 2.0 |
 | ca-certificates 20261020・Alpine Linux の署名鍵とリリース情報 | Alpine Linux 3.24.4 の最小構成 | MPL-2.0 / MIT |
 | sudo 1.9.17p2・zlib 1.3.2 と 1.4 | 演習用の機械の中身（zlib 1.3.2 は最小構成、ほかは足したパッケージ） | ISC ほか（sudo）/ Zlib |
+| git 2.54.1（本体だけ。通信する部品は入れていない） | 演習用の機械の中身（足したパッケージ） | GPL-2.0（一部は LGPL-2.1 以降） |
+| PCRE2 10.49・OpenSSH 10.3p1（ssh-keygen だけ） | 演習用の機械の中身（足したパッケージ） | BSD-3-Clause / BSD ほか（OpenSSH） |
 | esbuild・Vitest・Playwright・TypeScript | 開発時のビルドとテスト（配布物には含まない） | MIT / Apache License 2.0 |
 | ESLint・typescript-eslint・eslint-plugin-import-x・eslint-import-resolver-typescript・globals・jscpd・knip | 開発時の静的検査（配布物には含まない） | MIT / ISC |
 | eslint-plugin-sonarjs | 開発時の静的検査（配布物には含まない） | LGPL-3.0 |
 
 演習用の機械に入っているソフトウェアの一覧は、実物（最小構成のパッケージのデータベースと、足したパッケージの情報）と照合してあります（`scripts/machine-licenses.mjs`。`tests/unit/machine-licenses.test.ts` が、版を上げたときの食い違いを止めます）。配布物には、この一覧・ソースコードの入手先・ライセンスの全文を `assets/linux-machine.LEGAL.txt` として同梱します。
+
+正規表現エンジン PCRE2 は、公式のソースから自分でビルドしたものを同梱します（[docs/pcre2-wasm.md](docs/pcre2-wasm.md)）。配布物には、版・ソースコードの入手先・ライセンスの全文を `assets/pcre2.LEGAL.txt` として同梱します。
 
 GPL・LGPL・MPL のソフトウェアに対応するソースコード（上流のソースと、Alpine Linux のビルド定義）は、このリポジトリのリリース [machine-sources-1](https://github.com/ysj101/patchquest/releases/tag/machine-sources-1) に、バイナリと一緒に置いてあります。
 

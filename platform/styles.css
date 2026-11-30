@@ -261,11 +261,7 @@ main > section > * + * { margin-top: 16px; }
 .ticket-main { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; flex: 1 1 280px; min-width: 0; }
 .ticket h1 { font-size: 1.1rem; }
 .ticket-back::before { content: '← '; }
-.desk-status {
-  display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; padding: 6px 12px;
-  font-size: 0.78rem; color: var(--muted); border-top: 1px solid var(--line);
-}
-.ticket-id { font-family: var(--font-mono); }
+.desk-status { margin-top: 24px; padding: 0 12px; font-size: 0.72rem; color: var(--muted); text-align: center; }
 
 /* 作業台：上の帯に依頼（重ねて出す）・ステージ・守るものと壊さないこと、左に教材アプリと観測ログ、右に道具。教材アプリに幅を残すため、依頼は列にしない */
 .workbench { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px 16px; align-items: start; margin-top: 8px; }
@@ -348,6 +344,9 @@ h1[tabindex='-1']:focus, h3[tabindex='-1']:focus { outline: none; }
 .approach-commands { display: grid; gap: 4px; }
 .approach-commands li { display: flex; gap: 4px; align-items: stretch; }
 .approach-commands .inline-code { flex: 1; min-width: 0; padding: 6px 10px; overflow-wrap: anywhere; }
+/* 学習者が自分で調べた値に置き換える部分。そのまま打つ部分と見分けられるよう、色と破線の下線を付ける */
+.command-slot { font-style: normal; color: var(--warn); border-bottom: 1px dashed currentColor; }
+.command-slot-hint { font-size: 0.82rem; color: var(--muted); }
 /* コマンドをコピーするボタン。印は 2 枚の紙の重なりを CSS で描き、結果が出ている間は ✓・✕ に替える */
 .copy-command {
   flex: none; width: 34px; min-height: 32px; display: grid; place-items: center; cursor: pointer;
@@ -527,7 +526,7 @@ h1[tabindex='-1']:focus, h3[tabindex='-1']:focus { outline: none; }
   animation: rise-in 180ms ease-out;
 }
 .mission-briefing h2 { margin-top: 0; }
-.mission-briefing .eyebrow { display: block; margin-bottom: 0.5rem; color: var(--fail); }
+.mission-briefing .eyebrow { color: var(--fail); }
 .mission-briefing .incident, .mission-briefing .briefing-goal { font-size: 1.1rem; line-height: 1.8; }
 .mission-briefing .button { margin-top: 1rem; justify-self: start; }
 @keyframes rise-in { from { transform: translateY(8px); } to { transform: translateY(0); } }

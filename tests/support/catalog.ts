@@ -4,9 +4,14 @@ import { shellApp } from '../../apps/shell';
 import { catalog as bundled } from '../../catalog';
 import { cspVerification } from '../../missions/csp/__tests__/verification';
 import { idorVerification } from '../../missions/idor/__tests__/verification';
+import { leakedKeyVerification } from '../../missions/leaked-key/__tests__/verification';
 import { openRedirectVerification } from '../../missions/open-redirect/__tests__/verification';
+import { postmessageOriginVerification } from '../../missions/postmessage-origin/__tests__/verification';
+import { jwtSignatureVerification } from '../../missions/jwt-signature/__tests__/verification';
+import { redosVerification } from '../../missions/redos/__tests__/verification';
 import { sudoMisconfigVerification } from '../../missions/sudo-misconfig/__tests__/verification';
 import { unverifiedUpdateVerification } from '../../missions/unverified-update/__tests__/verification';
+import { xxeVerification } from '../../missions/xxe/__tests__/verification';
 import type { MissionPack } from '../../platform/contract';
 import type { VerificationCandidate } from '../../platform/orchestrator/pack-verification';
 import type { Catalog } from '../../runtimes/browser/app-module';
@@ -17,7 +22,20 @@ import { testPack } from './test-pack';
 import { shellTestPack, shellTestVerification } from './shell-pack';
 import type { PackVerificationData } from './verification-data';
 
-const verifications: PackVerificationData[] = [idorVerification, cspVerification, sudoMisconfigVerification, unverifiedUpdateVerification, openRedirectVerification, shellTestVerification];
+/** 1 行に 1 つ書く */
+const verifications: PackVerificationData[] = [
+  idorVerification,
+  cspVerification,
+  jwtSignatureVerification,
+  sudoMisconfigVerification,
+  unverifiedUpdateVerification,
+  xxeVerification,
+  leakedKeyVerification,
+  postmessageOriginVerification,
+  redosVerification,
+  openRedirectVerification,
+  shellTestVerification,
+];
 
 /** パックの出荷前検証だけで確かめる対策候補（誤った修正など） */
 export const verificationCandidates = (packId: string): VerificationCandidate[] =>

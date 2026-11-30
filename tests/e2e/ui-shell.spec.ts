@@ -169,7 +169,7 @@ test('進捗を保存し、続きから始め、書き出し・読み込み・�
   // 続きから始めると、同じ演習票（同じ seed）で環境を作り直す
   await card(page, 'test-pack').getByRole('button', { name: '続きから始める' }).click();
   await enterWorkbench(page);
-  await expect(page.locator('.ticket-id')).toHaveText(ticket);
+  await expect(page.locator('.exercise')).toHaveAttribute('data-attempt', ticket);
   await backToList(page).click();
 
   // 課題一覧に進捗の区画はなく、見出しの移動にも「進捗」はない

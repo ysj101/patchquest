@@ -21,6 +21,7 @@ describe('ベータ版の課題の表示', () => {
   it('表示を有効にすると、ベータ版の課題も同梱の順のまま出す', () => {
     expect(stableIds()).toEqual(ids(false));
     expect(ids(true)).toContain('test-beta');
+    expect(ids(true)).toContain('postmessage-origin');
   });
 
   it('一覧の行も同じ課題だけにし、隠したベータ版は記録があっても出さない', () => {
@@ -32,6 +33,7 @@ describe('ベータ版の課題の表示', () => {
 
   it('実績「全課題」にはベータ版を数えず、習熟度の分類には含める', () => {
     expect(profileOptions.missionIds).not.toContain('test-beta');
+    expect(profileOptions.missionIds).not.toContain('postmessage-origin');
     expect(profileOptions.missionIds).toContain('test-pack');
     expect(profileOptions.categories['test-beta']).toBe('authorization');
   });
