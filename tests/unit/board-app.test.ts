@@ -197,4 +197,10 @@ describe('ページの HTML を組み立てる部品', () => {
     expect(html).toContain('<title>&lt;設定&gt;</title>');
     expect(html).toContain('<body><p>本文</p></body>');
   });
+
+  it('トップ（/）のページも、札の下のフォルダの中にあるので、スクリプトとスタイルは 2 つ上から読む', () => {
+    const html = pageDocument({ appId: 'portal', route: '/', title: 'トップ', stylesheet: 'portal-pages.css', body: '' });
+    expect(html).toContain('<link rel="stylesheet" href="../../portal-pages.css">');
+    expect(html).toContain('<script src="../../page.js" data-app="portal"></script>');
+  });
 });

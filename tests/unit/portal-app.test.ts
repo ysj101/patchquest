@@ -78,6 +78,16 @@ describe('応答の形', () => {
     expect(response).toEqual({ status: 302, headers: { location: '/' }, body: '' });
   });
 
+  it('お知らせの一覧は、サインインしていない人にだけ「サインインが要ります」と案内する', async () => {
+    const engine = new AppEngine();
+    await engine.prepare(options(1));
+    const session = (await engine.invoke({ kind: 'session', actor: 'bob' })).session ?? null;
+    const home = async () => html((await engine.invoke({ kind: 'request', session, request: { method: 'GET', path: '/' } })).response);
+    expect(await home()).toContain('お知らせを読むには、サインインが要ります。');
+    await engine.invoke({ kind: 'request', session, request: { method: 'POST', path: '/login', body: {} } });
+    expect(await home()).not.toContain('サインインが要ります');
+  });
+
   it('アドレスの入力は、サインインの画面へ next の値を付けて開くフォーム（GET）を出す。リンクとフォームは、いまのページからの相対で書く', async () => {
     const engine = new AppEngine();
     await engine.prepare(options(1));

@@ -39,7 +39,8 @@ const noticePath = (id: number): string => `/notices/${String(id)}`;
 
 export function homePage(visitor: Visitor, notices: { id: number; title: string }[]): AppResponse {
   const items = notices.map((notice) => `<li><a href="${pageLink(HOME_ROUTE, noticePath(notice.id))}">${escapeHtml(notice.title)}</a></li>`).join('');
-  return page(HOME_ROUTE, 200, 'お知らせ', visitor, `<p class="muted">${sentences('お知らせを読むには、サインインが要ります。')}</p><ul>${items}</ul>`);
+  const lead = visitor.signedIn ? '' : `<p class="muted">${sentences('お知らせを読むには、サインインが要ります。')}</p>`;
+  return page(HOME_ROUTE, 200, 'お知らせ', visitor, `${lead}<ul>${items}</ul>`);
 }
 
 export function noticePage(visitor: Visitor, id: number, notice: { title: string; body: string }): AppResponse {
