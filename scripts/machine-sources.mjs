@@ -21,6 +21,10 @@ export const SOURCES = {
   rootfs: { file: 'alpine-minirootfs-3.24.4-x86.tar.gz', upstream: `${ALPINE}/releases/x86/alpine-minirootfs-3.24.4-x86.tar.gz`, sha256: 'df793865bf166c10acaad3a4d5d40498f9ee3f89fa405d39c7f540464fb3b0c1' },
   zlib: { file: 'zlib-1.4-r0.apk', upstream: `${ALPINE}/main/x86/zlib-1.4-r0.apk`, sha256: '909b895b67a2de227c694764f697a8679570a603560100d050c3193154150396' },
   sudo: { file: 'sudo-1.9.17_p2-r2.apk', upstream: `${ALPINE}/community/x86/sudo-1.9.17_p2-r2.apk`, sha256: '19f34845b079844e8e1b0630e9748a197c1a4d350e87840bc9ebd02b32c257e1' },
+  // git と、git が使う正規表現のライブラリ（zlib は上のものを使う）。ssh-keygen は、最小構成に入っている libcrypto を使う
+  git: { file: 'git-2.54.1-r0.apk', upstream: `${ALPINE}/main/x86/git-2.54.1-r0.apk`, sha256: '3099a952b8b1af5b141a445080e44425d0a348ffe5401e3f2522e40c1f2a1884' },
+  pcre2: { file: 'pcre2-10.49-r0.apk', upstream: `${ALPINE}/main/x86/pcre2-10.49-r0.apk`, sha256: '1b5ba9a5570d267b57ff81805887cc7eca915bda4a4be16acc597a5ea4183590' },
+  sshKeygen: { file: 'openssh-keygen-10.3_p1-r2.apk', upstream: `${ALPINE}/main/x86/openssh-keygen-10.3_p1-r2.apk`, sha256: '72a6f71b908d3b7cb819c0f1096f3deea2723d6d51ce1f6313fb0e9c5ee652ee' },
   // 画面を持つエディタ（vim）と、それが使うライブラリ。BusyBox の vi は日本語を表示できないので足している
   vim: { file: 'vim-9.2.1352-r0.apk', upstream: `${ALPINE}/community/x86/vim-9.2.1352-r0.apk`, sha256: '3a9927759b99b75c23a894f0ae34e87ecb4d367e66e215232709001929d31461' },
   ncurses: { file: 'libncursesw-6.6_p20260516-r0.apk', upstream: `${ALPINE}/main/x86/libncursesw-6.6_p20260516-r0.apk`, sha256: '49a048c29a93046b3fc5e72a21bb55ef537558d026f1064a42d25f42f19a90e9' },

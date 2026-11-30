@@ -5,6 +5,7 @@ import { memoApp } from '../apps/memo';
 import { linuxApp } from '../apps/shell/linux';
 import { cspPack } from '../missions/csp';
 import { idorPack } from '../missions/idor';
+import { leakedKeyPack } from '../missions/leaked-key';
 import { jwtSignaturePack } from '../missions/jwt-signature';
 import { onboardingPack } from '../missions/onboarding';
 import { postmessageOriginPack } from '../missions/postmessage-origin';
@@ -33,6 +34,7 @@ export const catalog: Catalog = {
     sudoMisconfigPack,
     unverifiedUpdatePack,
     xxePack,
+    leakedKeyPack,
     postmessageOriginPack,
     redosPack,
   ],
