@@ -1,7 +1,8 @@
 // 課題「終わらない入力チェックを直す」（ReDoS、Issue #238）。同じ文字を並べて最後だけ使えない文字にした表示名で、
 // 正規表現エンジン PCRE2（WASM）の照合が処理の上限に達して打ち切られる。正規表現を書き直す対策だけが合格し、
 // 縮める・打ち切りを通す・変更を止める、は合格しない。合否は経過時間ではなく、エンジンが上限に達したかどうかで決まる
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { changeDisplayName as changeName, sendDisplayName } from '../../../tests/e2e/display-name';
 import { answerTransferCheck, expect, expectSealMatchesVerdict, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith, openHome } from '../../../tests/e2e/fixtures';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
@@ -14,28 +15,8 @@ const ATTACK = `${'a'.repeat(19)}!`;
 const ABORTED = '表示名のチェックが終わらなかったため、途中で打ち切りました';
 const RULE = '表示名に使えるのは、半角の英小文字と数字です。';
 
-/** 教材アプリの「表示名」の画面を開き直して、表示名を送る */
-async function changeName(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
-  const app = preview(page);
-  await app.getByRole('button', { name: '表示名', exact: true }).click();
-  await app.getByLabel('新しい表示名').fill(name);
-  await app.getByRole('button', { name: '変更する' }).click();
-}
-
-/** 調査タブの定型の操作で、登録済みの表示名を送り、観測ログのその行（表示名を変える呼び出し）を開いて返す */
-async function sendRegistered(page: Page, label: string, status: number): Promise<Locator> {
-  const sent = page.locator('[data-anchor="investigation-log"] details').filter({ hasText: 'PUT /api/me' });
-  const before = await sent.count();
-  await page.getByLabel('登録済みの表示名', { exact: true }).selectOption({ label });
-  await page.getByRole('button', { name: '送る', exact: true }).click();
-  await expect(sent).toHaveCount(before + 1);
-  // 新しい記録が先頭に並ぶ
-  const entry = sent.first();
-  await expect(entry.locator('summary')).toContainText(String(status));
-  await entry.locator('summary').click();
-  return entry;
-}
+/** 調査タブの定型の操作で、登録済みの表示名を送り、観測ログのその行を開いて返す */
+const sendRegistered = (page: Page, label: string, status: number) => sendDisplayName(page, '登録済みの表示名', label, status);
 
 test('入れ子のくり返しで照合が打ち切られ、正規表現の書き直しだけが合格する', async ({ page }) => {
   test.setTimeout(180_000);

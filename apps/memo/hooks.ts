@@ -3,7 +3,7 @@ import type { HookDescriptor, ImplementationRegistry } from '../../platform/cont
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { XmlParseOption, type XmlParseResult } from '../../runtimes/browser/xml';
 import { TITLE_MAX_LENGTH, emitDecision, findMemo, lengthError, type Memo, type User } from './model';
-import { NAME_PATTERN, validateNameWith } from './profile';
+import { NAME_PATTERN, respondWithFixedMessage, validateNameWith } from './profile';
 import { checkTokenSignature } from './token';
 
 export type ReadResult = { status: 'ok'; memo: Memo } | { status: 'unauthenticated' | 'not-found' | 'forbidden' };
@@ -116,6 +116,13 @@ export const HOOKS: HookDescriptor[] = [
     description: '変更する表示名の入力チェック（使える文字と並び）',
   },
   {
+    id: 'profile.name.failure',
+    realm: 'server',
+    contract: 1,
+    baseline: 'memo/name-failure-fixed-message',
+    description: '表示名の保存をデータベースが断ったときに、利用者へ返す応答を作る処理',
+  },
+  {
     id: 'memo.import.parse',
     realm: 'server',
     contract: 1,
@@ -212,6 +219,7 @@ export const BASELINE: ImplementationRegistry = {
   'memo/title-input-max-length': { hook: 'memo.title.input', run: titleInputMaxLength },
   'memo/neighbors-own': { hook: 'memo.detail.neighbors', run: neighborsOwn },
   'memo/name-pattern': { hook: 'profile.name.validate', run: validateNameWith(NAME_PATTERN) },
+  'memo/name-failure-fixed-message': { hook: 'profile.name.failure', run: respondWithFixedMessage },
   'memo/import-no-xxe': { hook: 'memo.import.parse', run: importNoXxe },
   'memo/stamp-from-picker': { hook: 'stamp.message.accept', run: stampFromPicker },
   'memo/token-verify-signature': { hook: 'memo.token.verify', run: checkTokenSignature },

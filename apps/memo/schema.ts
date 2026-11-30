@@ -2,7 +2,7 @@ export const SCHEMA = `
   CREATE TABLE users (
     id INTEGER PRIMARY KEY,
     key TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL
+    name TEXT NOT NULL UNIQUE
   );
   CREATE TABLE memos (
     id INTEGER PRIMARY KEY,

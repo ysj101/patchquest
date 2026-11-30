@@ -27,7 +27,7 @@ export function profileView(root: HTMLElement, ctx: ViewContext, params: URLSear
   });
   root.append(
     el('h2', {}, '表示名を変える'),
-    el('p', { className: 'muted' }, ...sentenceLines(`半角の英小文字と数字を使えます。記号（. _ -）は、文字と文字の間に 1 つずつ入れられます。${NAME_MAX_LENGTH} 文字までです。`)),
+    el('p', { className: 'muted' }, ...sentenceLines(`半角の英小文字と数字を使えます。記号（. _ -）は、文字と文字の間に 1 つずつ入れられます。${NAME_MAX_LENGTH} 文字までです。ほかの利用者と同じ表示名は使えません。`)),
     el('div', { className: 'row' }, el('label', {}, '新しい表示名', input), change),
     ...(saved ? [el('p', { className: 'muted', role: 'status' }, '表示名を変えました。')] : []),
     message,

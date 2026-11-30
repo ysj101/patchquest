@@ -5,6 +5,7 @@ import { memoApp } from '../apps/memo';
 import { portalApp } from '../apps/portal';
 import { linuxApp } from '../apps/shell/linux';
 import { cspPack } from '../missions/csp';
+import { errorLeakPack } from '../missions/error-leak';
 import { idorPack } from '../missions/idor';
 import { leakedKeyPack } from '../missions/leaked-key';
 import { jwtSignaturePack } from '../missions/jwt-signature';
@@ -29,6 +30,7 @@ export const catalog: Catalog = {
   ],
   packs: [
     onboardingPack,
+    errorLeakPack,
     idorPack,
     storedXssPack,
     cspPack,
