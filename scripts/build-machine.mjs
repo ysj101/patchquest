@@ -19,8 +19,12 @@ export const MACHINE_FILES = ['v86.wasm', 'seabios.bin', 'vgabios.bin', 'linux.s
 
 const GUEST_DIR = 'apps/shell/linux/guest';
 const V86_WASM = 'node_modules/v86/build/v86.wasm';
-/** 機械のメモリ。runtimes/browser/machine.ts の MEMORY_BYTES と同じ値にする */
-const MEMORY_BYTES = 96 * 1024 * 1024;
+/**
+ * 機械のメモリ。runtimes/browser/machine.ts の MEMORY_BYTES と同じ値にする。
+ * 96MB では、git と vim の両方を入れたときに、起動時に展開するファイルシステムの末尾のファイル（git）の中身が壊れた。
+ * プログラムを足すときは、tests/unit/machine-files.machine.test.ts が通ることを確かめる
+ */
+const MEMORY_BYTES = 128 * 1024 * 1024;
 const KERNEL_PATH = 'boot/vmlinuz-virt';
 const OVERLAY_MODULE = 'lib/modules/6.18.64-0-virt/kernel/fs/overlayfs/overlay.ko.gz';
 /** 機械の中で、係のスクリプトを置く場所 */

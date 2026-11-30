@@ -9,8 +9,8 @@ export type MachineAsset = (typeof MACHINE_ASSETS)[number];
 /** 配布物（機械のもの・正規表現エンジンのもの）を読む手段。ブラウザでは通信を塞ぐ前に取得し、Node のテストではファイルから読む */
 export type AssetLoader = (name: string) => Promise<ArrayBuffer>;
 
-/** 機械のメモリ。状態を保存したとき（scripts/build-machine.mjs）と同じ値にする */
-const MEMORY_BYTES = 96 * 1024 * 1024;
+/** 機械のメモリ。状態を保存したとき（scripts/build-machine.mjs）と同じ値にする（決め方は、そちらに書いてある） */
+const MEMORY_BYTES = 128 * 1024 * 1024;
 /** 応答の行の先頭。端末の出力と紛れない制御文字で始める */
 const REPLY_PREFIX = '\u0002PQ ';
 /** 空の本文 */
