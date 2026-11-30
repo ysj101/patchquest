@@ -43,8 +43,10 @@ describe('調べ方・操作のしかたに答えを書かない', () => {
 });
 
 describe('理解確認の問数', () => {
+  /** 目安の時間がこれより短い課題は、短い課題として 1 問にする（Issue #272） */
+  const SHORT_MISSION_MINUTES = 10;
   // 同梱するパックだけを見る（テスト専用のパックは 1 問でよい）
-  it.each(bundled.packs.filter((pack) => pack.manifest.kind === 'mission'))('$manifest.id の理解確認は 2 問', (pack) => {
-    expect(pack.manifest.transferCheck).toHaveLength(2);
+  it.each(bundled.packs.filter((pack) => pack.manifest.kind === 'mission'))('$manifest.id の理解確認は 2 問（目安の時間が 10 分より短い課題は 1 問）', (pack) => {
+    expect(pack.manifest.transferCheck).toHaveLength(pack.manifest.estimatedMinutes < SHORT_MISSION_MINUTES ? 1 : 2);
   });
 });

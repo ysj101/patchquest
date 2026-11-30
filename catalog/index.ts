@@ -5,6 +5,7 @@ import { memoApp } from '../apps/memo';
 import { portalApp } from '../apps/portal';
 import { linuxApp } from '../apps/shell/linux';
 import { cspPack } from '../missions/csp';
+import { filePermissionPack } from '../missions/file-permission';
 import { idorPack } from '../missions/idor';
 import { leakedKeyPack } from '../missions/leaked-key';
 import { jwtSignaturePack } from '../missions/jwt-signature';
@@ -41,5 +42,6 @@ export const catalog: Catalog = {
     postmessageOriginPack,
     redosPack,
     openRedirectPack,
+    filePermissionPack,
   ],
 };

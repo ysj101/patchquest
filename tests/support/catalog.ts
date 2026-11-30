@@ -3,6 +3,7 @@
 import { shellApp } from '../../apps/shell';
 import { catalog as bundled } from '../../catalog';
 import { cspVerification } from '../../missions/csp/__tests__/verification';
+import { filePermissionVerification } from '../../missions/file-permission/__tests__/verification';
 import { idorVerification } from '../../missions/idor/__tests__/verification';
 import { leakedKeyVerification } from '../../missions/leaked-key/__tests__/verification';
 import { openRedirectVerification } from '../../missions/open-redirect/__tests__/verification';
@@ -34,6 +35,7 @@ const verifications: PackVerificationData[] = [
   postmessageOriginVerification,
   redosVerification,
   openRedirectVerification,
+  filePermissionVerification,
   shellTestVerification,
 ];
 
