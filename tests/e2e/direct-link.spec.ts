@@ -30,7 +30,7 @@ test('画面を移るとアドレス欄が変わり、戻る・進むで同じ�
   await openHome(page);
   expect(hashOf(page)).toBe('');
 
-  await testPack(page).getByRole('button', { name: 'この課題を始める' }).click();
+  await testPack(page).getByRole('button', { name: '始める', exact: true }).click();
   await enterWorkbench(page);
   expect(hashOf(page)).toBe('#/missions/test-pack');
 

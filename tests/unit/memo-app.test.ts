@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { memoApp } from '../../apps/memo';
 import { describeEvent } from '../../apps/memo/events';
 import { BASELINE, type PickNeighbors } from '../../apps/memo/hooks';
-import { NAME_PATTERN, NAME_RULE, validateNameWith } from '../../apps/memo/profile';
+import { NAME_PATTERN, NAME_RULE, NAME_TAKEN, validateNameWith } from '../../apps/memo/profile';
 import type { PrepareOptions } from '../../platform/contract';
 import { runSteps, type ScenarioInvoker } from '../../platform/evaluator/scenario';
 import { VERIFICATION_SEEDS } from '../../platform/orchestrator/pack-verification';
@@ -133,6 +133,21 @@ describe('表示名の変更', () => {
       expect(response?.status).toBe(400);
       expect(events.map((event) => event.type)).toEqual(['validation.failed']);
     }
+  });
+
+  it('ほかの利用者が使っている表示名は、SQLite の UNIQUE 制約が断る。応答は決まった文だけで、エラーの文と SQL の文は観測イベントに残す', async () => {
+    const { response, events } = await change({ name: 'bob' });
+    expect(response).toEqual({ status: 409, body: { error: NAME_TAKEN, field: 'name' } });
+    const failures = events.filter((event) => event.type === 'sql.error');
+    expect(failures).toHaveLength(1);
+    expect(failures.map((event) => [event.data.sql, event.data.message])).toEqual([['UPDATE users SET name = ? WHERE id = ?', 'SQLITE_CONSTRAINT_UNIQUE: sqlite3 result code 2067: UNIQUE constraint failed: users.name']]);
+    // 値は、送った表示名と、変えようとした利用者の ID
+    expect(failures.map((event) => JSON.stringify(event.data.bind))).toEqual([expect.stringMatching(/^\["bob",\d+\]$/)]);
+    expect(failures.map(describeEvent)).toEqual(['SQL の失敗：SQLITE_CONSTRAINT_UNIQUE: sqlite3 result code 2067: UNIQUE constraint failed: users.name\nUPDATE users SET name = ? WHERE id = ?']);
+  });
+
+  it('自分のいまの表示名を送ると、そのまま保存される', async () => {
+    expect((await change({ name: 'alice' })).response).toMatchObject({ status: 200, body: { user: { name: 'alice' } } });
   });
 
   it('正規表現エンジンを持たない実行環境では、黙って通さずに失敗する', () => {

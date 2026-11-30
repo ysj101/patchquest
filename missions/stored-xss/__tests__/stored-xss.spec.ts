@@ -17,7 +17,7 @@ test('保存した攻撃コメントが別の利用者の画面で実行され�
   test.setTimeout(120_000);
   await openHome(page);
   await expect(page.locator('[data-mission="stored-xss"]').getByRole('heading', { name: 'コメントが勝手に動くのを防ぐ' })).toBeVisible();
-  await expect(page.locator('[data-mission="stored-xss"]')).toContainText('目安 15 分');
+  await expect(page.locator('[data-mission="stored-xss"] .mission-time')).toHaveText('15 分');
   await startMission(page, 'stored-xss');
   const app = preview(page);
 

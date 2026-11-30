@@ -1,9 +1,9 @@
 // メモアプリが公開する交換点（フック）と、その安全な基準実装
-import type { HookDescriptor, ImplementationRegistry } from '../../platform/contract';
+import type { HookDescriptor, ImplementationRegistry, JsonValue } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { XmlParseOption, type XmlParseResult } from '../../runtimes/browser/xml';
 import { TITLE_MAX_LENGTH, emitDecision, findMemo, lengthError, type Memo, type User } from './model';
-import { NAME_PATTERN, validateNameWith } from './profile';
+import { NAME_PATTERN, respondWithFixedMessage, validateNameWith } from './profile';
 import { checkTokenSignature } from './token';
 
 export type ReadResult = { status: 'ok'; memo: Memo } | { status: 'unauthenticated' | 'not-found' | 'forbidden' };
@@ -25,6 +25,12 @@ export type RenderComment = (el: HTMLElement, comment: { body: string }) => void
  * 型と未入力の検査は教材ロジックが先に行う。契約 1
  */
 export type ValidateTitle = (title: string) => { ok: true } | { ok: false; message: string };
+
+/**
+ * 作るメモの持ち主を決める処理。input は要求の本文に書かれた項目（本文がオブジェクトでなければ空）で、送る人が自由に書ける。
+ * 持ち主にする利用者の ID を返す。作成を断るときは、利用者に示す説明を error で返す。契約 1
+ */
+export type DecideOwner = (ctx: ServerContext, request: { user: User; input: Record<string, JsonValue> }) => { ownerId: number } | { error: string };
 
 /** メモの作成・編集画面のタイトル入力欄を整える処理（画面側）。契約 1 */
 export type PrepareTitleInput = (input: HTMLInputElement) => void;
@@ -95,6 +101,13 @@ export const HOOKS: HookDescriptor[] = [
     description: '保存するメモのタイトルを検証する処理（文字数の上限）',
   },
   {
+    id: 'memo.create.owner',
+    realm: 'server',
+    contract: 1,
+    baseline: 'memo/create-owner-session',
+    description: '作るメモの持ち主を決める処理',
+  },
+  {
     id: 'memo.title.input',
     realm: 'view',
     contract: 1,
@@ -114,6 +127,13 @@ export const HOOKS: HookDescriptor[] = [
     contract: 1,
     baseline: 'memo/name-pattern',
     description: '変更する表示名の入力チェック（使える文字と並び）',
+  },
+  {
+    id: 'profile.name.failure',
+    realm: 'server',
+    contract: 1,
+    baseline: 'memo/name-failure-fixed-message',
+    description: '表示名の保存をデータベースが断ったときに、利用者へ返す応答を作る処理',
   },
   {
     id: 'memo.import.parse',
@@ -183,6 +203,9 @@ const titleMaxLength: ValidateTitle = (title) => {
   return message ? { ok: false, message } : { ok: true };
 };
 
+/** 持ち主は、いつもセッションの利用者。要求の本文に書かれた項目（ownerId など）は見ない */
+const createOwnerSession: DecideOwner = (_ctx, { user }) => ({ ownerId: user.id });
+
 /** 入力欄でも上限を示す。画面だけの制限なので、保存時の検証の代わりにはならない */
 const titleInputMaxLength: PrepareTitleInput = (input) => {
   input.maxLength = TITLE_MAX_LENGTH;
@@ -209,9 +232,11 @@ export const BASELINE: ImplementationRegistry = {
   'memo/search-parameterized': { hook: 'memo.search.query', run: searchParameterized },
   'memo/comment-text': { hook: 'comment.render', run: commentText },
   'memo/title-max-length': { hook: 'memo.title.validate', run: titleMaxLength },
+  'memo/create-owner-session': { hook: 'memo.create.owner', run: createOwnerSession },
   'memo/title-input-max-length': { hook: 'memo.title.input', run: titleInputMaxLength },
   'memo/neighbors-own': { hook: 'memo.detail.neighbors', run: neighborsOwn },
   'memo/name-pattern': { hook: 'profile.name.validate', run: validateNameWith(NAME_PATTERN) },
+  'memo/name-failure-fixed-message': { hook: 'profile.name.failure', run: respondWithFixedMessage },
   'memo/import-no-xxe': { hook: 'memo.import.parse', run: importNoXxe },
   'memo/stamp-from-picker': { hook: 'stamp.message.accept', run: stampFromPicker },
   'memo/token-verify-signature': { hook: 'memo.token.verify', run: checkTokenSignature },

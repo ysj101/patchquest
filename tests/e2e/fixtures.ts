@@ -245,8 +245,8 @@ export async function openMissions(page: Page): Promise<void> {
   await expect(pageHeading(page, 'PatchQuest')).toBeVisible();
 }
 
-/** 一覧のカードで、新しい演習を始めるボタン。達成印が 3 つとも未なら「この課題を始める」、途中なら「最初から始める」、3 つとも済なら「もう一度解く」 */
-export const START_BUTTON = /この課題を始める|最初から始める|もう一度解く/;
+/** 一覧のカードで、新しい演習を始めるボタン。達成印が 3 つとも未なら「始める」、途中なら「最初から始める」、3 つとも済なら「もう一度解く」 */
+export const START_BUTTON = /^(始める|最初から始める|もう一度解く)$/;
 
 /** 課題一覧のカードから新規・再挑戦・再開を選び、開始前チェックを終えて演習画面を開く。記録ページにいれば一覧へ戻ってから選ぶ */
 export async function openMission(page: Page, missionId: string, options: { resume?: boolean } = {}): Promise<void> {

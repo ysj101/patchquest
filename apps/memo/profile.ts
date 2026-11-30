@@ -1,6 +1,7 @@
 // 表示名の変更（PUT /api/me）と、その入力チェック。チェックの正規表現は、正規表現エンジン PCRE2 で照合する。
-// エンジンには処理の上限（match limit）があり、達した照合は結論が出ないまま打ち切られる。そのときは、名前を変えずに 503 を返す
-import { isObj, type AppRequest, type AppResponse } from '../../platform/contract';
+// エンジンには処理の上限（match limit）があり、達した照合は結論が出ないまま打ち切られる。そのときは、名前を変えずに 503 を返す。
+// 表示名は、ほかの利用者と重ねられない（users.name の UNIQUE 制約）。データベースが保存を断ったときの応答は、交換点 profile.name.failure が作る
+import { errorMessage, isObj, type AppRequest, type AppResponse } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { json } from '../shared/http';
 import { NAME_MAX_LENGTH, lengthError, type User } from './model';
@@ -21,6 +22,34 @@ export type ValidateName = (ctx: ServerContext, name: string) => NameCheck;
 export const NAME_PATTERN = '^[a-z0-9]+([._-][a-z0-9]+)*$';
 export const NAME_RULE = '表示名に使えるのは、半角の英小文字と数字です。記号（. _ -）は、文字と文字の間に 1 つずつ入れられます';
 export const NAME_ABORTED = '表示名のチェックが終わらなかったため、途中で打ち切りました';
+
+/** データベース（SQLite）が断った保存。sql は実行しようとした文、bind はその値、message はデータベースが返したエラーの文 */
+export interface NameFailure {
+  sql: string;
+  bind: (string | number)[];
+  message: string;
+}
+
+/**
+ * 表示名の保存をデータベースが断ったとき（ほかの利用者が使っている表示名など）に、利用者へ返す応答を作る処理。
+ * くわしい内容をサーバのログ（観測ログ）に残すときは logNameFailure を使う。契約 1
+ */
+export type RespondToNameFailure = (ctx: ServerContext, failure: NameFailure) => AppResponse;
+
+export const NAME_TAKEN = 'その表示名には変えられませんでした。別の表示名にしてください';
+
+/** 失敗のくわしい内容（実行しようとした文・値・データベースのエラーの文）を、サーバのログ（観測ログの「SQL の失敗」）に残す。課題パックの実装もこれで残す */
+export function logNameFailure(ctx: ServerContext, failure: NameFailure): void {
+  ctx.emit('sql.error', { sql: failure.sql, bind: failure.bind, message: failure.message });
+}
+
+/** 利用者には決まった文だけを返し、くわしい内容はサーバのログに残す */
+export const respondWithFixedMessage: RespondToNameFailure = (ctx, failure) => {
+  logNameFailure(ctx, failure);
+  return json(409, { error: NAME_TAKEN, field: 'name' });
+};
+
+const UPDATE_NAME = 'UPDATE users SET name = ? WHERE id = ?';
 
 /** 表示名を正規表現と照合し、照合の記録（パターン・入力・試した回数・結果）を観測イベントに残す */
 export function matchName(ctx: ServerContext, pattern: string, name: string): 'match' | 'no-match' | 'limit' {
@@ -54,6 +83,12 @@ export function changeName(ctx: ServerContext, req: AppRequest, user: User): App
   const checked = ctx.hook<ValidateName>('profile.name.validate')(ctx, name);
   if (checked.status === 'aborted') return json(503, { error: NAME_ABORTED, field: 'name' });
   if (checked.status === 'invalid') return invalid(checked.message);
-  ctx.db.exec({ sql: 'UPDATE users SET name = ? WHERE id = ?', bind: [name, user.id] });
+  const bind = [name, user.id];
+  try {
+    ctx.db.exec({ sql: UPDATE_NAME, bind });
+  } catch (error) {
+    // 表示名が重なると、SQLite が UNIQUE 制約で断る。応答の作り方は交換点が決める
+    return ctx.hook<RespondToNameFailure>('profile.name.failure')(ctx, { sql: UPDATE_NAME, bind, message: errorMessage(error) });
+  }
   return json(200, { user: { id: user.id, key: user.key, name } });
 }
