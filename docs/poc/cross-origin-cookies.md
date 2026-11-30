@@ -28,7 +28,7 @@ Issue #233。同じ配布物を `http://127.0.0.1:<ポート>` と `http://local
 | 端末 | Apple M2、macOS 27.2.1 |
 | ブラウザ | Google Chrome 158.0.8127.37（Playwright から起動） |
 | 静的サーバ | Python 3.15.0 `http.server`（`--bind 127.0.0.1`） |
-| 再現手順 | `node scripts/build.mjs --test` のあと `npx playwright test tests/e2e/poc-origins.spec.ts --project chrome`。検証ページは `tests/pages/poc-origins.html`（スクリプトを持たない空のページ。操作はすべて E2E から行う）。Service Worker は #232 の PoC のもの（`tests/pages/poc-sw-worker.ts`）を使う |
+| 再現手順 | `node scripts/build.mjs --test` のあと `npx playwright test tests/e2e/poc-origins.spec.ts --project chrome`。検証ページは `tests/pages/poc-origins.html`（スクリプトを持たない空のページ。操作はすべて E2E から行う）。Service Worker は、受け取った本文と Cookie ヘッダを返すだけの検証用のもの（`tests/pages/poc-origins-sw.ts`）を、E2E から登録する。測ったときは #232 の PoC のもの（`tests/pages/poc-sw-worker.ts`。#247 で削除）を使った |
 
 教材アプリの役（Cookie を持つ側）を `http://127.0.0.1:<ポート>`、わなのページの役（別のサイト）を `http://localhost:<ポート>` にした。静的サーバは 1 つで、`--bind 127.0.0.1` のままで `localhost` からも開けた。リクエストに付いた Cookie は、DevTools と同じ経路（CDP の Network）で読んだ。
 
