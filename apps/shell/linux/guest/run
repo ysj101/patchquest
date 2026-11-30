@@ -1,7 +1,7 @@
 #!/bin/sh
 # 利用者として、要求された場所でコマンド行を実行する。終了コードと終わったときの場所を、3 番の出力へ書き残す
 trap 'printf "%s\n%s\n" "$?" "$PWD" >&3' EXIT
-# visudo と sudoedit が開くエディタ。画面を持つエディタ（vi）は、この端末では入力を受け取れない
+# visudo と sudoedit が開くエディタ。画面は持たず、中身を学習画面の編集画面へ渡す
 export EDITOR=/usr/lib/pq/editor VISUAL=/usr/lib/pq/editor SUDO_EDITOR=/usr/lib/pq/editor
 # git status や git diff は、調べるだけでも、作業の覚え（.git/index）を書き直すことがある。調べただけで機械の状態が変わったことにならないよう、
 # 書き直しをやめさせる（どちらも git に元からある設定。status は GIT_OPTIONAL_LOCKS、diff は diff.autoRefreshIndex）。
@@ -10,13 +10,19 @@ export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.autoRefresh
 # シェルの組み込みの help は、組み込みコマンドの名前を並べるだけで、調べるのに使うコマンド（cat や sudo）が出てこない。
 # 「端末の使い方」が help を勧めているので、この端末でよく使うコマンドの案内に差し替える
 help() { cat /usr/lib/pq/help; }
-# 画面を持つエディタ（vi・vim・nano）は、この端末では入力を受け取れず、画面を描く制御文字だけを出して終わる。
-# 対話的なプログラムには対応しないので（Issue #172）、使えないことと、代わりの方法を伝える
-# 自分のファイルに足した行は、エディタがなくても sed で消せるので、それも伝える
-no_screen() { echo "$1: この端末では、画面全体を使うプログラムは動きません。ファイルを見るには cat 名前、設定のファイルを直すには sudoedit 名前（sudo の設定は sudo visudo -f 名前）を使います。自分のファイルの末尾の 1 行を消すには sed -i '\$d' 名前 を使います" >&2; return 1; }
-vi() { no_screen vi; }
-vim() { no_screen vim; }
-nano() { no_screen nano; }
+# vi と vim は、同じエディタ（guest/editor）を通して開く。中身を学習画面へ渡すと、学習画面が、本物の vim を作業用の写しに対して開く。
+# 保存は、写しとの違いを編集として付けた同じコマンド行で行う（1 コマンド＝1 交換のまま、修正の記録と再生に使える）
+pq_screen_editor() {
+  if [ $# -ne 2 ] || case "$2" in -* | +*) true ;; *) false ;; esac; then
+    echo "$1: 編集するファイルを 1 つ指定してください（例：$1 名前）" >&2
+    return 2
+  fi
+  PQ_TOOL=$1 /usr/lib/pq/editor "$2"
+}
+vi() { pq_screen_editor vi "$@"; }
+vim() { pq_screen_editor vim "$@"; }
+# そのほかの画面を持つプログラムは、この端末では入力を受け取れない。使えないことと、代わりの方法を伝える
+nano() { echo "nano: この端末では使えません。ファイルを直すには vi 名前、設定のファイルを直すには sudoedit 名前（sudo の設定は sudo visudo -f 名前）を使います" >&2; return 1; }
 IFS= read -r cwd < /run/pq/cwd
 cd "$cwd" || exit 1
 . /run/pq/line

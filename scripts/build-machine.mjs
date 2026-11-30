@@ -19,8 +19,12 @@ export const MACHINE_FILES = ['v86.wasm', 'seabios.bin', 'vgabios.bin', 'linux.s
 
 const GUEST_DIR = 'apps/shell/linux/guest';
 const V86_WASM = 'node_modules/v86/build/v86.wasm';
-/** 機械のメモリ。runtimes/browser/machine.ts の MEMORY_BYTES と同じ値にする */
-const MEMORY_BYTES = 96 * 1024 * 1024;
+/**
+ * 機械のメモリ。runtimes/browser/machine.ts の MEMORY_BYTES と同じ値にする。
+ * 96MB では、git と vim の両方を入れたときに、起動時に展開するファイルシステムの末尾のファイル（git）の中身が壊れた。
+ * プログラムを足すときは、tests/unit/machine-files.machine.test.ts が通ることを確かめる
+ */
+const MEMORY_BYTES = 128 * 1024 * 1024;
 const KERNEL_PATH = 'boot/vmlinuz-virt';
 const OVERLAY_MODULE = 'lib/modules/6.18.64-0-virt/kernel/fs/overlayfs/overlay.ko.gz';
 /** 機械の中で、係のスクリプトを置く場所 */
@@ -91,7 +95,7 @@ function kernelFile(entries, path) {
  * @returns {Promise<Buffer>}
  */
 async function buildInitrd(sources, kernelEntries) {
-  const packages = [sources.zlib, sources.sudo, sources.pcre2, sources.sshKeygen].flatMap((apk) => readTar(gunzipSync(apk)).filter((entry) => !APK_METADATA.test(entry.path)));
+  const packages = [sources.zlib, sources.sudo, sources.pcre2, sources.sshKeygen, sources.vim, sources.ncurses, sources.terminfo, sources.pixman].flatMap((apk) => readTar(gunzipSync(apk)).filter((entry) => !APK_METADATA.test(entry.path)));
   const git = readTar(gunzipSync(sources.git)).filter((entry) => GIT_FILES.has(entry.path));
   // 層の重ね合わせ（overlayfs）は、カーネルのモジュールとして入っている。起動のときに読み込めるよう、展開して置く
   /** @type {Entry} */
@@ -116,6 +120,8 @@ async function bootAndSave(sources, kernel, initrd) {
     cmdline: CMDLINE,
     memory_size: MEMORY_BYTES,
     autostart: true,
+    // 2 本目のシリアル回線。画面を持つエディタ（vim）の端末にする（runtimes/browser/machine.ts と同じ設定にする）
+    uart1: true,
     disable_keyboard: true,
     disable_mouse: true,
     disable_speaker: true,

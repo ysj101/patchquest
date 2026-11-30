@@ -8,8 +8,10 @@ import type { AppModule, ViewContext } from '../../runtimes/browser/app-module';
 import { el, sentenceLines } from '../shared/dom';
 import { complete, completeName, nameDir, type Completion } from './completion';
 import { editorPanel } from './editor-view';
-import type { LineEdit } from './edits';
-import { NAMES_PATH, type EditorFile } from './shell';
+import { MAX_EDITS, type LineEdit } from './edits';
+import { diffEdits } from './line-diff';
+import { screenPanel } from './screen-view';
+import { NAMES_PATH, SCREEN_PATH, type EditorFile } from './shell';
 
 interface Session {
   user: string;
@@ -17,6 +19,8 @@ interface Session {
   cwd: string;
   /** 名前だけで実行できるコマンドの名前（Tab キーでの補完の候補） */
   commands: string[];
+  /** 編集画面から、画面を持つエディタ（vim）へ切り替えられる（Linux 端末） */
+  screenEditor?: boolean;
 }
 
 interface CommandResult {
@@ -216,6 +220,7 @@ class Terminal {
 
   /** 編集画面を、端末の出力と入力欄の代わりに出す。保存できるか、保存せずに閉じるまで、コマンドは入力できない */
   private edit(line: string, file: EditorFile): void {
+    if (file.screen) return void this.editOnScreen(line, file);
     const close = (note: string) => {
       panel.element.remove();
       this.setMode('prompt');
@@ -233,15 +238,58 @@ class Terminal {
         return null;
       },
       close,
+      ...(this.session.screenEditor && {
+        screen: () => {
+          panel.element.remove();
+          this.editOnScreen(line, file);
+        },
+      }),
     });
     this.setMode('editing');
     this.box.append(panel.element);
     panel.focus();
   }
+
+  /**
+   * 画面を持つエディタ（本物の vim）を、端末の出力と入力欄の代わりに出す。vim が開くのは中身の写しで、
+   * 終えたときに、開いたときとの違いを編集にして、同じコマンド行に付けて送る（編集画面での保存と同じやり取りになる）
+   */
+  private editOnScreen(line: string, file: EditorFile): void {
+    const tool = editorTool(line);
+    const panel = screenPanel(tool, file, {
+      request: (body) => this.ctx.request({ method: 'POST', path: SCREEN_PATH, body: body as never }),
+      done: (lines, note) => {
+        panel.element.remove();
+        this.setMode('prompt');
+        if (note) this.print(note.failed ? 'term-err' : 'term-note', note.text);
+        void this.saveLines(tool, line, file, lines);
+      },
+    });
+    this.setMode('editing');
+    this.box.append(panel.element);
+    void panel.start();
+  }
+
+  /** vim で編集したあとの行を保存する。開いたときと同じなら、何も送らない */
+  private async saveLines(tool: string, line: string, file: EditorFile, lines: string[] | null): Promise<void> {
+    const edits = lines === null ? null : diffEdits(file.lines, lines);
+    if (edits?.length === 0) this.print('term-note', `${tool}: ${file.path} は変更していません`);
+    else if (edits && edits.length > MAX_EDITS) this.print('term-err', `${tool}: 変えた行が多すぎるので、保存していません（1 回に保存できるのは ${MAX_EDITS} 行まで）`);
+    else if (edits) {
+      this.setMode('running');
+      const result = await this.send(line, edits);
+      this.setMode('prompt');
+      if (result?.exit === 0) this.print('term-note', result.stdout || `${file.path} を保存しました`);
+      else if (result) this.print('term-err', result.stderr || `${tool}: 保存できませんでした`);
+    }
+    this.ready();
+  }
 }
 
-/** 編集画面を開いたコマンドの名前。編集画面の案内と知らせに使う（sudoedit は、本物の Linux の端末でだけ開く） */
+/** 編集画面を開いたコマンドの名前。編集画面の案内と知らせに使う（sudoedit・vi・vim は、本物の Linux の端末でだけ開く） */
 function editorTool(line: string): string {
+  const direct = /^\s*(vim?)\s/.exec(line)?.[1];
+  if (direct !== undefined) return direct;
   return /(?:^|[\s/])visudo(?:\s|$)/.test(line) ? 'visudo' : 'sudoedit';
 }
 

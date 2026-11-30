@@ -25,6 +25,11 @@ export const SOURCES = {
   git: { file: 'git-2.54.1-r0.apk', upstream: `${ALPINE}/main/x86/git-2.54.1-r0.apk`, sha256: '3099a952b8b1af5b141a445080e44425d0a348ffe5401e3f2522e40c1f2a1884' },
   pcre2: { file: 'pcre2-10.49-r0.apk', upstream: `${ALPINE}/main/x86/pcre2-10.49-r0.apk`, sha256: '1b5ba9a5570d267b57ff81805887cc7eca915bda4a4be16acc597a5ea4183590' },
   sshKeygen: { file: 'openssh-keygen-10.3_p1-r2.apk', upstream: `${ALPINE}/main/x86/openssh-keygen-10.3_p1-r2.apk`, sha256: '72a6f71b908d3b7cb819c0f1096f3deea2723d6d51ce1f6313fb0e9c5ee652ee' },
+  // 画面を持つエディタ（vim）と、それが使うライブラリ。BusyBox の vi は日本語を表示できないので足している
+  vim: { file: 'vim-9.2.1352-r0.apk', upstream: `${ALPINE}/community/x86/vim-9.2.1352-r0.apk`, sha256: '3a9927759b99b75c23a894f0ae34e87ecb4d367e66e215232709001929d31461' },
+  ncurses: { file: 'libncursesw-6.6_p20260516-r0.apk', upstream: `${ALPINE}/main/x86/libncursesw-6.6_p20260516-r0.apk`, sha256: '49a048c29a93046b3fc5e72a21bb55ef537558d026f1064a42d25f42f19a90e9' },
+  terminfo: { file: 'ncurses-terminfo-base-6.6_p20260516-r0.apk', upstream: `${ALPINE}/main/x86/ncurses-terminfo-base-6.6_p20260516-r0.apk`, sha256: 'dbb8268b7a8c9e98b109dc6bd1a989f846bd49b71a186308a2224f3195620501' },
+  pixman: { file: 'pixman-0.46.4-r0.apk', upstream: `${ALPINE}/main/x86/pixman-0.46.4-r0.apk`, sha256: 'c56de0740091e69fe93473de9c676976d3efe5658f131314f7355e07a8c21955' },
   kernel: { file: 'linux-virt-6.18.64-r0.apk', upstream: `${ALPINE}/main/x86/linux-virt-6.18.64-r0.apk`, sha256: '738a314414f3a9e7e7dd6f23dd480e86a35bb8d3a373c36ef29d2c110fcce5a3' },
   seabios: { file: 'seabios.bin', upstream: `${V86_REPO}/bios/seabios.bin`, sha256: '73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98' },
   vgabios: { file: 'vgabios.bin', upstream: `${V86_REPO}/bios/vgabios.bin`, sha256: 'a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880' },

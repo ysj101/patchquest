@@ -163,15 +163,10 @@ describe('本物の Linux の端末', { timeout: SLOW }, () => {
     expect(await sh('operator', 'chmod 600 note.txt')).toMatchObject({ changed: true });
   });
 
-  it('終わらないコマンドは止め、画面を持つエディタは入力を受け取れない', async () => {
+  it('終わらないコマンドは止め、入っていないエディタ（nano）は、使えないことと代わりの方法を伝える', async () => {
     const stopped = await sh('operator', 'sleep 60');
     expect(stopped).toMatchObject({ exit: 124, stderr: expect.stringContaining('止めました') as unknown });
-    // 画面を描く制御文字を出さずに、使えないことと代わりの方法を伝える
-    for (const editor of ['vi', 'vim', 'nano']) {
-      expect(await sh('operator', `${editor} note.txt`)).toMatchObject({ exit: 1, stdout: '', stderr: expect.stringContaining(`${editor}: この端末では、画面全体を使うプログラムは動きません`) as unknown });
-    }
-    // エディタがなくても、自分のファイルに足した行を消す方法を伝える
-    expect((await sh('operator', 'vim note.txt')).stderr).toContain("sed -i '$d' 名前");
+    expect(await sh('operator', 'nano note.txt')).toMatchObject({ exit: 1, stdout: '', stderr: expect.stringContaining('nano: この端末では使えません。ファイルを直すには vi 名前') as unknown });
     expect(await sh('operator', 'whoami')).toMatchObject({ exit: 0 });
   });
 

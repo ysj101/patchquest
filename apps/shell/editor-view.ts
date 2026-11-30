@@ -11,6 +11,8 @@ export interface EditorActions {
   save(edits: LineEdit[]): Promise<string | null>;
   /** 編集画面を閉じる。note は端末に残す一言 */
   close(note: string): void;
+  /** 編集画面をやめて、同じファイルを画面を持つエディタ（vim）で開き直す。できる端末（Linux 端末）でだけ渡す */
+  screen?(): void;
 }
 
 /** 編集画面の 1 行。origin は開いたときの行番号（1 から）。足した行は null */
@@ -165,6 +167,9 @@ export function editorPanel(tool: string, file: EditorFile, actions: EditorActio
   const { save, cancel } = editorCommands(tool, file, rows, actions, { message, saveButton, cancelButton });
   saveButton.addEventListener('click', () => void save());
   cancelButton.addEventListener('click', cancel);
+  // vi に慣れた人は、同じファイルを本物の vi で開き直せる（ここまでの編集は捨てる）
+  const screenButton = el('button', { type: 'button', className: 'term-button', hidden: !actions.screen }, 'vi で開き直す');
+  screenButton.addEventListener('click', () => actions.screen?.());
 
   const element = el(
     'section',
@@ -172,7 +177,7 @@ export function editorPanel(tool: string, file: EditorFile, actions: EditorActio
     el('p', { className: 'term-note' }, ...sentenceLines(`${tool}: ${file.path} を編集しています。${tool === VISUDO ? '行の先頭に # を付けると、その行は設定として読まれなくなります（コメント）。' : ''}`)),
     el('p', { className: 'term-note' }, '行の右の ＋（または Enter）で下に行を足し、×（または空にした行で Backspace）でその行を消します。'),
     list,
-    el('div', { className: 'term-edit-actions' }, saveButton, cancelButton, first),
+    el('div', { className: 'term-edit-actions' }, saveButton, cancelButton, first, screenButton),
     message,
   );
   element.addEventListener('keydown', (event) => {

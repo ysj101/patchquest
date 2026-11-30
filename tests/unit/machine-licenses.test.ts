@@ -11,7 +11,7 @@ const COPYLEFT = /GPL|MPL/;
 
 /** 機械に入っているパッケージを、実物から読む（最小構成に入っているものと、ビルドで足すもの） */
 async function installedPackages() {
-  const [rootfs, ...apks] = await Promise.all([SOURCES.rootfs, SOURCES.kernel, SOURCES.sudo, SOURCES.zlib, SOURCES.git, SOURCES.pcre2, SOURCES.sshKeygen].map((source) => fetchSource(source, { cacheDir: CACHE_DIR })));
+  const [rootfs, ...apks] = await Promise.all([SOURCES.rootfs, SOURCES.kernel, SOURCES.sudo, SOURCES.zlib, SOURCES.git, SOURCES.pcre2, SOURCES.sshKeygen, SOURCES.vim, SOURCES.ncurses, SOURCES.terminfo, SOURCES.pixman].map((source) => fetchSource(source, { cacheDir: CACHE_DIR })));
   if (!rootfs) throw new Error('最小構成を取得できません');
   return [...rootfsPackages(rootfs), ...apks.map((apk) => apkPackage(apk))];
 }
@@ -67,5 +67,8 @@ describe('演習用の機械に同梱するソフトウェアの一覧', () => {
     expect(text).toContain('GNU LESSER GENERAL PUBLIC LICENSE\n                       Version 2.1, February 1999');
     expect(text).toContain('PCRE2 Licence');
     expect(text).toContain('This file is part of the OpenSSH software.');
+    expect(text).toContain('VIM LICENSE');
+    expect(text).toContain('Copyright 2018-2025,2026 Thomas E. Dickey');
+    expect(text).toContain('The following is the MIT license, agreed upon by most contributors.');
   });
 });

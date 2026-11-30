@@ -1,0 +1,14 @@
+" 画面を持つエディタ（vim）の設定。係（agent）が -u で渡す。設定ファイル一式（vim-common）は機械に入れていない
+set nocompatible
+set encoding=utf-8 fileencodings=utf-8 fileformats=unix
+" 機械にファイルを書き残さない（作業用の写しのほかは、何も変えない）
+set viminfo= noswapfile nobackup nowritebackup
+set backspace=indent,eol,start
+set ruler showmode showcmd
+set notitle noicon mouse= nomodeline
+" 端末へ問い合わせを送らない（画面の側は答えない）
+set t_RV= t_u7=
+" Esc のあとに続くキーを待つ時間を短くする（矢印キーは Esc で始まる並びで届く）
+set ttimeout ttimeoutlen=50
+" vt100 の定義にないキー。画面の側（apps/shell/terminal-keys.ts）が、この並びで送る
+exe "set <Del>=\<Esc>[3~ <Home>=\<Esc>[1~ <End>=\<Esc>[4~ <PageUp>=\<Esc>[5~ <PageDown>=\<Esc>[6~"

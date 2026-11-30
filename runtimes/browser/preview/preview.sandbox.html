@@ -125,6 +125,28 @@
       .term-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
       .term-button { border: 1px solid #4a5160; border-radius: 6px; background: #2a303b; color: inherit; font: inherit; padding: 4px 10px; cursor: pointer; }
       .term-button:disabled { opacity: 0.6; cursor: default; }
+      /* 画面を持つエディタ（本物の vim）。端末の枠いっぱいに広げ、行と桁のます目に文字を並べる */
+      .term-screen.term-editing:has(.term-vi) { height: calc(100vh - 32px); }
+      .term-vi { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 10px 12px; }
+      .term-vi-head { flex: none; display: flex; gap: 4px 12px; align-items: flex-start; justify-content: space-between; }
+      .term-vi-head p { margin: 0 0 8px; font-size: 0.85rem; }
+      .term-vi-head .term-button { flex: none; }
+      .term-vi .term-edit-message { flex: none; margin: 0 0 8px; }
+      .term-vi-area { --term-vi-line: 1.35em; position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; cursor: text; color: #e6e9ef; }
+      .term-vi-area:focus-within { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+      .term-vi-line { height: var(--term-vi-line); line-height: var(--term-vi-line); white-space: pre; overflow: hidden; }
+      /* 全角の文字は 2 ます、半角の英数字でない文字は 1 ますの箱に入れて、字の幅が違っても桁がずれないようにする */
+      .term-vi-cell, .term-vi-wide { display: inline-block; height: var(--term-vi-line); overflow: hidden; text-align: center; vertical-align: top; }
+      .term-vi-cell { width: 1ch; }
+      .term-vi-wide { width: 2ch; }
+      .term-vi-bold { font-weight: 700; }
+      .term-vi-underline { text-decoration: underline; }
+      .term-vi-reverse { background: #e6e9ef; color: #14171d; }
+      .term-vi-cursor { background: #9fd3a8; color: #14171d; }
+      /* キー入力を受ける欄。カーソルの位置に重ね、日本語入力の変換中だけ文字が見える */
+      .term-vi-keys { position: absolute; width: 24ch; height: var(--term-vi-line); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; color: inherit; font: inherit; line-height: var(--term-vi-line); resize: none; overflow: hidden; caret-color: transparent; white-space: pre; }
+      .term-vi-keys:focus-visible { outline: 0; }
+      .term-vi-keys:not(:placeholder-shown) { background: #2a303b; }
     </style>
   </head>
   <body>
