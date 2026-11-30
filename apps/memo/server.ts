@@ -2,7 +2,7 @@
 // 主体はセッションから解決し、リクエストの userId・ownerId などは認証済みの情報として扱わない
 import { errorMessage, isObj, type AppRequest, type AppResponse } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
-import type { BuildSearchQuery, ReadMemo, ValidateTitle } from './hooks';
+import type { BuildSearchQuery, DecideOwner, ReadMemo, ValidateTitle } from './hooks';
 import { json } from '../shared/http';
 import { importMemos } from './import';
 import { IMPORT_MAX_LENGTH } from './import-xml';
@@ -66,6 +66,16 @@ function authorizeWrite(ctx: ServerContext, action: 'update' | 'delete', user: U
 }
 
 const isResponse = (v: object): v is AppResponse => 'status' in v;
+
+/** メモの作成。持ち主は交換点（memo.create.owner）が決める。基準実装はセッションの利用者にし、リクエストの ownerId は使わない */
+function createMemo(ctx: ServerContext, req: AppRequest, user: User): AppResponse {
+  const input = validate(ctx, req.body);
+  if (isResponse(input)) return input;
+  const owner = ctx.hook<DecideOwner>('memo.create.owner')(ctx, { user, input: isObj(req.body) ? req.body : {} });
+  if ('error' in owner) return invalid(ctx, 'ownerId', owner.error);
+  const created = ctx.db.selectObject('INSERT INTO memos (owner_id, title, body) VALUES (?, ?, ?) RETURNING id', [owner.ownerId, input.title, input.body]) as { id: number };
+  return json(201, { memo: memoJson({ id: created.id, ownerId: owner.ownerId, ...input }) });
+}
 
 function findPage(ctx: ServerContext, idSegment: string): { id: number; title: string; body: string } | undefined {
   const id = parseId(idSegment);
@@ -153,13 +163,7 @@ export function handle(ctx: ServerContext, req: AppRequest): AppResponse | Promi
       const memos = ctx.db.selectObjects('SELECT id, owner_id AS ownerId, title FROM memos WHERE owner_id = ? ORDER BY id DESC', [user.id]);
       return json(200, { memos: memos as never });
     }
-    if (req.method === 'POST') {
-      const input = validate(ctx, req.body);
-      if (isResponse(input)) return input;
-      // 所有者は常にセッションの利用者。リクエストの ownerId は使わない
-      const created = ctx.db.selectObject('INSERT INTO memos (owner_id, title, body) VALUES (?, ?, ?) RETURNING id', [user.id, input.title, input.body]) as { id: number };
-      return json(201, { memo: memoJson({ id: created.id, ownerId: user.id, ...input }) });
-    }
+    if (req.method === 'POST') return createMemo(ctx, req, user);
     return json(405, { error: '許可されていない操作です' });
   }
 
