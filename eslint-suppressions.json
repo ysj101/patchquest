@@ -1,5 +1,18 @@
 {
+  "apps/board/model.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "apps/board/server.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "apps/memo/events.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-base-to-string": {
       "count": 9
     },
@@ -13,16 +26,40 @@
     }
   },
   "apps/memo/hooks.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "id-length": {
       "count": 2
     }
   },
+  "apps/memo/import.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/memo/jwt.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "apps/memo/model.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "@typescript-eslint/no-misused-spread": {
       "count": 1
     }
   },
+  "apps/memo/profile-view.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "apps/memo/server.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 10
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
@@ -42,7 +79,25 @@
       "count": 1
     }
   },
+  "apps/memo/stamp-view.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/memo/token-view.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "apps/memo/token.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
   "apps/memo/view.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 11
+    },
     "@typescript-eslint/no-misused-promises": {
       "count": 3
     },
@@ -56,12 +111,90 @@
       "count": 1
     }
   },
+  "apps/portal/server.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
   "apps/shared/random.ts": {
     "id-length": {
       "count": 2
     }
   },
+  "apps/shell/edits.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/shell/line-diff.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/shell/linux/provision.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "apps/shell/linux/server.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/shell/model.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "apps/shell/screen-view.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "apps/shell/view.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "missions/idor/__tests__/idor.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "missions/idor/__tests__/verification.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "missions/mass-assignment/__tests__/mass-assignment.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 8
+    }
+  },
+  "missions/postmessage-origin/__tests__/postmessage-origin.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
+  "missions/sqli/implementations.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "missions/stored-xss/__tests__/stored-xss.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "platform/contract/attempt.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
   "platform/contract/checker.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "id-length": {
       "count": 10
     }
@@ -87,7 +220,15 @@
       "count": 1
     }
   },
+  "platform/contract/security-status.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "platform/contract/validate.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -107,7 +248,15 @@
       "count": 1
     }
   },
+  "platform/contract/version.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
   "platform/evaluator/evaluator.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
@@ -116,6 +265,9 @@
     }
   },
   "platform/evaluator/scenario.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    },
     "@typescript-eslint/no-misused-spread": {
       "count": 1
     },
@@ -145,6 +297,9 @@
     }
   },
   "platform/orchestrator/orchestrator.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -171,12 +326,28 @@
       "count": 1
     }
   },
+  "platform/progress/history.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "platform/progress/mastery.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "platform/progress/schema.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    },
     "id-length": {
       "count": 19
     }
   },
   "platform/progress/store.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
@@ -185,6 +356,11 @@
     },
     "id-length": {
       "count": 9
+    }
+  },
+  "platform/ui/achievement-toast.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
     }
   },
   "platform/ui/app.ts": {
@@ -199,6 +375,9 @@
     }
   },
   "platform/ui/components.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
     },
@@ -207,6 +386,9 @@
     }
   },
   "platform/ui/debrief.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-base-to-string": {
       "count": 1
     },
@@ -221,6 +403,9 @@
     }
   },
   "platform/ui/dom.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 6
+    },
     "@typescript-eslint/no-base-to-string": {
       "count": 2
     },
@@ -240,6 +425,9 @@
     }
   },
   "platform/ui/guide.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "id-length": {
       "count": 8
     },
@@ -248,6 +436,9 @@
     }
   },
   "platform/ui/investigation.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "@typescript-eslint/no-base-to-string": {
       "count": 1
     },
@@ -264,6 +455,9 @@
     }
   },
   "runtimes/browser/adapter.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
@@ -283,11 +477,37 @@
     }
   },
   "runtimes/browser/engine.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "id-length": {
       "count": 4
     }
   },
+  "runtimes/browser/lockdown.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "runtimes/browser/pages/pages-host.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "runtimes/browser/pages/script-watch.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "runtimes/browser/pages/service-worker.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
   "runtimes/browser/preview-host.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
@@ -302,6 +522,9 @@
     }
   },
   "runtimes/browser/preview/navigation-guard.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -326,7 +549,15 @@
       "count": 2
     }
   },
+  "runtimes/browser/regex.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
   "runtimes/browser/registry.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-unnecessary-type-parameters": {
       "count": 1
     },
@@ -433,7 +664,15 @@
       "count": 2
     }
   },
+  "tests/e2e/achievements.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "tests/e2e/evaluator.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "id-length": {
       "count": 2
     },
@@ -442,11 +681,27 @@
     }
   },
   "tests/e2e/fixtures.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
+  "tests/e2e/keyboard.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tests/e2e/logo-home.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "tests/e2e/memo-app.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "id-length": {
       "count": 7
     }
@@ -456,16 +711,42 @@
       "count": 2
     }
   },
+  "tests/e2e/poc-devtools.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
+  "tests/e2e/poc-origins.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "tests/e2e/progress.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 1
     }
   },
+  "tests/e2e/result-effects.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
   "tests/e2e/runtime.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    },
     "id-length": {
       "count": 9
     },
     "max-params": {
+      "count": 1
+    }
+  },
+  "tests/e2e/security-status.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   },
@@ -475,6 +756,9 @@
     }
   },
   "tests/e2e/ui-investigation.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -483,10 +767,18 @@
     }
   },
   "tests/e2e/ui-shell.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
     "id-length": {
+      "count": 1
+    }
+  },
+  "tests/e2e/xp.spec.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   },
@@ -495,12 +787,20 @@
       "count": 1
     }
   },
+  "tests/pages/poc-origins-sw.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
   "tests/pages/progress.ts": {
     "id-length": {
       "count": 1
     }
   },
   "tests/pages/runtime.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -509,6 +809,9 @@
     }
   },
   "tests/pages/shared/settle.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "id-length": {
       "count": 1
     }
@@ -516,6 +819,11 @@
   "tests/support/broken-pack.ts": {
     "id-length": {
       "count": 2
+    }
+  },
+  "tests/support/catalog.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
     }
   },
   "tests/support/engine-runtime.ts": {
@@ -528,7 +836,15 @@
       "count": 2
     }
   },
+  "tests/support/shell-terminal.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
   "tests/support/test-app.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
@@ -550,12 +866,27 @@
       "count": 1
     }
   },
+  "tests/unit/achievements.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tests/unit/board-app.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
   "tests/unit/catalog.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "id-length": {
       "count": 3
+    }
+  },
+  "tests/unit/challenge.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
     }
   },
   "tests/unit/check-boundaries.test.ts": {
@@ -569,6 +900,9 @@
     }
   },
   "tests/unit/contract.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 11
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
     },
@@ -576,7 +910,15 @@
       "count": 17
     }
   },
+  "tests/unit/evaluation-metrics.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
   "tests/unit/evaluator.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -587,7 +929,30 @@
       "count": 7
     }
   },
+  "tests/unit/linux-app.machine.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 15
+    }
+  },
+  "tests/unit/linux-screen.machine.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "tests/unit/machine-licenses.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tests/unit/machine-sources.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "tests/unit/memo-app.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     },
@@ -601,7 +966,20 @@
       "count": 1
     }
   },
+  "tests/unit/memo-token.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "tests/unit/orchestrator-machine.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
   "tests/unit/orchestrator.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     },
@@ -618,7 +996,25 @@
       "count": 15
     }
   },
+  "tests/unit/popover-model.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tests/unit/profile-store.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tests/unit/progress-first-pass.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "tests/unit/progress.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 13
+    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
@@ -627,6 +1023,9 @@
     }
   },
   "tests/unit/scenario.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
@@ -634,8 +1033,33 @@
       "count": 3
     }
   },
+  "tests/unit/screen.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tests/unit/shell-app.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
+  "tests/unit/shell-pack.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tests/unit/shell-visudo.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
   "tests/unit/sqlite.test.ts": {
     "id-length": {
+      "count": 2
+    }
+  },
+  "tests/unit/xml.test.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 2
     }
   },
