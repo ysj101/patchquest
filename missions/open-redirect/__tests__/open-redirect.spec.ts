@@ -2,7 +2,7 @@
 // 外のサイトへの移動を再現し、文字の並びだけを見る対策は不合格、URL として読む対策だけが合格することを確かめる。
 // ページは Service Worker が本物の HTTP 応答として配り、302 の Location に従って移動するのは Chrome
 import type { Page } from '@playwright/test';
-import { answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { START_BUTTON, answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {
@@ -25,7 +25,11 @@ const topPage = (page: Page) => app(page).getByRole('heading', { name: 'お知�
 
 /** 最初の画面を開き直し、「アドレスの入力」で next の値を入れて、サインインの画面を開く */
 async function openSignIn(page: Page, next: string): Promise<void> {
+  // 描き直しを待たずに押すと、古い画面のリンクを押すことになり、あとから届く描き直しが、開いた画面を最初の画面に戻す
+  const latest = page.locator('.log-entry .log-no').first();
+  const before = await latest.innerText();
   await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
+  await expect(latest).not.toHaveText(before);
   await app(page).getByRole('link', { name: 'アドレスの入力' }).click();
   await app(page).getByRole('textbox', { name: /のあとに付ける値/ }).fill(next);
   await app(page).getByRole('button', { name: 'このアドレスを開く' }).click();
@@ -152,4 +156,19 @@ test('画面を隔離 iframe に描く課題と、ページを返す課題を行
   await page.getByRole('button', { name: 'ミッション開始', exact: true }).click();
   await expect(page.locator('.preview-slot iframe')).toHaveAttribute('sandbox', 'allow-scripts');
   await expect(app(page).getByRole('heading', { name: /^ノート/ })).toBeVisible();
+});
+
+test('Service Worker を登録できないブラウザでは、教材アプリを白紙で出さず、開始前チェックで原因と直し方を知らせる', async ({ page }) => {
+  // Chrome でサイトのデータの保存をブロックしたときと同じ断り方にする
+  await page.addInitScript(() => {
+    navigator.serviceWorker.register = () => Promise.reject(new DOMException('The user denied permission to use Service Worker.', 'NotSupportedError'));
+  });
+  await openHome(page);
+  await showBetaMissions(page);
+  await page.locator('[data-mission="open-redirect"]').getByRole('button', { name: START_BUTTON }).click();
+  const preflight = page.locator('[data-anchor="preflight"]');
+  await expect(preflight).toContainText('システムのエラー');
+  await expect(preflight).toContainText('このサイトのデータの保存（Cookie とサイトデータ）をブロックしていると、登録できません。');
+  await expect(preflight).toContainText('ブラウザが出した理由：NotSupportedError: The user denied permission to use Service Worker.');
+  await expect(page.locator('.exercise')).toBeHidden();
 });

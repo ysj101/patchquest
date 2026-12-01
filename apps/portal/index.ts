@@ -12,7 +12,7 @@ import { PORTAL_TESTS } from './tests';
 export const portalApp: AppModule = {
   descriptor: {
     id: 'portal',
-    version: '1.0.0',
+    version: '1.0.1',
     features: ['signin', 'notices'],
     users: [...USERS],
     entryRoute: HOME_ROUTE,

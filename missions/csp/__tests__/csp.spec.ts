@@ -31,6 +31,10 @@ test('掲示板を開くと書きこまれたスクリプトが動き、応答�
   // 開いただけで、コメントのスクリプトが動く。ページ自身のスクリプトも動き、件数が出る
   await expect(marker(page)).toBeVisible();
   await expect(count(page)).toHaveText(/^コメント \d 件$/);
+  // 何もしないうちは、再現にならない。表示する利用者を切り替えて、ほかの人の画面でも動くのを確かめると、再現になる
+  await expect(ticketSeals(page)).toContainText('再現：未達成');
+  await page.getByRole('radio', { name: 'bob' }).check();
+  await expect(marker(page)).toBeVisible();
   await expect(ticketSeals(page)).toContainText('再現：達成');
 
   // 足りない値：ページの中に書かれたスクリプトも許すので、止まらない
@@ -44,6 +48,9 @@ test('掲示板を開くと書きこまれたスクリプトが動き、応答�
   await savePolicy(page, "script-src 'none'");
   await expect(marker(page)).toHaveCount(0);
   await expect(count(page)).toHaveText('コメントの数を数えています…');
+  // ブラウザが止めたものを記録するスクリプトも止まるので、観測ログには、ページ自身のスクリプトが動かなかったことが出る
+  await page.getByRole('tab', { name: '調査' }).click();
+  await expect(page.locator('.log-entry').first()).toContainText('admin の画面 /board で：ページ自身のスクリプトが動かなかった：page.js');
   await testRepair(page);
   await expectBrokenNormalThenReset(page);
   // 最初の状態に戻ると、ヘッダのない掲示板が開き直り、スクリプトがまた動く

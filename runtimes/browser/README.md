@@ -19,7 +19,8 @@
 | `registry.ts` | カタログに登録された教材アプリと実装の解決 |
 | `pages/pages-host.ts` | ページを返すアプリ（`pages` を持つアプリ。必要機能 `http-pages`）の Host 側。Service Worker を登録し、その問い合わせを、ページを開いた枠へ渡す。枠は `sandbox` 属性を付けず、開いた回ごとの札（URL の一部）で照合する |
 | `pages/service-worker.ts` | サーバ役の Service Worker（`assets/pages-sw.js`、スコープは `assets/pages/`）。リクエストを Host へ問い合わせ、返ってきた中身を本物の HTTP 応答にする。すべての応答に隔離の CSP（`sandbox allow-scripts allow-forms`）を付ける。状態は持たず、外へは通信しない |
-| `pages/page.ts` | ページが読みこむ静的スクリプト（`assets/page.js`）。実行マーカーと、ブラウザが CSP で止めたものを Host へ知らせ、アプリ自身のスクリプト（`pages.enhance`）を呼ぶ |
+| `pages/page.ts` | ページが読みこむ静的スクリプト（`assets/page.js`）。動き始めたこと・実行マーカー・ブラウザが CSP で止めたものを Host へ知らせ、アプリ自身のスクリプト（`pages.enhance`）を呼ぶ |
+| `pages/script-watch.ts` | 配ったページが `page.js` を読みこむか・動き始めたかの記録。読み込みが終わっても動き始めた知らせが来ないページを、Host が観測イベント `page.script.not-run` として記録する（ブラウザが `page.js` を止めたページからは、止めたものの知らせも届かないため） |
 | `pages/document.ts` | アプリがページの HTML を組み立てる部品（文字の置き換え・相対リンク・文書の枠） |
 | `pages/protocol.ts` | Service Worker・ページ・Host の間のメッセージと、隔離の CSP |
 | `lockdown.ts` | Worker の初期化後に通信・保存の API を使えなくする |
