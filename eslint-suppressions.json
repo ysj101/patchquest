@@ -494,6 +494,11 @@
       "count": 3
     }
   },
+  "runtimes/browser/pages/script-watch.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "runtimes/browser/pages/service-worker.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 5
