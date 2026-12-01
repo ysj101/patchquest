@@ -213,7 +213,7 @@ function importView(root: HTMLElement, ctx: ViewContext): void {
   const importXml = async () => {
     results.replaceChildren();
     const res = await ctx.request({ method: 'POST', path: '/api/import', body: { xml: input.value } });
-    if (res.status !== 201) return void results.append(alert(errorMessage(res)));
+    if (res.status !== 201) return void results.append(el('p', { className: 'error' }, ...sentenceLines(errorMessage(res))));
     const imported = (res.body as { imported: { id: number; title: string; body: string }[] }).imported;
     results.append(
       el('p', { role: 'status' }, `${imported.length} 件のメモを取り込みました。`),

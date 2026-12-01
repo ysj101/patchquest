@@ -20,8 +20,14 @@ export interface RelayAsk {
 /** Host → Service Worker。札を知らない Host は null を返す */
 export type RelayAnswer = { response: AppResponse } | null;
 
-/** ページ → Host。ページの中で起きたこと（スクリプトの実行・ブラウザが止めたもの）の知らせ */
-export interface PageNotice {
-  pqPage: string;
-  event: ObservedEvent;
-}
+/**
+ * ページ → Host。event は、ページの中で起きたこと（スクリプトの実行・ブラウザが止めたもの）の知らせ。
+ * started は、ページのスクリプト（page.js）が動き始めたことの知らせ。ブラウザが page.js を止めたページからは、どちらも届かない
+ */
+export type PageNotice = { pqPage: string; event: ObservedEvent } | { pqPage: string; started: true };
+
+/**
+ * ページのスクリプト（page.js）を読みこむページを配ったのに、読み込みが終わっても page.js が動き始めなかったことを表す観測イベント。
+ * 止めた理由は、ページの外からは計測できないので、入れない。ページで起きたことの知らせ（ブラウザが止めたものを含む）も、このページからは届かない
+ */
+export const PAGE_SCRIPT_NOT_RUN = 'page.script.not-run';

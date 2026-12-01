@@ -112,6 +112,6 @@ XML・DTD・実体を知らない人に、短い補足で伝えられるかを�
 
 - **1 つのファイルにまとめると、初期化が終わらない。** `libxml2-wasm` のモジュールは、互いに参照し合いながら（`nodes.mjs` と `document.mjs` など）、最上位で WASM の読み込みを待つ（top-level await）。esbuild で Worker のバンドルにまとめると、各モジュールが、遅らせて初期化する関数に包まれ、互いの初期化を待ち合ったまま止まった（エラーは出ず、Worker が準備の応答を返さない。Node でも同じバンドルで再現した）。esbuild の `splitting` を Worker のビルドにだけ使い、libxml2 を別のファイルに分けると、ブラウザがモジュールとして順に初期化するので、止まらない。
 - 学習UIのページは CSP（`script-src 'self'`）で WASM のコンパイルを許していない。パーサーは Worker の中でだけ動かす（Worker には、ページの CSP は引き継がれない。SQLite の WASM と同じ）。
-- 解析に失敗したときの理由は、libxml2 が出す英語の文（`Premature end of data in tag memo line 1` など）のまま示す。
+- 解析に失敗したときの理由は、libxml2 が出す英語の文（`Premature end of data in tag memo line 1` など）を、観測ログにそのまま示す。利用者への応答には、よくある原因（`&` をそのまま書いた、タグが閉じていない、など）の日本語の説明を添える（`apps/memo/import-failure.ts`）。当てはまる原因がない文は、英語の文だけを示す。
 - `libxml2-wasm` の入力の読み手の登録（`xmlRegisterInputProvider`）は、型定義で `@alpha` とされている。版を上げるときは、`tests/unit/xml.test.ts` で挙動を確かめる。
 - 計測値は上記の端末での参考値で、性能の保証ではない。

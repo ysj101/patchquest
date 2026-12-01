@@ -251,7 +251,7 @@ repair: {
 - 新しい交換点が必要：教材アプリにフックを追加し、基準実装とテストを用意する。
 - フックの入出力を変える：フックの `contract` を上げる。古い版を前提にしたパックは開始できなくなる。
 - 新しい実行機能が必要（別の言語・OS など）：`Capability` と新しい RuntimeAdapter を追加する。
-- 応答ヘッダにブラウザが従うこと（CSP など）を題材にする：ページを返す教材アプリ（`AppModule.pages`。例：`apps/board`）を対象にし、`runtime.capabilities` に `http-pages` を挙げる。`handle` の応答（`status`・`headers`・文字列の `body`）が本物の HTTP 応答になり、`kind: 'render'` の手順はそのページを開いて、ページで起きたこと（`dom.marker`・`csp.violation` など）を観測する。ページの作りの約束は [apps/board/README.md](../apps/board/README.md) を参照する。 応答の `Location`（リダイレクト）は、アプリの中のパスなら、ブラウザが同じ札の下のページへ移動する。外のサイトのアドレスは、移動させず、移動しようとしたアドレスを知らせるページに置き換える（例：`apps/portal`）。
+- 応答ヘッダにブラウザが従うこと（CSP など）を題材にする：ページを返す教材アプリ（`AppModule.pages`。例：`apps/board`）を対象にし、`runtime.capabilities` に `http-pages` を挙げる。`handle` の応答（`status`・`headers`・文字列の `body`）が本物の HTTP 応答になり、`kind: 'render'` の手順はそのページを開いて、ページで起きたこと（`dom.marker`・`csp.violation` など）を観測する。`csp.violation` はページのスクリプト（`page.js`）が記録するので、`page.js` も止まるページでは出ない。そのページでは、実行環境が `page.script.not-run`（`page.js` が動かなかった）を記録する。ページの作りの約束は [apps/board/README.md](../apps/board/README.md) を参照する。 応答の `Location`（リダイレクト）は、アプリの中のパスなら、ブラウザが同じ札の下のページへ移動する。外のサイトのアドレスは、移動させず、移動しようとしたアドレスを知らせるページに置き換える（例：`apps/portal`）。
 
 MVP は開発者が同梱する信頼済みパックだけを扱い、利用者による任意パックの実行は提供しない。
 

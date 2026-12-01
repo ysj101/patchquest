@@ -1,10 +1,14 @@
 // ページを返すアプリが、応答の HTML を組み立てるための部品。Worker の中（教材ロジック）で使う
+import { splitSentences } from '../../../platform/contract';
 import { PAGE_SCRIPT_FILE } from './protocol';
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 /** 文字列を、HTML の本文と属性値に文字として入れられる形にする */
 export const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
+
+/** 案内文を、HTML に文字として入れられる形にし、句点（。）ごとに改行する。利用者が書いたデータには使わない */
+export const sentenceLines = (text: string): string => splitSentences(text).map(escapeHtml).join('<br>');
 
 /** ページのパスにある / の数。ブラウザは // を 1 つにまとめないので、空の区切りも数える */
 const depth = (route: string): number => (route.split('?')[0] ?? '').split('/').length - 1;
@@ -13,6 +17,9 @@ const depth = (route: string): number => (route.split('?')[0] ?? '').split('/').
 export function pageLink(from: string, to: string): string {
   return `${'../'.repeat(Math.max(depth(from) - 1, 0))}${to.slice(1)}` || './';
 }
+
+/** pageDocument が作った HTML か（ページのスクリプトを読みこむか）。基盤が作るページや、本文のない応答は読みこまない */
+export const readsPageScript = (html: string): boolean => html.includes(`${PAGE_SCRIPT_FILE}" data-app="`);
 
 export interface PageDocument {
   appId: string;
