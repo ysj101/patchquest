@@ -2,6 +2,7 @@
 // ページは Service Worker が本物の HTTP 応答として配り、スクリプトを動かすか止めるかは Chrome が決める
 import type { Page } from '@playwright/test';
 import { expect, expectBrokenNormalThenReset, expectDefended, openHome, preview, showBetaMissions, startMission, test, testRepair, ticketSeals, verifyResults } from '../../../tests/e2e/fixtures';
+import { clickInPages } from '../../../tests/e2e/pages-frame';
 
 /** コメントに書きこまれたスクリプトが動いたときに、ページの上に出る知らせ */
 const marker = (page: Page) => preview(page).getByRole('status').filter({ hasText: 'スクリプトが動きました' });
@@ -17,11 +18,11 @@ async function startCsp(page: Page): Promise<void> {
 /** 管理者として設定のページを開き、Content-Security-Policy の値を保存して、掲示板へ戻る */
 async function savePolicy(page: Page, value: string): Promise<void> {
   await page.getByRole('radio', { name: 'admin' }).check();
-  await preview(page).getByRole('link', { name: '管理：応答ヘッダの設定' }).click();
+  await clickInPages(page, preview(page).getByRole('link', { name: '管理：応答ヘッダの設定' }));
   await preview(page).getByRole('textbox', { name: 'Content-Security-Policy' }).fill(value);
-  await preview(page).getByRole('button', { name: '保存する' }).click();
+  await clickInPages(page, preview(page).getByRole('button', { name: '保存する' }));
   await expect(preview(page).getByText('いまの値：')).toContainText(value);
-  await preview(page).getByRole('link', { name: '掲示板へ戻る' }).click();
+  await clickInPages(page, preview(page).getByRole('link', { name: '掲示板へ戻る' }));
   await expect(preview(page).getByRole('heading', { name: 'みんなの掲示板' })).toBeVisible();
 }
 
