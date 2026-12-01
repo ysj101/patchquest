@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:related": "node scripts/test-related.mjs",
     "test:unit": "vitest run --project unit",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage --project unit --project machine",
+    "test:machine-packs": "vitest run --project machine-packs",
     "test:e2e": "node scripts/build.mjs --test && playwright test --project chrome --project chrome-quiet && playwright test --project chrome-machine",
     "serve": "python3 -m http.server 8000 --bind 127.0.0.1 --directory dist",
     "verify:packs": "node scripts/build.mjs --test && playwright test --project chrome-verify",
@@ -28,7 +29,7 @@
     "check:formal": "node scripts/check-formal.mjs",
     "check:static": "pnpm run typecheck && pnpm run lint && pnpm run check:boundaries && pnpm run check:duplication && pnpm run check:unused",
     "check": "pnpm run check:static && pnpm run test:unit",
-    "check:ci": "pnpm run check:static && pnpm run test:coverage",
+    "check:ci": "pnpm run check:static && pnpm run test:coverage && pnpm run test:machine-packs",
     "hooks:install": "if [ -e .git ]; then git config core.hooksPath .githooks || true; fi",
     "prepare": "pnpm run hooks:install"
   },

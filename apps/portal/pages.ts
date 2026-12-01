@@ -48,11 +48,17 @@ export function noticePage(visitor: Visitor, id: number, notice: { title: string
   return page(route, 200, notice.title, visitor, `<p class="card">${escapeHtml(notice.body)}</p><p><a href="${pageLink(route, HOME_ROUTE)}">お知らせの一覧へ戻る</a></p>`);
 }
 
+/** サインインの画面の案内。すでにサインインしている人には、サインインを求めず、もう一度できることを伝える */
+function signInLead(signedInAs: string | null, next: string | null): string {
+  const first = signedInAs === null ? '続けるには、サインインしてください。' : `いまは、${signedInAs} としてサインインしています。もう一度サインインすることもできます。`;
+  return sentences(next === null ? first : `${first}サインインのあとは、もとのページへ戻ります。`);
+}
+
 /** サインインの画面。next（サインインのあとの行き先）があれば、フォームに入れて一緒に送る */
 export function signInPage(visitor: Visitor, next: string | null): AppResponse {
   if (visitor.key === null) return page(LOGIN_ROUTE, 200, 'サインイン', visitor, `<p>${sentences('だれとしてサインインするかが決まっていません。演習の画面の「表示する利用者」で、利用者を選んでください。')}</p>`);
   const hidden = next === null ? '' : `<input type="hidden" name="next" value="${escapeHtml(next)}">`;
-  const lead = sentences(next === null ? '続けるには、サインインしてください。' : '続けるには、サインインしてください。サインインのあとは、もとのページへ戻ります。');
+  const lead = signInLead(visitor.signedIn ? visitor.key : null, next);
   const form = `<form method="post" action="${pageLink(LOGIN_ROUTE, LOGIN_ROUTE)}">${hidden}<button class="primary">${escapeHtml(visitor.key)} としてサインインする</button></form>`;
   return page(LOGIN_ROUTE, 200, 'サインイン', visitor, `<p>${lead}</p>${form}<p class="muted">${sentences('この教材では、パスワードの入力を省いています。')}</p>`);
 }

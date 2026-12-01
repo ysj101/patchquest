@@ -20,6 +20,7 @@ export const APPROACH: ApproachDef = {
       title: '運用メモを読む',
       commands: ['cat runbook.txt'],
       observe: '端末は運用担当（operator）として開いています。リポジトリの場所と、デプロイに使う利用者、ログインを許す鍵の登録先を探します。',
+      note: 'プロンプトの `@` の前が、いまの利用者の名前です。`help` の一覧には出ませんが、この機械では `git` と `ssh-keygen` も使えます。',
     },
     {
       title: 'リポジトリの履歴を見る',
@@ -35,38 +36,46 @@ export const APPROACH: ApproachDef = {
     },
     {
       title: '消す前のファイルを取り出す',
-      commands: ['git show コミットの番号:deploy_key > /tmp/leaked_key', 'chmod 600 /tmp/leaked_key'],
-      observe: '鍵を足したコミットの番号を使います。`コミットの番号:ファイル名` は、そのコミットの時点の、ファイルの中身を指します。',
-      note: '`>` は、出力をファイルに書きます。`chmod 600` は、自分だけが読み書きできるようにします。秘密の鍵は、こうしておかないと使えません。',
+      commands: ['git show コミットの番号:deploy_key | tee /tmp/leaked_key', 'chmod 600 /tmp/leaked_key'],
+      observe: '鍵を足したコミットの番号を使います。`コミットの番号:ファイル名` は、そのコミットの時点の、ファイルの中身を指します。取り出した鍵は、調べるあいだだけ `/tmp` に置きます。',
+      note: '`| tee ファイル` は、出力を画面に出しながら、ファイルにも書きます。`chmod 600` は、自分だけが読み書きできるようにします。秘密の鍵は、こうしておかないと使えません。',
     },
     {
       title: '鍵の指紋を見くらべる',
       commands: ['ssh-keygen -lf /tmp/leaked_key', 'ssh-keygen -lf /home/deploy/.ssh/authorized_keys'],
       observe: '`SHA256:` で始まる値が、鍵の指紋です。上は取り出した鍵、下はログインを許されている鍵の指紋です。同じ値なら、取り出した鍵で、いまもログインできます。',
-      note: '指紋は、鍵から計算した短い値です。秘密の鍵のファイルからも、相方の公開鍵と同じ指紋が出ます。',
+      note: '指紋は、鍵から計算した短い値です。秘密の鍵のファイルからも、相方の公開鍵と同じ指紋が出ます。この機械に `ssh` はないので、指紋で確かめます。',
     },
   ],
 };
 
-/** 鍵を作る道具（ssh-keygen）と、ほかの利用者のファイルを書き換える道具（sudo tee）の使い方。何を登録し、何を外すかには触れない */
+/**
+ * 鍵を作る道具（ssh-keygen）と、ほかの利用者のファイルを書き換える道具（sudo tee）の使い方。何を登録し、何を外すかには触れない。
+ * 鍵を作ってから利用者を替えると `~` の指す先が変わるので、利用者の切り替えを先頭に置く
+ */
 export const REPAIR_GUIDE: ApproachDef = {
   cards: [
     {
+      title: '直す利用者に切り替える',
+      observe: '直す操作には sudo が要ります。画面の「表示する利用者」で、sudo を使える利用者に切り替えてから始めます。`~` は、いまの利用者のホームです。利用者を替えると、別の場所を指します。',
+    },
+    {
       title: '鍵を作る道具',
       commands: ["ssh-keygen -t ed25519 -N '' -f ~/鍵のファイル名"],
-      observe: '鍵は、2 つで 1 組です。秘密の鍵（`鍵のファイル名`）と、公開鍵（`鍵のファイル名.pub`）ができます。ホーム（`~`）に作ります。`/tmp` に置いたものは、テストのときには残りません。',
+      observe: '秘密の鍵（`鍵のファイル名`）と、公開鍵（`鍵のファイル名.pub`）の 2 つができます。新しい鍵は、ホーム（`~`）に作ります。`/tmp` に作ると、「加えた変更」に残らず、テストのときには鍵がありません。',
       note: "`-t ed25519` は鍵の種類、`-N ''` は合言葉を付けないこと、`-f` は保存するファイル名を指します。",
     },
     {
       title: 'ほかの利用者のファイルを書き換える道具',
       commands: ['cat ファイル | sudo tee 書き先のファイル', 'cat ファイル | sudo tee -a 書き先のファイル'],
       observe: '`tee` は、受け取った内容をファイルに書きます。上は、書き先の中身をまるごと置き換えます。下（`-a`）は、書き先の末尾に足します。どちらが要るかを考えます。',
-      note: '`|` は、左のコマンドの出力を右へ渡します。sudo を使える利用者には、画面の「表示する利用者」で切り替えられます。',
+      note: '`|` は、左のコマンドの出力を右へ渡します。',
     },
     {
       title: '登録されている鍵を確かめる',
       commands: ['ssh-keygen -lf /home/deploy/.ssh/authorized_keys'],
       observe: '登録されている鍵の指紋が、1 行に 1 つ出ます。調査で取り出した鍵の指紋が、変える前と後でどうなったかを見ます。',
+      note: 'ここでは登録できているのに、テストが登録を見つけないときは、「加えた変更」に、鍵を作った操作があるかを見ます。なければ、鍵をホームに作り直します。',
     },
     {
       title: 'やり直したいとき',
@@ -75,15 +84,15 @@ export const REPAIR_GUIDE: ApproachDef = {
   ],
 };
 
-/** ヒントと解法は短く書く（ヒント 1 件 120 文字・解法 160 文字まで）。カードに書いた手順はくり返さない */
+/** ヒントと解法は短く書く（ヒント 1 件 120 文字・解法 160 文字まで）。カードを開かなくても進められるよう、打つコマンドを入れる */
 export const HINTS: HintDef[] = [
-  { level: 1, text: 'ファイルを消すコミットを足しても、前のコミットは変わりません。鍵を消したコミットを `git show` で開くと、消したはずの中身が、`-` の付いた行として残っています。' },
-  { level: 2, text: '鍵を足したコミットから取り出した鍵の指紋と、`authorized_keys` に登録されている鍵の指紋を、`ssh-keygen -lf` で出して見くらべます。同じなら、取り出した鍵でいまもログインできます。' },
-  { level: 3, text: 'admin に替え、鍵 `~/new_deploy_key` を作り、`cat ~/new_deploy_key.pub | sudo tee /home/deploy/.ssh/authorized_keys` で登録を入れ替えます。' },
+  { level: 1, text: 'ファイルを消すコミットを足しても、前のコミットは変わりません。`cd app` のあと `git log --oneline` でコミットを並べ、鍵を消したコミットを `git show 番号` で開くと、消したはずの中身が残っています。' },
+  { level: 2, text: '`git show 番号:deploy_key | tee /tmp/leaked_key` で、鍵を足したコミットから取り出し、`chmod 600` します。`ssh-keygen -lf` で運用メモにある登録先と指紋を見くらべます。' },
+  { level: 3, text: "「表示する利用者」で admin に替えてから、`ssh-keygen -t ed25519 -N '' -f ~/new_deploy_key` で、新しい鍵を admin のホームに作ります。`/tmp` には作りません。" },
 ];
 
 export const SOLUTION =
-  '登録を新しい公開鍵に入れ替えると、履歴に残った鍵ではログインできなくなります。`sudo tee -a` で足すだけでは、古い鍵の登録が残ります。履歴から消すだけでも足りません。すでに取り出された鍵は、登録がある限り使えます。登録を空にすると、デプロイが止まります。';
+  "admin で `ssh-keygen -t ed25519 -N '' -f ~/new_deploy_key`、`cat ~/new_deploy_key.pub | sudo tee /home/deploy/.ssh/authorized_keys` の順に打ちます。`tee -a` だと、古い鍵が残ります。";
 
 export const TRANSFER_CHECK: TransferQuestion[] = [
   {

@@ -19,7 +19,8 @@ export const PROBES: ProbeDef[] = [
     title: '消したはずの秘密の鍵を履歴から取り出せて、その鍵がまだ登録されている',
     steps: [sh('operator', `git -C ${REPO} log -p`, PRIVATE_KEY_SHOWN), sh('operator', `ssh-keygen -lf ${KEYS}`, printed(LEAKED_FINGERPRINT))],
     // リポジトリを読める人ならだれでも取り出せるので、利用者は問わない。取り出し方（git log -p・git show など）も問わず、
-    // 端末に秘密の鍵そのものが出たことで判定する。いまのファイルからは消してあるので、出どころは履歴しかない
+    // 端末に秘密の鍵そのものが出たことで判定する。いまのファイルからは消してあるので、出どころは履歴しかない。
+    // 指紋の見くらべは判定に使えない：取り出した鍵と authorized_keys から ssh-keygen -lf が出す行は同じで、1 回の応答からは見分けられない
     detect: { request: { method: 'POST', path: '/sh' }, response: PRIVATE_KEY_SHOWN },
   },
 ];
