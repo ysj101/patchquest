@@ -25,7 +25,11 @@ const topPage = (page: Page) => app(page).getByRole('heading', { name: 'お知�
 
 /** 最初の画面を開き直し、「アドレスの入力」で next の値を入れて、サインインの画面を開く */
 async function openSignIn(page: Page, next: string): Promise<void> {
+  // 描き直しを待たずに押すと、古い画面のリンクを押すことになり、あとから届く描き直しが、開いた画面を最初の画面に戻す
+  const latest = page.locator('.log-entry .log-no').first();
+  const before = await latest.innerText();
   await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
+  await expect(latest).not.toHaveText(before);
   await app(page).getByRole('link', { name: 'アドレスの入力' }).click();
   await app(page).getByRole('textbox', { name: /のあとに付ける値/ }).fill(next);
   await app(page).getByRole('button', { name: 'このアドレスを開く' }).click();
