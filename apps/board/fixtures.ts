@@ -2,7 +2,7 @@
 import type { JsonPrimitive } from '../../platform/contract';
 import type { FixtureGenerator } from '../../runtimes/browser/app-module';
 import { random } from '../shared/random';
-import { HEADERS_HOOK, type ProvisionHeaders } from './hooks';
+import { PROVISION_HEADERS } from './hooks';
 
 /** alice・bob は利用者。admin は掲示板の管理者（サーバの設定を変えられる）。演習は、先頭の利用者の画面から始まる */
 export const USERS = ['alice', 'bob', 'admin'] as const;
@@ -40,7 +40,7 @@ export const boardFixture: FixtureGenerator = (db, seed, hook) => {
     db.exec({ sql: 'INSERT INTO comments (id, author, body) VALUES (?, ?, ?)', bind: [id, author, body] });
     id += 1 + Math.floor(next() * 5);
   }
-  for (const [name, value] of Object.entries(hook<ProvisionHeaders>(HEADERS_HOOK)())) {
+  for (const [name, value] of Object.entries(hook(PROVISION_HEADERS)())) {
     db.exec({ sql: 'INSERT INTO response_headers (name, value) VALUES (?, ?)', bind: [name, value] });
   }
   refs['comments.count'] = entries.length;

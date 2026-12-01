@@ -1,8 +1,8 @@
 // オンボーディング（練習用）の課題パック。メモのタイトルの文字数制限が保存処理で効いていない不具合を題材に、
 // 「体験する → なおす → たしかめる → ふりかえる」を 3 分で一周する。セキュリティの前提知識がなくても進められる題材にしている
 import type { MissionPack } from '../../platform/contract';
-import type { PrepareTitleInput, ValidateTitle } from '../../apps/memo/hooks';
 import { TITLE_MAX_LENGTH } from '../../apps/memo/model';
+import { PREPARE_TITLE_INPUT, VALIDATE_TITLE } from '../../apps/memo/hook-points';
 
 const HOOKS = [
   { id: 'memo.title.validate', contract: 1 },
@@ -226,8 +226,8 @@ export const onboardingPack: MissionPack = {
     ],
   },
   implementations: {
-    'onboarding/accept-any-title': { hook: 'memo.title.validate', run: (() => ({ ok: true })) satisfies ValidateTitle },
-    'onboarding/reject-all-titles': { hook: 'memo.title.validate', run: (() => ({ ok: false, message: 'メモは保存できません' })) satisfies ValidateTitle },
-    'onboarding/title-input-unlimited': { hook: 'memo.title.input', run: (() => {}) satisfies PrepareTitleInput },
+    'onboarding/accept-any-title': VALIDATE_TITLE.implement(() => ({ ok: true })),
+    'onboarding/reject-all-titles': VALIDATE_TITLE.implement(() => ({ ok: false, message: 'メモは保存できません' })),
+    'onboarding/title-input-unlimited': PREPARE_TITLE_INPUT.implement(() => {}),
   },
 };

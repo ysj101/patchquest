@@ -1,7 +1,7 @@
 // 擬似シェルの教材ロジック。コマンド行 1 つを 1 回のやり取り（POST /sh）として受け、端末の出力と終了コードを返す。
 // エディタ（visudo）だけは、開くやり取りと、編集（edits。行の書き換え・削除・追加）を付けて保存するやり取りの 2 回になる。
 // 主体はセッションから解決する。カレントディレクトリは要求に載せて受け取り、記録した操作だけを再生しても同じ場所を指すようにする
-import type { AppRequest, AppResponse } from '../../platform/contract';
+import type { AppRequest, AppResponse, JsonValue } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { json } from '../shared/http';
 import { COMMANDS, resolveTarget, runTarget } from './exec';
@@ -60,8 +60,12 @@ function askedDir(body: AppRequest['body']): string | null {
 }
 
 /** 端末を開いたときの応答。プロンプトの表示と、Tab キーでの補完に使うコマンド名（commands）を返す */
+export function sessionBody(ctx: ServerContext, account: Account, commands: string[]): { [key: string]: JsonValue } {
+  return { user: account.name, host: hostname(ctx.db), cwd: account.home, commands };
+}
+
 export function sessionResponse(ctx: ServerContext, account: Account, commands: string[]): AppResponse {
-  return json(200, { user: account.name, host: hostname(ctx.db), cwd: account.home, commands });
+  return json(200, sessionBody(ctx, account, commands));
 }
 
 /**

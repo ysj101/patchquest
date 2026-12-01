@@ -1,5 +1,5 @@
 // 社内ポータルが公開する交換点（フック）と、その安全な基準実装
-import type { HookDescriptor, ImplementationRegistry } from '../../platform/contract';
+import { Hook, type HookDescriptor, type ImplementationRegistry } from '../../platform/contract';
 
 /** このポータルが公開されているアドレス（教材の設定）。行き先がこのサイトの中か外かを、ここを基準に決める */
 export const SITE_ORIGIN = 'https://portal.example';
@@ -10,6 +10,8 @@ export const HOME = '/';
  * 返した値を、教材ロジックが応答の Location ヘッダに入れる。契約 1
  */
 export type PickRedirect = (next: string | null) => string;
+
+export const PICK_REDIRECT = new Hook<PickRedirect>('portal.signin.redirect');
 
 /**
  * 行き先を、ブラウザと同じ読み方（URL の解析）で、このサイトのアドレスとして読む。読めない値は null。
@@ -39,7 +41,7 @@ export const redirectSameSite: PickRedirect = (next) => (next !== null && resolv
 
 export const HOOKS: HookDescriptor[] = [
   {
-    id: 'portal.signin.redirect',
+    id: PICK_REDIRECT.id,
     realm: 'server',
     contract: 1,
     baseline: 'portal/redirect-same-site',
@@ -48,5 +50,5 @@ export const HOOKS: HookDescriptor[] = [
 ];
 
 export const BASELINE: ImplementationRegistry = {
-  'portal/redirect-same-site': { hook: 'portal.signin.redirect', run: redirectSameSite },
+  'portal/redirect-same-site': PICK_REDIRECT.implement(redirectSameSite),
 };

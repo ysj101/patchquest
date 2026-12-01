@@ -30,5 +30,5 @@ export function lockdown(scope: object = globalThis): void {
     });
   for (const name of BLOCKED) block(scope, name);
   // OPFS など origin の保存領域
-  if ('navigator' in scope) block((scope as { navigator: object }).navigator, 'storage');
+  if ('navigator' in scope && typeof scope.navigator === 'object' && scope.navigator !== null) block(scope.navigator, 'storage');
 }

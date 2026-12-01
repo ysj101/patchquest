@@ -1,4 +1,5 @@
 // 新しく解除された実績の名前を、共通の報酬通知で短く表示する。
+import { keysOf } from '../contract';
 import { ACHIEVEMENTS, type AchievementId, type UnlockedAchievements } from '../progress/achievements';
 import { h } from './dom';
 import { RewardNotice } from './reward-notice';
@@ -18,7 +19,7 @@ export class AchievementToast {
   }
 
   update(unlocked: UnlockedAchievements): void {
-    this.notice.update(new Set(Object.keys(unlocked) as AchievementId[]), (previous, current) => {
+    this.notice.update(new Set(keysOf(unlocked)), (previous, current) => {
       const messages = ACHIEVEMENTS.filter(({ id }) => current.has(id) && !previous.has(id)).map(({ name }) => `実績解除：${name}`);
       return messages.length ? {
         nodes: messages.map((message) => h('p', { class: 'achievement-gain' }, message)), message: messages.join('。'),

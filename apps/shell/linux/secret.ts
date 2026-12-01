@@ -1,5 +1,6 @@
 // パスワードを書いた設定ファイルを持つ機械の初期データ。共通の機械の、管理者のホームに、MySQL のクライアントが読む設定ファイル（~/.my.cnf）を足す。
 // 名前と書き方は実物と同じで、利用者とパスワードは教材用。だれが読めるか（ファイルの権限）は、交換点が決める。機械に MySQL は入れていない
+import { Hook } from '../../../platform/contract';
 import type { FileNode } from '../model';
 import { put, type MachineAddition } from '../fixtures';
 
@@ -9,6 +10,7 @@ import { put, type MachineAddition } from '../fixtures';
  */
 export const SECRET_HOOK = 'linux.secret.readable';
 export type SecretReadableBy = () => FileNode['readable'];
+export const SECRET_READABLE_BY = new Hook<SecretReadableBy>(SECRET_HOOK);
 
 /** 設定ファイルの名前。MySQL のクライアントが、ホームから読むもの */
 const FILE_NAME = '.my.cnf';
@@ -24,7 +26,7 @@ export const ownerOnly: SecretReadableBy = () => 'owner';
  */
 export const secretAddition: MachineAddition = (db, { admin }, hook) => {
   const path = `/home/${admin}/${FILE_NAME}`;
-  put(db, { path, kind: 'file', owner: admin, readable: hook<SecretReadableBy>(SECRET_HOOK)(), content: ['[client]', 'user=backup', `password=${SECRET_WORD}`].join('\n') });
+  put(db, { path, kind: 'file', owner: admin, readable: hook(SECRET_READABLE_BY)(), content: ['[client]', 'user=backup', `password=${SECRET_WORD}`].join('\n') });
   return {
     operations: [],
     notes: [`- データベースのバックアップ：管理者（${admin}）が行う。接続に使うパスワードは ${path} に書いてある`],

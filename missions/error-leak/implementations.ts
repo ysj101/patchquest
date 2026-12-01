@@ -3,6 +3,7 @@
 import type { ImplementationRegistry } from '../../platform/contract';
 import { logNameFailure, type RespondToNameFailure } from '../../apps/memo/profile';
 import { json } from '../../apps/shared/http';
+import { RESPOND_TO_NAME_FAILURE } from '../../apps/memo/hook-points';
 
 /** 注入する脆弱な実装。ログに残したうえで、同じ内容（エラーの文と SQL の文）を応答にも入れる */
 export const failureWithInternals: RespondToNameFailure = (ctx, failure) => {
@@ -20,7 +21,7 @@ const failureWithoutSql: RespondToNameFailure = (ctx, failure) => {
 const failureAsSuccess: RespondToNameFailure = () => json(200, {});
 
 export const IMPLEMENTATIONS: ImplementationRegistry = {
-  'error-leak/failure-with-internals': { hook: 'profile.name.failure', run: failureWithInternals },
-  'error-leak/failure-without-sql': { hook: 'profile.name.failure', run: failureWithoutSql },
-  'error-leak/failure-as-success': { hook: 'profile.name.failure', run: failureAsSuccess },
+  'error-leak/failure-with-internals': RESPOND_TO_NAME_FAILURE.implement(failureWithInternals),
+  'error-leak/failure-without-sql': RESPOND_TO_NAME_FAILURE.implement(failureWithoutSql),
+  'error-leak/failure-as-success': RESPOND_TO_NAME_FAILURE.implement(failureAsSuccess),
 };

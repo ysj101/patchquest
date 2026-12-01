@@ -1,6 +1,6 @@
 // 調査パネル（spec §10）。調べ方と定型の操作・リクエスト編集でブラウザ内の呼び出しを送り、観測したやり取りを記録する。
 // 表示はすべてテキストで行い、教材データを HTML として挿入しない。実際のネットワーク通信ではないことを明示する
-import { HTTP_METHODS, errorMessage, type ActionDef, type ApproachDef, type AppRequest, type Exchange, type ExchangeDescription, type FieldDef, type HttpMethod, type JsonValue, type ObservedEvent, type WorkedExample } from '../contract';
+import { HTTP_METHODS, errorMessage, isJsonValue, isOneOf, type ActionDef, type ApproachDef, type AppRequest, type Exchange, type ExchangeDescription, type FieldDef, type JsonValue, type ObservedEvent, type WorkedExample } from '../contract';
 import { expandRequest, type Scope, type StepDescriber } from '../evaluator/scenario';
 import { approachDeck } from './approach-deck';
 import { status } from './components';
@@ -113,6 +113,19 @@ function fieldControl(field: FieldDef, id: string): HTMLInputElement | HTMLSelec
 function fieldRow(field: FieldDef, control: HTMLElement): HTMLElement {
   const label = h('label', { for: control.id }, field.label);
   return h('div', { class: 'field' }, field.help ? h('div', { class: 'heading-info' }, label, infoPopover(`${field.label} の説明`, h('p', {}, field.help))) : label, control);
+}
+
+const BODY_NOT_JSON = '本文は JSON で書いてください（例：{ "title": "メモ" }）';
+
+function parseBody(text: string): JsonValue {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(BODY_NOT_JSON);
+  }
+  if (!isJsonValue(parsed)) throw new Error(BODY_NOT_JSON);
+  return parsed;
 }
 
 export class InvestigationPanel {
@@ -244,17 +257,12 @@ export class InvestigationPanel {
 
   private sendEditor(): Promise<void> {
     return this.report(this.editorMessage, () => {
-      let body: JsonValue | undefined;
-      if (this.body.value.trim() !== '') {
-        try {
-          body = JSON.parse(this.body.value) as JsonValue;
-        } catch {
-          throw new Error('本文は JSON で書いてください（例：{ "title": "メモ" }）');
-        }
-      }
+      const body = this.body.value.trim() === '' ? undefined : parseBody(this.body.value);
       const path = this.path.value.trim();
       if (!path.startsWith('/')) throw new Error('パスは / から始めてください');
-      return { method: this.method.value as HttpMethod, path, ...(body !== undefined && { body }) };
+      const method = this.method.value;
+      if (!isOneOf(HTTP_METHODS, method)) throw new Error(`メソッド ${method} は送れません`);
+      return { method, path, ...(body !== undefined && { body }) };
     });
   }
 

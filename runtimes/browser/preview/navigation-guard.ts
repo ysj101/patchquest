@@ -7,6 +7,14 @@ interface TrustedTypePolicyFactory {
   createPolicy(name: string, rules: { createHTML: (s: string) => string }): TrustedTypePolicy;
 }
 
+const isTrustedTypePolicyFactory = (value: unknown): value is TrustedTypePolicyFactory =>
+  typeof value === 'object' && value !== null && 'createPolicy' in value && typeof value.createPolicy === 'function';
+
+/** Trusted Types が有効なとき、parseFromString は TrustedHTML も受け取る（lib.dom の型は文字列だけ） */
+interface HtmlParser {
+  parseFromString(input: unknown, type: 'text/html'): Document;
+}
+
 const ALLOWED_ELEMENTS = new Set(['B', 'I', 'EM', 'STRONG', 'U', 'S', 'SMALL', 'MARK', 'CODE', 'SPAN', 'P', 'BR', 'UL', 'OL', 'LI', 'IMG', 'svg']);
 const isAllowedAttribute = (el: Element, name: string) =>
   name.startsWith('on') || name === 'alt' || name === 'title' || (name === 'src' && el.tagName === 'IMG');
@@ -17,14 +25,16 @@ const isAllowedAttribute = (el: Element, name: string) =>
  */
 export function installNavigationGuard(enabled: () => boolean = () => true): void {
   // 未対応のブラウザでは識別子そのものが存在しないため、window のプロパティとして参照する
-  const trustedTypes = (window as { trustedTypes?: TrustedTypePolicyFactory }).trustedTypes;
+  const found: unknown = Reflect.get(window, 'trustedTypes');
+  const trustedTypes = isTrustedTypePolicyFactory(found) ? found : undefined;
   // DOMParser.parseFromString も Trusted Types の対象のため、default ポリシーの中で文字列を渡すと
   // default ポリシー自身が再び呼ばれる。解析用に何もしない別ポリシーを通す
   const inert = trustedTypes?.createPolicy('pq-inert', { createHTML: (s) => s });
 
   const guard = (html: string): string => {
     if (!enabled()) return html;
-    const doc = new DOMParser().parseFromString((inert?.createHTML(html) ?? html) as string, 'text/html');
+    const parser: HtmlParser = new DOMParser();
+    const doc = parser.parseFromString(inert?.createHTML(html) ?? html, 'text/html');
     for (const el of [...doc.body.querySelectorAll('*')]) {
       if (!ALLOWED_ELEMENTS.has(el.tagName)) {
         el.remove();

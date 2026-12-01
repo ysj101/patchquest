@@ -1,6 +1,8 @@
 // 教材アプリ「Linux 端末」（本物の Linux を WASM のエミュレータで動かす）が、擬似シェルと同じ共通テストを通すこと（spec A01）と、
 // 本物の sudo・visudo での一連の操作、機械の状態の変化の検出を確かめる
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 import { linuxApp } from '../../apps/shell/linux';
 import { sudoeditSave, visudoSave } from '../../apps/shell/scenario';
 import type { AppRequest, FixtureData, ObservedEvent, PrepareOptions } from '../../platform/contract';
@@ -50,7 +52,8 @@ it.each([
   const { session } = await engine.invoke({ kind: 'session', actor: 'operator' });
   const { response } = await engine.invoke({ kind: 'request', session: session ?? null, request: { method: 'POST', path: '/sh', body: { line: 'id -u; id -Gn' } } });
   await engine.dispose();
-  const [number = '', groups = ''] = (response?.body as unknown as Result).stdout.split('\n');
+  const { stdout } = checked(zod.object({ stdout: zod.string() }), response?.body, '/sh');
+  const [number = '', groups = ''] = stdout.split('\n');
   expect(Number(number)).toBe(uid);
   expect(groups.split(' ').sort()).toEqual([String(refs['accounts.operator.name']), 'operators'].sort());
 });

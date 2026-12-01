@@ -3,6 +3,7 @@ import type { ProvisionSudoers } from '../../apps/shell/hooks';
 import { STATE_CHANGING_COMMAND, SUCCEEDED, ranAsRoot, sh, visudoSave } from '../../apps/shell/scenario';
 import type { MissionPack, ReplayEntry } from '../../platform/contract';
 import type { PackVerificationData } from './verification-data';
+import { PROVISION_SUDOERS } from '../../apps/shell/hooks';
 
 const MAINTENANCE = '{{programs.maintenance.path}}';
 
@@ -83,9 +84,9 @@ export const shellTestPack: MissionPack = {
     debrief: { cause: '運用担当に保守の操作まで許可していた', defenseRationale: '許可を必要な分だけに絞る', takeaways: ['最小権限にする'] },
   },
   implementations: {
-    'shell-test-pack/sudoers-with-maintenance': { hook: 'shell.sudoers.provision', run: withMaintenance },
+    'shell-test-pack/sudoers-with-maintenance': PROVISION_SUDOERS.implement(withMaintenance),
     // 読めない設定を返す実装。初期データの生成が、黙って続けずに止まることを確かめる
-    'shell-test-pack/sudoers-unreadable': { hook: 'shell.sudoers.provision', run: (() => ['これは設定ではない']) satisfies ProvisionSudoers },
+    'shell-test-pack/sudoers-unreadable': PROVISION_SUDOERS.implement(() => ['これは設定ではない']),
   },
 };
 

@@ -17,6 +17,7 @@ import {
 import { ANONYMOUS, CAPABILITIES, HTTP_METHODS, type AppDescriptor, type ImplementationRegistry } from './runtime';
 import { STEP_KINDS, TEST_CATEGORIES } from './scenario';
 import { Checker, isObj, type Obj } from './checker';
+import { isIssuedImplementation } from './hook';
 import { isVersion, isVersionRange, satisfies } from './version';
 import { splitCommandSlots, splitInlineCode } from './inline-code';
 
@@ -32,7 +33,7 @@ export interface ValidationContext {
 const PACK_ID = /^[a-z][a-z0-9-]*$/;
 export function validatePack(pack: MissionPack, ctx: ValidationContext = {}): string[] {
   const c = new Checker();
-  const m = c.obj('manifest', pack.manifest as unknown);
+  const m = c.obj('manifest', pack.manifest);
   const { app } = ctx;
 
   if (m.schemaVersion !== MANIFEST_SCHEMA_VERSION) c.fail('schemaVersion', `${MANIFEST_SCHEMA_VERSION} が必要です`);
@@ -76,10 +77,10 @@ export function validatePack(pack: MissionPack, ctx: ValidationContext = {}): st
   c.texts('conflicts', m.conflicts);
 
   // 交換するフック
-  const hookContracts = new Map<string, unknown>();
+  const hookContracts = new Map<unknown, unknown>();
   const hooks = c.records('hooks', m.hooks, true, (h, at) => {
-    if (!Number.isInteger(h.contract) || (h.contract as number) < 1) c.fail(`${at}.contract`, '1 以上の整数が必要です');
-    hookContracts.set(h.id as string, h.contract);
+    if (typeof h.contract !== 'number' || !Number.isInteger(h.contract) || h.contract < 1) c.fail(`${at}.contract`, '1 以上の整数が必要です');
+    hookContracts.set(h.id, h.contract);
     const declared = app?.hooks.find((d) => d.id === h.id);
     if (app && !declared) c.fail(`${at}.id`, `アプリにフック「${String(h.id)}」がありません`);
     if (declared && declared.contract !== h.contract) c.fail(`${at}.contract`, `アプリのフック契約は ${declared.contract} です`);
@@ -89,8 +90,9 @@ export function validatePack(pack: MissionPack, ctx: ValidationContext = {}): st
   });
 
   // 実装の登録簿はカタログ全体で 1 つなので、課題 ID で名前空間を分け、他の課題やアプリの実装と重ならないようにする
-  for (const id of Object.keys(c.obj('implementations', pack.implementations))) {
+  for (const [id, entry] of Object.entries(c.obj('implementations', pack.implementations))) {
     if (!id.startsWith(`${String(m.id)}/`)) c.fail(`implementations.${id}`, `実装 ID は「${String(m.id)}/」で始めてください`);
+    if (!isIssuedImplementation(entry)) c.fail(`implementations.${id}`, 'フックの札の implement で作ってください');
   }
   const implementations = { ...ctx.sharedImplementations, ...pack.implementations };
   const checkChanges = (path: string, v: unknown, nonEmpty = true) =>
@@ -139,7 +141,7 @@ export function validatePack(pack: MissionPack, ctx: ValidationContext = {}): st
     else if (app && !satisfies(app.version, versions)) c.fail(`${at}.appliesTo.versions`, `アプリの版 ${app.version} が範囲外です`);
     c.list(`${at}.appliesTo.hooks`, applies.hooks, true).forEach((raw, i) => {
       const h = c.obj(`${at}.appliesTo.hooks[${i}]`, raw);
-      if (!hookContracts.has(h.id as string) || hookContracts.get(h.id as string) !== h.contract) c.fail(`${at}.appliesTo.hooks[${i}]`, 'hooks の宣言と一致しません');
+      if (!hookContracts.has(h.id) || hookContracts.get(h.id) !== h.contract) c.fail(`${at}.appliesTo.hooks[${i}]`, 'hooks の宣言と一致しません');
     });
     checkChanges(`${at}.apply`, r.apply);
     c.list(`${at}.verify.probes`, c.obj(`${at}.verify`, r.verify).probes, true).forEach((id, i) =>

@@ -47,7 +47,8 @@ export function diffEdits(before: readonly string[], after: readonly string[]): 
   const oldEnd = before.length - tail;
   const newEnd = after.length - tail;
   // 変わった範囲の中の、同じ行の組。最後に、範囲の終わりを表す組を足す
-  const kept = [...matches(before.slice(head, oldEnd), after.slice(head, newEnd)).map(([i, j]): [number, number] => [i + head, j + head]), [oldEnd, newEnd] as [number, number]];
+  const end: [number, number] = [oldEnd, newEnd];
+  const kept = [...matches(before.slice(head, oldEnd), after.slice(head, newEnd)).map(([i, j]): [number, number] => [i + head, j + head]), end];
   const edits: LineEdit[] = [];
   let oldAt = head;
   let newAt = head;

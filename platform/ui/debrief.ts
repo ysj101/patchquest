@@ -1,6 +1,6 @@
 // ヒント・振り返り・理解確認（spec §9, §10）。ヒントは減点しないが利用を記録する。
 // 理解確認は登録済みの選択肢で判定し、自由記述は採点しない
-import { askedQuestions } from '../contract';
+import { askedQuestions, isOneOf } from '../contract';
 import type { TransferQuestion, VulnerabilityDef } from '../contract';
 import { isCurrent } from '../evaluator/evaluator';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
@@ -61,7 +61,7 @@ export class HintsPanel {
     const { attempt, pack } = snapshot;
     const hadFocus = element.contains(document.activeElement);
     const { levels, note } = HINT_SCOPE[scope];
-    const hints = pack.manifest.hints.filter((hint) => (levels as readonly number[]).includes(hint.level)).sort((a, b) => a.level - b.level);
+    const hints = pack.manifest.hints.filter((hint) => isOneOf(levels, hint.level)).sort((a, b) => a.level - b.level);
     const next = hints.find((hint) => !attempt.hintsOpened.includes(hint.level));
     // 段階の順に並べる。開いた段階は本文を、まだの段階は最初の 1 つだけをボタンで出す（別の置き場所から、先の段階だけが開かれていることがある）
     const shown = hints.filter((hint) => hint === next || attempt.hintsOpened.includes(hint.level));

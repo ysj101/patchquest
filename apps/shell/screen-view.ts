@@ -1,7 +1,9 @@
 // ターミナルの中に開く、画面を持つエディタ（本物の vim。Linux 端末だけ）。機械の中で動く vim の出力を解釈して画面に描き、キー入力を送る。
 // vim が開くのは中身の写しで、機械のファイルは変わらない。vim を終えると、写しの行を呼び出し側（端末）へ渡す（保存は端末が送る）。
 // 出力は文字として描き、HTML として解釈しない。Shift+Tab で画面の外へ出られ、「保存せずに閉じる」でいつでも終えられる
-import type { AppResponse } from '../../platform/contract';
+import * as zod from 'zod/mini';
+import type { AppResponse, JsonValue } from '../../platform/contract';
+import { checked } from '../shared/checked';
 import { el, sentenceLines } from '../shared/dom';
 import type { EditorFile } from './shell';
 import { keyBytes } from './terminal-keys';
@@ -9,7 +11,7 @@ import { BOLD, REVERSE, TerminalScreen, UNDERLINE, type Cell } from './terminal-
 
 export interface ScreenActions {
   /** エディタへのやり取り（POST /sh/screen）を送る */
-  request(body: Record<string, unknown>): Promise<AppResponse>;
+  request(body: { [key: string]: JsonValue }): Promise<AppResponse>;
   /** エディタを終えた。lines は写しの行。保存せずに閉じた・開けなかった・途中で止まったときは null で、端末に残す一言（note）が付く */
   done(lines: string[] | null, note?: ScreenNote): void;
 }
@@ -83,14 +85,13 @@ function measure(area: HTMLElement, lines: HTMLElement): { rows: number; cols: n
   return { rows: clamp(area.clientHeight / height, ROWS), cols: clamp(area.clientWidth / (box.width / 10), COLS) };
 }
 
-interface Reply {
-  output: string;
-  ended: boolean;
-}
+const Reply = zod.object({ output: zod.string(), ended: zod.boolean() });
+const Opened = zod.object({ id: zod.optional(zod.string()), error: zod.optional(zod.string()) });
+const Closed = zod.object({ lines: zod.nullable(zod.array(zod.string())), error: zod.optional(zod.string()) });
 
-function bodyOf(response: AppResponse): unknown {
+function bodyOf<S extends zod.ZodMiniType>(schema: S, response: AppResponse, source: string): zod.output<S> {
   if (response.status !== 200) throw new Error(`エラー（${response.status}）`);
-  return response.body;
+  return checked(schema, response.body, source);
 }
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -128,7 +129,7 @@ class Link {
   private async exchange(): Promise<void> {
     const keys = this.queued;
     this.queued = '';
-    const reply = bodyOf(await this.actions.request({ id: this.id, keys })) as Reply;
+    const reply = bodyOf(Reply, await this.actions.request({ id: this.id, keys }), 'vim とのやり取り');
     if (this.stopped) return;
     this.events.output(reply.output);
     if (reply.ended) {
@@ -235,9 +236,9 @@ class ScreenPanel {
   /** vim を開き、やり取りの番号を返す。開けなかったら、理由を端末に残して閉じ、null を返す */
   private async open(size: { rows: number; cols: number }): Promise<string | null> {
     const name = this.file.path.split('/').at(-1) ?? '';
-    let opened: { id?: string; error?: string };
+    let opened: zod.infer<typeof Opened>;
     try {
-      opened = bodyOf(await this.actions.request({ open: { name, lines: this.file.lines, ...size, readonly: this.file.screen?.readonly ?? false } })) as typeof opened;
+      opened = bodyOf(Opened, await this.actions.request({ open: { name, lines: this.file.lines, ...size, readonly: this.file.screen?.readonly ?? false } }), 'vim を開く');
     } catch (error) {
       opened = { error: reason(error) };
     }
@@ -262,7 +263,7 @@ class ScreenPanel {
     this.closing = true;
     this.quit.disabled = true;
     try {
-      const closed = bodyOf(await this.actions.request({ id, close: true })) as { lines: string[] | null; error?: string };
+      const closed = bodyOf(Closed, await this.actions.request({ id, close: true }), 'vim を閉じる');
       // 写しの中身が返らないのは、途中で止められたとき（別の利用者の端末でコマンドを実行した・開いておける時間を過ぎた）
       const stopped = { text: `${this.tool}: ${closed.error ?? 'vi が途中で止まりました'}（保存していません）`, failed: true };
       if (quit) this.actions.done(null, quit);

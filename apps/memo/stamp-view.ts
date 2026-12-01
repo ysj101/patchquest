@@ -2,9 +2,12 @@
 // 埋め込むページは画面とは別の文書・別のオリジンで動き、画面とは本物の postMessage でやり取りする。
 // 届いたメッセージを受け入れるかは交換点 stamp.message.accept が決め、届いたもの・送り主・結果を記録する
 import type { EmbedRenderer, ViewContext } from '../../runtimes/browser/app-module';
+import { checked } from '../shared/checked';
 import { el, sentenceLines } from '../shared/dom';
+import { PageBody } from './api';
 import type { MessageSender } from './events';
-import { STAMPS, type AcceptStamp, type StampMessage } from './hooks';
+import { STAMPS, type StampMessage } from './hooks';
+import { ACCEPT_STAMP } from './hook-points';
 
 /** 埋め込むページに渡すと、開いた直後にボタンを 1 回押したことにする。ボタンを押せない自動テストが、route の ?press= で使う */
 const AUTO_PRESS = 'auto';
@@ -21,7 +24,7 @@ function sendToParent(note: HTMLElement, lead: string, message: StampMessage): v
 /** スタンプの部品。スタンプを押すと、親のページへ { type: 'stamp', stamp } を送る */
 const pickerPage: EmbedRenderer = (root, param) => {
   const note = el('p', { className: 'muted', role: 'status' });
-  const send = (stamp: string) => sendToParent(note, '親のページへ送ったメッセージ：', { type: 'stamp', stamp });
+  const send = (stamp: StampMessage['stamp']) => sendToParent(note, '親のページへ送ったメッセージ：', { type: 'stamp', stamp });
   const buttons = STAMPS.map((stamp) => {
     const button = el('button', { type: 'button' }, stamp);
     button.addEventListener('click', () => send(stamp));
@@ -75,11 +78,11 @@ function embed(ctx: ViewContext, name: string, title: string, press: boolean): H
 export async function stampScreen(root: HTMLElement, ctx: ViewContext, id: string, press: string | null): Promise<void> {
   const res = await ctx.request({ method: 'GET', path: `/api/pages/${id}` });
   if (res.status !== 200) return void root.append(el('p', { className: 'error' }, `ページを開けませんでした（${res.status}）`));
-  const { title } = (res.body as { page: { title: string } }).page;
+  const { title } = checked(PageBody, res.body, `GET /api/pages/${id}`).page;
   const picker = embed(ctx, 'stamp-picker', 'スタンプの部品', press === 'picker');
   const ad = embed(ctx, 'ad', '広告', press === 'ad');
   const written = el('ul', { className: 'stamp-written', ariaLabel: 'この画面で書き込んだスタンプ' });
-  const accept = ctx.hook<AcceptStamp>('stamp.message.accept');
+  const accept = ctx.hook(ACCEPT_STAMP);
   let markHandled!: () => void;
   const handled = new Promise<void>((resolve) => (markHandled = resolve));
 

@@ -65,3 +65,13 @@ test('XML のパーサー libxml2 のライセンスの全文とソースコー�
   expect(text).toContain('Permission is hereby granted, free of charge');
   expect(await (await request.get('/README.md')).text()).toContain('assets/libxml2.LEGAL.txt');
 });
+
+test('値の形を確かめるライブラリ Zod のライセンスの全文とソースコードの入手先が同梱されている', async ({ request }) => {
+  const legal = await request.get('/assets/zod.LEGAL.txt');
+  expect(legal.status()).toBe(200);
+  const text = await legal.text();
+  expect(text).toContain('https://github.com/colinhacks/zod');
+  expect(text).toContain('Copyright (c) 2025 Colin McDonnell');
+  expect(text).toContain('Permission is hereby granted, free of charge');
+  expect(await (await request.get('/README.md')).text()).toContain('assets/zod.LEGAL.txt');
+});

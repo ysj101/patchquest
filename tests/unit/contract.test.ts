@@ -11,6 +11,7 @@ import {
   type MissionPack,
 } from '../../platform/contract';
 
+import { READ_MEMO, RENDER_COMMENT } from '../../apps/memo/hook-points';
 import { noop, sampleApp as app, samplePack, withManifest } from '../support/sample-pack';
 
 
@@ -254,7 +255,7 @@ describe('validatePack', () => {
 
   it('実装を別のフック用に登録している場合は拒否する', () => {
     const pack = samplePack();
-    pack.implementations['sample/no-owner-check'] = { hook: 'comment.render', run: noop };
+    pack.implementations['sample/no-owner-check'] = RENDER_COMMENT.implement(noop);
     expect(validatePack(pack, { app })).toEqual([expect.stringMatching(/実装はフック「comment\.render」用です/)]);
   });
 
@@ -268,7 +269,7 @@ describe('validatePack', () => {
 
   it('実装 ID が課題 ID で始まらない場合は拒否する', () => {
     const pack = samplePack();
-    pack.implementations['other/owner-check'] = { hook: 'memo.read.authorize', run: noop };
+    pack.implementations['other/owner-check'] = READ_MEMO.implement(() => ({ status: 'not-found' }));
     expect(validatePack(pack, { app })).toEqual([expect.stringMatching(/^implementations\.other\/owner-check: 実装 ID は「sample\/」で始めてください/)]);
   });
 

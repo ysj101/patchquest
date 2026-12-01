@@ -1,5 +1,5 @@
 // 進捗の改善履歴を検査し、保存と同じ上限で読み込む。
-import { MAX_HISTORY, RESULT_GROUPS, type Checker, type VerificationEntry } from '../contract';
+import { MAX_HISTORY, RESULT_GROUPS, recordOf, type Checker, type VerificationEntry } from '../contract';
 
 export const MAX_TEXT = 4096;
 
@@ -19,14 +19,14 @@ function entry(checker: Checker, path: string, value: unknown): VerificationEntr
     defenseId: record.defenseId === null ? null : checker.str(`${path}.defenseId`, record.defenseId, MAX_TEXT),
     passed: checker.bool(`${path}.passed`, record.passed),
     undetermined: count(checker, `${path}.undetermined`, record.undetermined),
-    groups: Object.fromEntries(RESULT_GROUPS.map((group) => {
+    groups: recordOf(RESULT_GROUPS, (group) => {
       const at = `${path}.groups.${group}`;
       const raw = checker.obj(at, groups[group]);
       const passed = count(checker, `${at}.passed`, raw.passed);
       const total = count(checker, `${at}.total`, raw.total);
       if (passed > total) checker.fail(at, '合格数は総数以下にしてください');
-      return [group, { passed, total }];
-    })) as VerificationEntry['groups'],
+      return { passed, total };
+    }),
   };
 }
 

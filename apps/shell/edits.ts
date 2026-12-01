@@ -1,5 +1,6 @@
 // エディタ（visudo の編集画面）での編集の形と、その検査・当てはめ。行の書き換え・削除・追加を、開いたときの行番号で表す。
 // 行番号が開いたときのものなので、編集どうしは互いに影響せず、保存のやり取り 1 回だけを再生しても同じ結果になる
+import { isObj } from '../../platform/contract';
 import { MAX_LINE_LENGTH } from './shell';
 
 /**
@@ -17,8 +18,8 @@ const isRow = (value: unknown, least: number): boolean => Number.isInteger(value
 const isText = (value: unknown): boolean => typeof value === 'string' && value.length <= MAX_LINE_LENGTH && !/[\r\n]/.test(value);
 
 function isLineEdit(value: unknown): value is LineEdit {
-  if (typeof value !== 'object' || value === null) return false;
-  const { line, after, text, remove } = value as { line?: unknown; after?: unknown; text?: unknown; remove?: unknown };
+  if (!isObj(value)) return false;
+  const { line, after, text, remove } = value;
   if (after !== undefined) return line === undefined && remove === undefined && isRow(after, 0) && isText(text);
   if (remove !== undefined) return remove === true && text === undefined && isRow(line, 1);
   return isRow(line, 1) && isText(text);

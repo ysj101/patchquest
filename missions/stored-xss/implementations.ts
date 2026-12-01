@@ -2,6 +2,7 @@
 // 正しい対策（textContent）は教材アプリの基準実装 memo/comment-text を使う
 import type { ImplementationRegistry } from '../../platform/contract';
 import type { RenderComment } from '../../apps/memo/hooks';
+import { RENDER_COMMENT } from '../../apps/memo/hook-points';
 
 /** 注入する脆弱な実装。コメントを HTML として解釈する（検証済みペイロードの onerror が実行される） */
 const renderHtml: RenderComment = (el, comment) => {
@@ -19,7 +20,7 @@ const hideAll: RenderComment = (el) => {
 };
 
 export const IMPLEMENTATIONS: ImplementationRegistry = {
-  'stored-xss/render-html': { hook: 'comment.render', run: renderHtml },
-  'stored-xss/strip-script': { hook: 'comment.render', run: stripScript },
-  'stored-xss/hide-all': { hook: 'comment.render', run: hideAll },
+  'stored-xss/render-html': RENDER_COMMENT.implement(renderHtml),
+  'stored-xss/strip-script': RENDER_COMMENT.implement(stripScript),
+  'stored-xss/hide-all': RENDER_COMMENT.implement(hideAll),
 };

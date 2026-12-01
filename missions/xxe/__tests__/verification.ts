@@ -2,6 +2,7 @@
 // 実体を置き換えるオプションを外す直し方は合格し、特定の場所や書き方だけを断る直し方は不合格になる。配布物には含めない
 import { XmlParseOption, type ParseImport } from '../../../apps/memo/hooks';
 import type { PackVerificationData } from '../../../tests/support/verification-data';
+import { PARSE_IMPORT } from '../../../apps/memo/hook-points';
 
 const HOOK = 'memo.import.parse';
 
@@ -15,11 +16,11 @@ export const xxeVerification: PackVerificationData = {
   packId: 'xxe',
   implementations: {
     // オプションを何も付けない。libxml2 2.15.1 は、既定では外部実体を読まない
-    'xxe/fix-default-options': { hook: HOOK, run: ((parse, source) => parse(source, 0)) satisfies ParseImport },
+    'xxe/fix-default-options': PARSE_IMPORT.implement((parse, source) => parse(source, 0)),
     // 問い合わせの設定ファイルの名前だけを断る
-    'xxe/wrong-fix-env-only': { hook: HOOK, run: rejecting((source) => source.includes('.env')) },
+    'xxe/wrong-fix-env-only': PARSE_IMPORT.implement(rejecting((source) => source.includes('.env'))),
     // file: という書き方だけを断る。場所だけを書いた指定は、そのまま読まれる
-    'xxe/wrong-fix-file-scheme': { hook: HOOK, run: rejecting((source) => source.includes('file:')) },
+    'xxe/wrong-fix-file-scheme': PARSE_IMPORT.implement(rejecting((source) => source.includes('file:'))),
   },
   // 直すのに足すオプション。調べ方には書かない
   answerTerms: ['XML_PARSE_NO_XXE'],

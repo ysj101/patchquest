@@ -62,7 +62,8 @@ export function radioOption(
 
 /** モーダルを開き、Esc・閉じる操作の後に元の要素へフォーカスを戻す。 */
 export function showDialog(dialog: HTMLDialogElement): void {
-  const previous = document.activeElement as HTMLElement | null;
+  const { activeElement } = document;
+  const previous = activeElement instanceof HTMLElement || activeElement instanceof SVGElement ? activeElement : null;
   dialog.addEventListener('close', () => {
     // close イベントは遅れて届くので、利用者がすでに移したフォーカスを奪わない。
     const active = document.activeElement;

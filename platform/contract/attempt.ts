@@ -166,21 +166,23 @@ export function emptyMilestones(): AttemptRecord['milestones'] {
   return { briefedAt: null, firstRequestAt: null, firstDefenseAt: null };
 }
 
+type AttemptProgress = Pick<AttemptRecord, 'appliedDefense' | 'repairLog' | 'milestones' | 'badges' | 'lastVerification' | 'history' | 'firstPass' | 'verifications' | 'normalBroken' | 'hintsOpened' | 'solutionViewed' | 'answers' | 'challenge'>;
+
 /** 新しい演習の操作記録と達成印。呼ぶたびに独立した入れ物を作る。 */
-export function initialAttemptProgress() {
+export function initialAttemptProgress(): AttemptProgress {
   return {
     appliedDefense: null,
-    repairLog: [] as ReplayEntry[],
+    repairLog: [],
     milestones: emptyMilestones(),
     badges: { reproduction: { achieved: false }, defense: { achieved: false }, understanding: { achieved: false } },
     lastVerification: null,
-    history: [] as VerificationEntry[],
+    history: [],
     firstPass: null,
     verifications: 0,
     normalBroken: false,
     hintsOpened: [],
     solutionViewed: false,
     answers: {},
-    challenge: null as ChallengeInfo | null,
-  } satisfies Pick<AttemptRecord, 'appliedDefense' | 'repairLog' | 'milestones' | 'badges' | 'lastVerification' | 'history' | 'firstPass' | 'verifications' | 'normalBroken' | 'hintsOpened' | 'solutionViewed' | 'answers' | 'challenge'>;
+    challenge: null,
+  };
 }

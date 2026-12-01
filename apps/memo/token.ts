@@ -1,10 +1,13 @@
 // ログイントークンの発行と、トークンでメモを取り出す処理。別のアプリから使う想定なので、取り出すときはセッションを見ず、
 // トークンだけで利用者を決める。トークンを受け付けてよいかは交換点（memo.token.verify）が決める
+import * as zod from 'zod/mini';
 import { isObj, type AppRequest, type AppResponse } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
+import { checked } from '../shared/checked';
 import { json } from '../shared/http';
 import { decodeToken, fromBase64Url, signToken, verifyToken, type DecodedToken } from './jwt';
-import type { User } from './model';
+import { FIND_USER, MemoRow, UserRow, type User } from './model';
+import { CHECK_TOKEN } from './hook-points';
 
 export type TokenCheck = { ok: true; subject: string; reason: string } | { ok: false; subject: string | null; reason: string };
 
@@ -53,6 +56,8 @@ async function issue(ctx: ServerContext, user: User): Promise<AppResponse> {
   return json(201, { token: await signToken({ sub: user.key }, signingSecret(ctx)) });
 }
 
+const LIST_OWN_MEMOS = 'SELECT id, owner_id AS ownerId, title, body FROM memos WHERE owner_id = ? ORDER BY id DESC';
+
 /**
  * トークンに書かれた利用者のメモを返す。交換点の判断とは別に、署名が鍵で計算した値と合うかをここで測り、
  * 判断と並べて観測イベントに記録する（交換点が確かめていなくても、受け付けたトークンが本物だったかが分かる）
@@ -60,15 +65,15 @@ async function issue(ctx: ServerContext, user: User): Promise<AppResponse> {
 async function memosByToken(ctx: ServerContext, req: AppRequest): Promise<AppResponse> {
   const raw = isObj(req.body) ? req.body.token : undefined;
   if (typeof raw !== 'string' || raw === '' || raw.length > TOKEN_MAX_LENGTH) return TOKEN_REQUIRED;
-  const check = await ctx.hook<CheckToken>('memo.token.verify')(ctx, raw);
+  const check = await ctx.hook(CHECK_TOKEN)(ctx, raw);
   const decoded = decodeToken(raw);
   const signatureValid = decoded !== null && (await hasValidSignature(ctx, decoded));
   ctx.emit('token.checked', { decision: check.ok ? 'accept' : 'reject', reason: check.reason, subject: check.subject, signatureValid });
   if (!check.ok) return json(401, { error: `トークンを受け付けられません（${check.reason}）` });
-  const user = ctx.db.selectObject('SELECT id, key, name FROM users WHERE key = ?', [check.subject]) as User | undefined;
+  const user = checked(zod.optional(UserRow), ctx.db.selectObject(FIND_USER, [check.subject]), FIND_USER);
   if (!user) return json(401, { error: 'トークンの利用者が見つかりません' });
-  const memos = ctx.db.selectObjects('SELECT id, owner_id AS ownerId, title, body FROM memos WHERE owner_id = ? ORDER BY id DESC', [user.id]);
-  return json(200, { user: { id: user.id, key: user.key, name: user.name }, memos: memos as never });
+  const memos = checked(zod.array(MemoRow), ctx.db.selectObjects(LIST_OWN_MEMOS, [user.id]), LIST_OWN_MEMOS);
+  return json(200, { user: { id: user.id, key: user.key, name: user.name }, memos });
 }
 
 /** /api/token（発行）と /api/token/memos（トークンでメモを取り出す） */

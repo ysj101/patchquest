@@ -1,13 +1,8 @@
 // メモアプリの「表示名」の画面。表示名を変える。使える文字の決まりは教材ロジック（profile.ts）が確かめ、断られたときは理由をそのまま示す
-import type { AppResponse } from '../../platform/contract';
 import type { ViewContext } from '../../runtimes/browser/app-module';
 import { el, sentenceLines } from '../shared/dom';
+import { errorText } from '../shared/http';
 import { NAME_MAX_LENGTH } from './model';
-
-function errorMessage(res: AppResponse): string {
-  const body = res.body as { error?: unknown } | null;
-  return typeof body?.error === 'string' ? body.error : `エラー（${res.status}）`;
-}
 
 /** 表示名の変更。使える文字の決まりは教材ロジックが確かめ、断られたときは理由をそのまま示す */
 export function profileView(root: HTMLElement, ctx: ViewContext, params: URLSearchParams): void {
@@ -19,7 +14,7 @@ export function profileView(root: HTMLElement, ctx: ViewContext, params: URLSear
     const res = await ctx.request({ method: 'PUT', path: '/api/me', body: { name: input.value } });
     // 変えたあとは描き直して、上の「〜 さんとしてログイン中」にも新しい名前を出す
     if (res.status === 200) ctx.navigate('/profile?saved=1');
-    else message.replaceChildren(...sentenceLines(errorMessage(res)));
+    else message.replaceChildren(...sentenceLines(errorText(res)));
   };
   change.addEventListener('click', () => void submit());
   input.addEventListener('keydown', (event) => {

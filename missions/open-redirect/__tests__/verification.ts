@@ -2,6 +2,7 @@
 // 共通の出荷前検証で insufficient（攻撃阻止のテストだけが失敗）と判定できることを確かめる。配布物には含めない
 import { HOME, SITE_ORIGIN, type PickRedirect } from '../../../apps/portal/hooks';
 import type { PackVerificationData } from '../../../tests/support/verification-data';
+import { PICK_REDIRECT } from '../../../apps/portal/hooks';
 
 const HOOK = 'portal.signin.redirect';
 
@@ -14,8 +15,8 @@ const prefixOnly: PickRedirect = (next) => (next !== null && (next.startsWith(SI
 export const openRedirectVerification: PackVerificationData = {
   packId: 'open-redirect',
   implementations: {
-    'open-redirect/wrong-fix-known-host': { hook: HOOK, run: blockKnownHost },
-    'open-redirect/wrong-fix-prefix-only': { hook: HOOK, run: prefixOnly },
+    'open-redirect/wrong-fix-known-host': PICK_REDIRECT.implement(blockKnownHost),
+    'open-redirect/wrong-fix-prefix-only': PICK_REDIRECT.implement(prefixOnly),
   },
   // 直し方（行き先の読み方と、従う条件）。調べ方には書かない
   answerTerms: ['URL として読', 'このサイトの中のときだけ'],
