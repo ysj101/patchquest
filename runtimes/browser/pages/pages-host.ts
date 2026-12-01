@@ -13,6 +13,7 @@ import {
 } from '../../../platform/contract';
 import { forwardRequest, isRequest, mountFrame, unmountFrame, type FrameRequestHandler, type RenderParams } from '../preview-host';
 import { PAGES_DIR, PAGE_SCRIPT_NOT_RUN, SERVICE_WORKER_FILE, type PageNotice, type RelayAnswer } from './protocol';
+import { SERVICE_WORKER_UNAVAILABLE, registrationFailure } from './registration';
 import { scriptDidNotRun, servedPage, type ServedPage } from './script-watch';
 
 type Serve = (request: AppRequest) => Promise<AppResponse>;
@@ -49,11 +50,15 @@ function activated(worker: ServiceWorker): Promise<void> {
 /** Service Worker を登録し、動き出すまで待つ。1 つの学習UIにつき 1 回だけ行う */
 function ensureServiceWorker(assetsBase: URL): Promise<void> {
   registered ??= (async () => {
+    // 安全でない場所（HTTPS でも localhost でもない）から開くと、navigator に serviceWorker がない
+    if (!('serviceWorker' in navigator)) throw new RuntimeError('crashed', SERVICE_WORKER_UNAVAILABLE);
     const script = new URL(SERVICE_WORKER_FILE, assetsBase);
     navigator.serviceWorker.addEventListener('message', (event) => {
       onServiceWorkerMessage(event, script.href);
     });
-    const registration = await navigator.serviceWorker.register(script, { scope: new URL(PAGES_DIR, assetsBase).href, type: 'module' });
+    const registration = await navigator.serviceWorker.register(script, { scope: new URL(PAGES_DIR, assetsBase).href, type: 'module' }).catch((reason: unknown) => {
+      throw new RuntimeError('crashed', registrationFailure(reason));
+    });
     const worker = registration.installing ?? registration.waiting ?? registration.active;
     if (!worker) throw new RuntimeError('crashed', 'ページを配る仕組み（Service Worker）を登録できませんでした');
     await activated(worker);
@@ -114,6 +119,11 @@ export class PagesFrame {
   ) {
     mountFrame(this.element, container, this.onMessage);
     this.element.addEventListener('load', this.onLoad);
+  }
+
+  /** ページを配る Service Worker が動き出すまで待つ。用意できなければ、理由を RuntimeError で知らせる */
+  ready(): Promise<void> {
+    return ensureServiceWorker(this.assetsBase);
   }
 
   /** ページを開き、読み込みが終わるまでに観測した事象を返す。前に開いたページの札はこれ以降使えない */
