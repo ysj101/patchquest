@@ -35,7 +35,7 @@ test('履歴から消したはずの鍵を取り出して再現し、新しい�
   // 調べ方は、履歴から鍵を取り出して指紋を見くらべる操作を示し、直し方は書かない
   await page.getByRole('tab', { name: '調査' }).click();
   const approachCodes = await guideCodes(page, '調べ方');
-  for (const code of ['cat runbook.txt', 'git log --oneline', 'git show コミットの番号', 'chmod 600 /tmp/leaked_key', 'ssh-keygen -lf /tmp/leaked_key', `ssh-keygen -lf ${KEYS}`]) expect(approachCodes).toContain(code);
+  for (const code of ['cat runbook.txt', 'git log --oneline', 'git show コミットの番号', 'git show コミットの番号:deploy_key | tee /tmp/leaked_key', 'chmod 600 /tmp/leaked_key', 'ssh-keygen -lf /tmp/leaked_key', `ssh-keygen -lf ${KEYS}`]) expect(approachCodes).toContain(code);
   await expect(page.getByRole('region', { name: '調べ方' })).not.toContainText('sudo tee');
 
   // 調べる：運用メモに、リポジトリの場所と、ログインを許す鍵の登録先がある。いまのファイルに鍵はない
@@ -51,14 +51,18 @@ test('履歴から消したはずの鍵を取り出して再現し、新しい�
   const [removed = '', added = ''] = commits;
   expect(commits).toHaveLength(3);
 
-  // 再現：鍵を消したコミットを開くと、消したはずの秘密の鍵が、そのまま出てくる
-  await typeCommand(page, `git show ${removed}`);
-  await expect(lastOutput(page)).toContainText('------BEGIN OPENSSH PRIVATE KEY-----');
+  // 再現：コミットの中身を見る手順を飛ばしても、調べ方のとおりに鍵を足したコミットからファイルを取り出すと、秘密の鍵が画面にも出て、印が付く
+  await expect(seals(page)).not.toContainText('再現：達成');
+  await typeCommand(page, `git show ${added}:deploy_key | tee /tmp/leaked_key`);
+  await expect(lastOutput(page)).toContainText('-----BEGIN OPENSSH PRIVATE KEY-----');
   await expect(seals(page)).toContainText('再現：達成');
   await expect(page.locator('.result-callout')).toContainText('セキュリティホールを再現できました');
 
-  // 鍵を足したコミットからファイルを取り出すと、その指紋は、ログインを許されている鍵の指紋と同じ
-  await typeCommand(page, `git show ${added}:deploy_key > /tmp/leaked_key`);
+  // 鍵を消したコミットを開くと、消したはずの秘密の鍵が、消した行（-）として出てくる
+  await typeCommand(page, `git show ${removed}`);
+  await expect(lastOutput(page)).toContainText('------BEGIN OPENSSH PRIVATE KEY-----');
+
+  // 取り出した鍵の指紋は、ログインを許されている鍵の指紋と同じ
   await typeCommand(page, 'chmod 600 /tmp/leaked_key');
   await typeCommand(page, 'ssh-keygen -lf /tmp/leaked_key');
   await expect(lastOutput(page)).toContainText(LEAKED);
