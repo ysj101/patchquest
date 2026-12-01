@@ -3,7 +3,9 @@ import {
   HTTP_METHODS,
   RuntimeError,
   errorMessage,
+  isJsonObject,
   isObj,
+  isOneOf,
   type ActorKey,
   type AppRequest,
   type AppResponse,
@@ -21,7 +23,7 @@ const MAX_PATH_LENGTH = 2048;
 export function isRequest(v: unknown): v is AppRequest {
   return (
     isObj(v) &&
-    (HTTP_METHODS as readonly unknown[]).includes(v.method) &&
+    isOneOf(HTTP_METHODS, v.method) &&
     typeof v.path === 'string' &&
     v.path.startsWith('/') &&
     v.path.length <= MAX_PATH_LENGTH
@@ -34,13 +36,17 @@ function parseFromFrame(data: unknown): FromFrame | null {
   if (typeof data.runId !== 'string') return null;
   switch (data.type) {
     case 'request':
-      return Number.isInteger(data.requestId) && isRequest(data.request) ? (data as FromFrame) : null;
+      return typeof data.requestId === 'number' && Number.isInteger(data.requestId) && isRequest(data.request)
+        ? { type: 'request', runId: data.runId, requestId: data.requestId, request: data.request }
+        : null;
     case 'event':
-      return isObj(data.event) && typeof data.event.type === 'string' && isObj(data.event.data) ? (data as FromFrame) : null;
+      return isObj(data.event) && typeof data.event.type === 'string' && isJsonObject(data.event.data)
+        ? { type: 'event', runId: data.runId, event: { type: data.event.type, data: data.event.data } }
+        : null;
     case 'rendered':
-      return typeof data.route === 'string' ? (data as FromFrame) : null;
+      return typeof data.route === 'string' ? { type: 'rendered', runId: data.runId, route: data.route } : null;
     case 'error':
-      return typeof data.message === 'string' ? (data as FromFrame) : null;
+      return typeof data.message === 'string' ? { type: 'error', runId: data.runId, message: data.message } : null;
     default:
       return null;
   }

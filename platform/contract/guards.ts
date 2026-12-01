@@ -7,7 +7,11 @@ export function isJsonValue(value: unknown): value is JsonValue {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
   if (typeof value === 'number') return Number.isFinite(value);
   if (Array.isArray(value)) return value.every(isJsonValue);
-  return typeof value === 'object' && Object.values(value).every(isJsonValue);
+  return isJsonObject(value);
+}
+
+export function isJsonObject(value: unknown): value is { [key: string]: JsonValue } {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isJsonValue);
 }
 
 /** Object.keys はキーを string[] に広げるので、キーの型を保ったまま一覧にする */

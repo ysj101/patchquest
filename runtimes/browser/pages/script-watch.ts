@@ -14,8 +14,9 @@ export interface ServedPage {
 
 /** 応答を配ったときの記録を作る。移動（location）の応答は、ブラウザが本文を開かないので、page.js を読みこまない */
 export function servedPage(response: AppResponse): ServedPage {
-  const opened = typeof response.body === 'string' && response.headers?.location === undefined;
-  return { expectsScript: opened && readsPageScript(response.body as string), scriptStarted: false, notRunRecorded: false };
+  const { body } = response;
+  const opened = typeof body === 'string' && response.headers?.location === undefined;
+  return { expectsScript: opened && readsPageScript(body), scriptStarted: false, notRunRecorded: false };
 }
 
 /** 読み込みが終わったページで、読みこむはずの page.js が動かなかったか。まだ記録していないときだけ true */

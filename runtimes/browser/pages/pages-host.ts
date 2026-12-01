@@ -3,6 +3,7 @@
 // すべての応答に隔離の CSP を付け、文書を不透明なオリジンにする（docs/poc/service-worker-http.md）
 import {
   RuntimeError,
+  isJsonObject,
   isObj,
   type ActorKey,
   type AppRequest,
@@ -29,9 +30,10 @@ function onServiceWorkerMessage(event: MessageEvent, scriptUrl: string): void {
   // 自分が登録した Service Worker からの、形の合う問い合わせだけを受ける
   if (!port || !(event.source instanceof ServiceWorker) || event.source.scriptURL !== scriptUrl) return;
   const ask: unknown = isObj(event.data) ? event.data.pqPages : null;
-  const serve = isObj(ask) && typeof ask.token === 'string' && isRequest(ask.request) ? owners.get(ask.token) : undefined;
-  if (!isObj(ask) || !serve) return void port.postMessage(null satisfies RelayAnswer);
-  void serve(ask.request as AppRequest).then((response) => {
+  if (!isObj(ask) || typeof ask.token !== 'string' || !isRequest(ask.request)) return void port.postMessage(null satisfies RelayAnswer);
+  const serve = owners.get(ask.token);
+  if (!serve) return void port.postMessage(null satisfies RelayAnswer);
+  void serve(ask.request).then((response) => {
     port.postMessage({ response } satisfies RelayAnswer);
   });
 }
@@ -95,7 +97,7 @@ function pageNotice(data: unknown, token: string): PageNotice | null {
   if (data.started === true) return { pqPage: token, started: true };
   if (!isObj(data.event)) return null;
   const { type, data: detail } = data.event;
-  return typeof type === 'string' && isObj(detail) ? { pqPage: token, event: data.event as unknown as ObservedEvent } : null;
+  return typeof type === 'string' && isJsonObject(detail) ? { pqPage: token, event: { type, data: detail } } : null;
 }
 
 export class PagesFrame {

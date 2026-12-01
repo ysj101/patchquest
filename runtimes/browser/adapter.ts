@@ -74,6 +74,8 @@ type Phase =
   | { name: 'disposed' };
 
 const inputSize = (request: AppRequest) => new TextEncoder().encode(JSON.stringify(request)).length;
+const isFixtureData = (result: WorkerResult): result is FixtureData => result !== null && 'hash' in result;
+const isInvokeResult = (result: WorkerResult): result is InvokeResult => result !== null && 'events' in result;
 
 export class BrowserRuntimeAdapter implements RuntimeAdapter {
   readonly id = 'browser';
@@ -110,7 +112,7 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
     this.sessionActors.clear();
     this.dataGeneration += 1;
     try {
-      return (await this.call({ op: 'prepare', options }, `prepare:${options.attemptId}`, this.limits.timeoutMs * prepareFactor(app))) as FixtureData;
+      return await this.callFor(isFixtureData, { op: 'prepare', options }, `prepare:${options.attemptId}`, this.limits.timeoutMs * prepareFactor(app));
     } catch (error) {
       // 準備に失敗した Worker は使い回さない（途中まで進んだ状態や、読めなかった配布物を次の準備へ持ち越さない）
       this.halt('stopped');
@@ -149,7 +151,7 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
     if (call.kind === 'request' && inputSize(call.request) > this.limits.maxInputBytes) {
       throw new RuntimeError('input-too-large', `入力が上限（${this.limits.maxInputBytes} バイト）を超えています`);
     }
-    const result = (await this.call({ op: 'invoke', call }, options.runId, timeoutMs)) as InvokeResult;
+    const result = await this.callFor(isInvokeResult, { op: 'invoke', call }, options.runId, timeoutMs);
     if (call.kind === 'session' && result.session) this.sessionActors.set(result.session, call.actor);
     return result;
   }
@@ -178,7 +180,7 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
     this.frame?.detach();
     this.sessionActors.clear();
     this.dataGeneration += 1;
-    return (await this.call({ op: 'reset' }, 'reset', this.limits.timeoutMs * prepareFactor(app))) as FixtureData;
+    return this.callFor(isFixtureData, { op: 'reset' }, 'reset', this.limits.timeoutMs * prepareFactor(app));
   }
 
   async stop(): Promise<void> {
@@ -220,6 +222,12 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
   private async forwardFromFrame(request: AppRequest, session: SessionToken | null, runId: string) {
     const { response, events } = await this.invoke({ kind: 'request', session, request }, { runId });
     return { response: response!, events };
+  }
+
+  private async callFor<T extends WorkerResult>(accepts: (result: WorkerResult) => result is T, request: WorkerRequest, runId: string, timeoutMs: number): Promise<T> {
+    const result = await this.call(request, runId, timeoutMs);
+    if (!accepts(result)) throw new RuntimeError('crashed', `Worker が ${request.op} に想定外の応答を返しました`);
+    return result;
   }
 
   private call(request: WorkerRequest, runId: string, timeoutMs: number): Promise<WorkerResult> {

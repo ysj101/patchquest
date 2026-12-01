@@ -1,6 +1,6 @@
 // ページを返すアプリ（http-pages）のサーバ役。スコープ（<assets>/pages/）の下へのリクエストを、札の持ち主の Host へ問い合わせ、
 // 返ってきた中身を本物の HTTP 応答にしてブラウザへ返す。教材ロジックと状態は持たない（止まるとメモリを失うため）。外へは通信しない
-import { HTTP_METHODS, type AppRequest, type AppResponse, type HttpMethod } from '../../../platform/contract';
+import { HTTP_METHODS, isOneOf, type AppRequest, type AppResponse } from '../../../platform/contract';
 import { classifyLocation, externalNotice, failureNotice } from './location';
 import { ISOLATION_POLICY, type RelayAnswer, type RelayAsk } from './protocol';
 
@@ -23,7 +23,11 @@ interface ServiceWorkerScope {
   addEventListener(type: 'install' | 'activate', listener: (event: LifecycleEventLike) => void): void;
 }
 
-const sw = self as unknown as ServiceWorkerScope;
+const isServiceWorkerScope = (scope: object): scope is ServiceWorkerScope => 'registration' in scope && 'clients' in scope && 'skipWaiting' in scope;
+
+const scope: object = self;
+if (!isServiceWorkerScope(scope)) throw new Error('service-worker.ts は Service Worker として読み込む');
+const sw = scope;
 /** Host の応答を待つ上限。演習用の機械を使う呼び出しの上限（20 秒）より長くする */
 const RELAY_TIMEOUT_MS = 30_000;
 
@@ -87,13 +91,14 @@ function toHttp(response: AppResponse, pageBase: string): Response {
     else if (movement?.kind === 'inside') headers.set(name, `${pageBase}${movement.path}`);
   }
   headers.append('content-security-policy', ISOLATION_POLICY);
-  return new Response(text ? (response.body as string) : JSON.stringify(response.body), { status: response.status, headers });
+  return new Response(typeof response.body === 'string' ? response.body : JSON.stringify(response.body), { status: response.status, headers });
 }
 
 async function respond(request: Request): Promise<Response> {
   const [token = '', ...rest] = request.url.slice(sw.registration.scope.length).split('/');
-  if (!(HTTP_METHODS as readonly string[]).includes(request.method)) return plain(405, 'この方法では呼び出せません');
-  const appRequest: AppRequest = { method: request.method as HttpMethod, path: `/${rest.join('/')}` };
+  const { method } = request;
+  if (!isOneOf(HTTP_METHODS, method)) return plain(405, 'この方法では呼び出せません');
+  const appRequest: AppRequest = { method, path: `/${rest.join('/')}` };
   if (request.method !== 'GET') appRequest.body = await formBody(request);
   const answer = await relay({ pqPages: { token, request: appRequest } });
   if (!answer) return plain(404, 'この画面は、もう使えません。学習画面から開き直してください。');
