@@ -4,7 +4,7 @@
 # 品質ゲートは 10 分の上限に収めるために分ける：機械を起動するパックの出荷前検証（いちばん時間がかかる）は、パックを組に分けて別のランナーで並べる。
 # Chrome の E2E とパックの出荷前検証は時間がかかるので、main へのマージ後（push）にだけ走らせる。本物の Linux を動かす「機械」を使う
 # テストは CPU を使い切るので同じ機械の上では並べられない（Issue #173）。そこで別のランナーに分けて並べる：
-# 通常の E2E・機械を使う E2E・パックごとの出荷前検証。出荷前検証はテストの一覧（パックごとに 1 件）から matrix を作るので、
+# 通常の E2E・機械を使う E2E（1 件ずつしか走らせられないので、組に分ける）・パックごとの出荷前検証。出荷前検証はテストの一覧（パックごとに 1 件）から matrix を作るので、
 # パックを足しても、このファイルを直さずに済む。
 # マージ後のジョブが落ちたら、最後のジョブが Issue を作る（同じ印の開いた Issue があれば、コメントを足す）。
 # 公開サイトは、マージ後のジョブがすべて通ったあとに pages.yml が配信する。
@@ -31,7 +31,7 @@ jobs:
   checks:
     name: 品質ゲート・ビルド
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     permissions:
       contents: read
       security-events: write # 重複コードを Code Scanning に送る
@@ -106,7 +106,7 @@ jobs:
     name: E2E（機械を使わないもの）
     if: github.event_name == 'push' # マージ後だけ
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -136,10 +136,15 @@ jobs:
           retention-days: 7
 
   e2e-machine:
-    name: E2E（機械を使うもの）
+    name: E2E（機械を使うもの ${{ matrix.shard }}）
     if: github.event_name == 'push' # マージ後だけ
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 機械を起動するテストは 1 件ずつしか走らせられないので、この数の組に分けて、別のランナーで並べる。1 組が上限に近づいたら、組を増やす
+        shard: ['1/2', '2/2']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -159,11 +164,13 @@ jobs:
           key: machine-${{ hashFiles('scripts/build-machine.mjs', 'scripts/cpio.mjs', 'scripts/machine-sources.mjs', 'apps/shell/linux/guest/**', 'pnpm-lock.yaml') }}
           restore-keys: machine-
       - run: node scripts/build.mjs --test
-      - run: pnpm exec playwright test --project chrome-machine
+      - run: pnpm exec playwright test --project chrome-machine --shard "$SHARD"
+        env:
+          SHARD: ${{ matrix.shard }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-e2e-machine
+          name: test-results-e2e-machine-${{ strategy.job-index }}
           path: test-results/
           retention-days: 7
 
@@ -171,7 +178,7 @@ jobs:
     name: 出荷前検証の一覧
     if: github.event_name == 'push' # マージ後だけ
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -231,7 +238,7 @@ jobs:
   dist:
     name: 配布物の確認（Chrome）
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
