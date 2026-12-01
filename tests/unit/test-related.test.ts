@@ -54,14 +54,20 @@ describe('機械を起動するテストの印', () => {
     expect(source).toContain("const WITHOUT_MACHINE = ['--project', 'unit'];");
   });
 
-  it('印のあるテストは project「machine」、それ以外は「unit」に入り、どのテストもどちらか一方で走る', async () => {
+  it('印のあるテストは project「machine」か「machine-packs」、それ以外は「unit」に入り、どのテストもどれか 1 つで走る', async () => {
     const { default: config } = await import('../../vitest.config');
     const projects = (config.test?.projects ?? []).map((project) => (typeof project === 'object' && 'test' in project ? project.test : undefined));
-    expect(projects.map((project) => project?.name)).toEqual(['unit', 'machine']);
-    const [unit, machine] = projects;
+    expect(projects.map((project) => project?.name)).toEqual(['unit', 'machine', 'machine-packs']);
+    const [unit, machine, machinePacks] = projects;
     expect(unit?.exclude).toContain('**/*.machine.test.ts');
     expect(machine?.include).toEqual(['tests/unit/**/*.machine.test.ts', 'missions/*/__tests__/**/*.machine.test.ts']);
     expect(machine?.fileParallelism, '機械を起動するテストは 1 ファイルずつ').toBe(false);
+    // machine から外したファイルは、machine-packs が走らせる（外しただけで、どこでも走らないテストを作らない）
+    const packVerification = 'tests/unit/pack-verification.machine.test.ts';
+    expect(machinePacks?.include).toEqual([packVerification]);
+    expect(machine?.exclude?.filter(isMachineTest)).toEqual([packVerification]);
+    expect(machinePacks?.fileParallelism, '機械を起動するテストは 1 ファイルずつ').toBe(false);
+    expect(readdirSync('tests/unit')).toContain('pack-verification.machine.test.ts');
     expect(readdirSync('tests/unit').filter(isMachineTest)).not.toEqual([]);
   });
 });
