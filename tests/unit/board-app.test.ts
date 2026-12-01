@@ -198,6 +198,22 @@ describe('ページの HTML を組み立てる部品', () => {
     expect(html).toContain('<body><p>本文</p></body>');
   });
 
+  it('どの深さのページでも、ブラウザが相対パスを読んだ結果が、札の下の目当ての場所になる（// を含むパスや、/ で終わるパスでも）', () => {
+    const assets = 'https://host.example/assets/';
+    const opened = `${assets}pages/token`;
+    const routes = ['/', '/login', '/login?next=/a//b', '/notices/12', '/admin/headers?saved=1', '/board/', '/x://evil.example/login', '//evil.example', '/a///b//', '/%EF%BD%88://evil.example/login'];
+    for (const from of routes) {
+      for (const to of ['/', '/login', '/admin/headers', '/notices/12']) {
+        expect(new URL(pageLink(from, to), `${opened}${from}`).href, `${from} から ${to}`).toBe(`${opened}${to}`);
+      }
+      const html = pageDocument({ appId: 'portal', route: from, title: '', stylesheet: 'portal-pages.css', body: '' });
+      const stylesheet = /<link rel="stylesheet" href="([^"]+)">/.exec(html)?.[1] ?? '';
+      const script = /<script src="([^"]+)"/.exec(html)?.[1] ?? '';
+      expect(new URL(stylesheet, `${opened}${from}`).href, `${from} のスタイル`).toBe(`${assets}portal-pages.css`);
+      expect(new URL(script, `${opened}${from}`).href, `${from} のスクリプト`).toBe(`${assets}page.js`);
+    }
+  });
+
   it('トップ（/）のページも、札の下のフォルダの中にあるので、スクリプトとスタイルは 2 つ上から読む', () => {
     const html = pageDocument({ appId: 'portal', route: '/', title: 'トップ', stylesheet: 'portal-pages.css', body: '' });
     expect(html).toContain('<link rel="stylesheet" href="../../portal-pages.css">');

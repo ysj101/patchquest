@@ -6,11 +6,12 @@ const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;'
 /** 文字列を、HTML の本文と属性値に文字として入れられる形にする */
 export const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 
-const segments = (route: string): number => (route.split('?')[0] ?? '').split('/').filter(Boolean).length;
+/** ページのパスにある / の数。ブラウザは // を 1 つにまとめないので、空の区切りも数える */
+const depth = (route: string): number => (route.split('?')[0] ?? '').split('/').length - 1;
 
 /** いまのページ（from）から、アプリの中の別のパス（to。/ で始まる）への相対リンク。ページの URL には開いた回ごとの札が入るので、絶対パスでは書けない */
 export function pageLink(from: string, to: string): string {
-  return `${'../'.repeat(Math.max(segments(from) - 1, 0))}${to.slice(1)}` || './';
+  return `${'../'.repeat(Math.max(depth(from) - 1, 0))}${to.slice(1)}` || './';
 }
 
 export interface PageDocument {
@@ -30,7 +31,7 @@ export interface PageDocument {
  */
 export function pageDocument({ appId, route, title, stylesheet, body }: PageDocument): string {
   // ページの URL は <札>/<route>。トップ（/）も札の下のフォルダの中にあるので、少なくとも 2 つ上がる
-  const assets = '../'.repeat(Math.max(segments(route), 1) + 1);
+  const assets = '../'.repeat(Math.max(depth(route), 1) + 1);
   return [
     '<!doctype html>',
     '<html lang="ja">',
