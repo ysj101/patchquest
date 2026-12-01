@@ -9,6 +9,7 @@
 | `fixtures.ts` | seed から架空のコメントを作る `board.default`。利用者は admin（管理者）・alice・bob。検証済みの固定の攻撃コメント（`<script>pqMarker()</script>`）を 1 件含む |
 | `enhance.ts` | ページの中で動く、アプリ自身のスクリプト（コメントを数えて件数を書きこむ）。ページと同じ場所から配る `assets/page.js` が呼ぶ |
 | `pages.css` | ページの見た目。`assets/board-pages.css` として配る |
+| `policy-notes.ts` | 保存した値のうち、ブラウザが意図と違う意味に読む書き方（引用符のない `self`、ヘッダの名前ごと入れた値）を見つける。設定のページが、いまの値の下に注意として出す（値は変えない） |
 | `events.ts` | 観測ログでの、ページで起きたこと・やり取り（状態コード・応答ヘッダ・本文）・ヘッダの保存の表示 |
 | `tests.ts` | アプリ共通のテスト。基準実装ではすべて通る |
 
@@ -19,4 +20,4 @@
 - 自由にコメントを書きこむ機能は置かない。攻撃コメントは固定の文字列だけで、教材用の実行マーカーを呼ぶほかは何もしない（spec §14）。
 - 設定のページの応答には、設定したヘッダを付けない。誤った値を保存しても、設定のページは開けて直せる。
 
-観測イベント：`dom.marker`（ページに書きこまれたスクリプトの実行。教材用の実行マーカー）、`csp.violation`（ブラウザが CSP に従って止めたもの。`securitypolicyviolation` の `effectiveDirective` と `blockedURI`）、`board.counted`（ページ自身のスクリプトが数えたコメントの件数）、`headers.changed`（応答ヘッダの設定の保存）、`app.error`（例外）。
+観測イベント：`dom.marker`（ページに書きこまれたスクリプトの実行。教材用の実行マーカー）、`csp.violation`（ブラウザが CSP に従って止めたもの。`securitypolicyviolation` の `effectiveDirective` と `blockedURI`）、`page.script.not-run`（`page.js` を読みこむページを開いたのに、`page.js` が動かなかった。実行環境が記録する。`csp.violation` は `page.js` が記録するので、`script-src 'none'` のように `page.js` も止まるページでは、こちらだけが出る）、`board.counted`（ページ自身のスクリプトが数えたコメントの件数）、`headers.changed`（応答ヘッダの設定の保存）、`app.error`（例外）。

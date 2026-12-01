@@ -12,12 +12,15 @@ import {
   type SessionToken,
 } from '../../../platform/contract';
 import { forwardRequest, isRequest, mountFrame, unmountFrame, type FrameRequestHandler, type RenderParams } from '../preview-host';
-import { PAGES_DIR, SERVICE_WORKER_FILE, type RelayAnswer } from './protocol';
+import { PAGES_DIR, PAGE_SCRIPT_NOT_RUN, SERVICE_WORKER_FILE, type PageNotice, type RelayAnswer } from './protocol';
+import { scriptDidNotRun, servedPage, type ServedPage } from './script-watch';
 
 type Serve = (request: AppRequest) => Promise<AppResponse>;
 
 /** 開いた回ごとの札と、その応答を作る枠。Service Worker の問い合わせは、札を持つ枠にだけ渡す */
 const owners = new Map<string, Serve>();
+/** 読み込みが終わってから、page.js の動き始めた知らせを待つ時間。知らせは読み込みの途中で送られるが、枠が別のプロセスにあると、読み込みの完了より遅れて届きうる */
+const SCRIPT_START_GRACE_MS = 100;
 let registered: Promise<void> | undefined;
 
 function onServiceWorkerMessage(event: MessageEvent, scriptUrl: string): void {
@@ -67,6 +70,8 @@ interface PageContext {
   session: SessionToken | null;
   /** いま開いているページのパス。枠の中のリンクやフォームで移動すると変わる */
   route: string;
+  /** いちばん最後に配ったページ。まだ何も配っていなければ null */
+  page: ServedPage | null;
 }
 
 interface Collector {
@@ -80,10 +85,12 @@ interface Collector {
  */
 type PagesState = { name: 'idle' | 'disposed' } | { name: 'rendering'; context: PageContext; collector: Collector } | { name: 'showing'; context: PageContext };
 
-function noticeEvent(data: unknown, token: string): ObservedEvent | null {
-  if (!isObj(data) || data.pqPage !== token || !isObj(data.event)) return null;
+function pageNotice(data: unknown, token: string): PageNotice | null {
+  if (!isObj(data) || data.pqPage !== token) return null;
+  if (data.started === true) return { pqPage: token, started: true };
+  if (!isObj(data.event)) return null;
   const { type, data: detail } = data.event;
-  return typeof type === 'string' && isObj(detail) ? (data.event as unknown as ObservedEvent) : null;
+  return typeof type === 'string' && isObj(detail) ? { pqPage: token, event: data.event as unknown as ObservedEvent } : null;
 }
 
 export class PagesFrame {
@@ -95,6 +102,9 @@ export class PagesFrame {
   private readonly onMessage = (message: MessageEvent) => {
     this.receive(message);
   };
+  private readonly onLoad = () => {
+    this.watchPageScript();
+  };
 
   constructor(
     private readonly assetsBase: URL,
@@ -103,6 +113,7 @@ export class PagesFrame {
     private readonly onExchange?: (exchange: Exchange) => void,
   ) {
     mountFrame(this.element, container, this.onMessage);
+    this.element.addEventListener('load', this.onLoad);
   }
 
   /** ページを開き、読み込みが終わるまでに観測した事象を返す。前に開いたページの札はこれ以降使えない */
@@ -110,7 +121,7 @@ export class PagesFrame {
     if (this.state.name === 'disposed') throw new RuntimeError('disposed', 'プレビューは破棄されています');
     await ensureServiceWorker(this.assetsBase);
     this.detach();
-    const context: PageContext = { token: crypto.randomUUID(), runId: params.runId, viewer: params.viewer, session: params.session, route: params.route };
+    const context: PageContext = { token: crypto.randomUUID(), runId: params.runId, viewer: params.viewer, session: params.session, route: params.route, page: null };
     const events: ObservedEvent[] = [];
     let collector!: Collector;
     const done = new Promise<void>((resolve, reject) => {
@@ -152,6 +163,7 @@ export class PagesFrame {
 
   dispose(): void {
     this.detach();
+    this.element.removeEventListener('load', this.onLoad);
     unmountFrame(this.element, this.onMessage);
     this.state = { name: 'disposed' };
   }
@@ -164,6 +176,7 @@ export class PagesFrame {
   private async serve(context: PageContext, request: AppRequest): Promise<AppResponse> {
     const { response, events } = await forwardRequest(this.handleRequest, request, context);
     if (request.method === 'GET' && response.status === 200) context.route = request.path;
+    context.page = servedPage(response);
     this.collectorOf(context)?.events.push(...events);
     this.onExchange?.({ runId: context.runId, actor: context.viewer, kind: 'request', request, response, events });
     return response;
@@ -172,9 +185,29 @@ export class PagesFrame {
   private receive(message: MessageEvent): void {
     if (message.source !== this.element.contentWindow) return;
     const state = this.state;
-    const event = state.name === 'rendering' || state.name === 'showing' ? noticeEvent(message.data, state.context.token) : null;
-    if (!event || (state.name !== 'rendering' && state.name !== 'showing')) return void this.rejected++;
-    this.collectorOf(state.context)?.events.push(event);
-    this.onExchange?.({ runId: state.context.runId, actor: state.context.viewer, kind: 'render', route: state.context.route, events: [event] });
+    const notice = 'context' in state ? pageNotice(message.data, state.context.token) : null;
+    if (!notice || !('context' in state)) return void this.rejected++;
+    if ('event' in notice) this.record(state.context, notice.event);
+    else if (state.context.page) state.context.page.scriptStarted = true;
+  }
+
+  /** ページで起きたことを、読み込み中なら render の結果に入れ、観測したやり取りとして知らせる */
+  private record(context: PageContext, event: ObservedEvent): void {
+    this.collectorOf(context)?.events.push(event);
+    this.onExchange?.({ runId: context.runId, actor: context.viewer, kind: 'render', route: context.route, events: [event] });
+  }
+
+  /** 枠の中のページの読み込みが終わるたびに、読みこむはずの page.js が動いたかを確かめ、動かなかったら記録する */
+  private watchPageScript(): void {
+    if (!('context' in this.state)) return;
+    const { context } = this.state;
+    const { page } = context;
+    if (!page) return;
+    setTimeout(() => {
+      // 待つ間に閉じたり、別のページを開いたりしていたら、記録しない
+      if (!('context' in this.state) || this.state.context !== context || !scriptDidNotRun(page)) return;
+      page.notRunRecorded = true;
+      this.record(context, { type: PAGE_SCRIPT_NOT_RUN, data: {} });
+    }, SCRIPT_START_GRACE_MS);
   }
 }

@@ -18,6 +18,11 @@ export const APPROACH: ApproachDef = {
       observe: '教材アプリの掲示板を見ます。ページの上に赤い知らせが出たら、コメントに書きこまれたスクリプトが動いています。',
     },
     {
+      title: 'ほかの人の画面でも起きるかを確かめる',
+      observe: '表示する利用者を bob に切り替えます。bob の画面にも赤い知らせが出たら、掲示板を開いた人みんなの画面で、同じスクリプトが動いています。',
+      note: 'コメントは、掲示板を開いた人みんなに同じものが届きます。書きこんだ人が 1 回書くだけで、開いた人の数だけスクリプトが動きます。',
+    },
+    {
       title: '観測ログで、ページの中身を見る',
       observe: '観測ログで `GET /board` の記録を開きます。「応答の本文（HTML）」から、`<script>` と書きこまれたコメントを探します。',
     },
@@ -42,8 +47,8 @@ export const REPAIR_GUIDE: ApproachDef = {
     },
     {
       title: '値を入れて保存する',
-      observe: '`Content-Security-Policy` の欄に値を入れて「保存する」を押します。値は `指定の名前 許す場所` の形で書きます。',
-      note: '例：`img-src \'self\'` は「画像は、ページと同じ場所のものだけ」という意味です。',
+      observe: '`Content-Security-Policy` の欄に値を入れて「保存する」を押します。値は `指定の名前 許す場所` の形で書きます。欄には値だけを入れ、`Content-Security-Policy:` という名前は入れません。',
+      note: "例：`img-src 'self'` は「画像は、同じ場所のものだけ」という意味です。スクリプトには `script-src` を使います。`'self'` などの決まった言葉は、引用符で囲みます。",
     },
     {
       title: '掲示板に戻って確かめる',
@@ -67,12 +72,12 @@ export const HINTS: HintDef[] = [
   },
   {
     level: 3,
-    text: "`Content-Security-Policy` の欄に `script-src 'self'` と入れて保存します。`'self'` は「ページと同じ場所のファイル」という意味です。`'unsafe-inline'` は足しません。",
+    text: "`Content-Security-Policy` の欄に `script-src 'self'` と入れて保存します。`'self'` は「ページと同じ場所のファイル」です。保存したら「攻撃とふだんの使い方をテストする」を押します。",
   },
 ];
 
 export const SOLUTION =
-  "admin で「管理：応答ヘッダの設定」を開いて入れます。`script-src 'self' 'unsafe-inline'` では、ページの中に書かれたスクリプトも許すので止まりません。`script-src 'none'` では、掲示板自身のスクリプトも止まり、件数が出なくなります。";
+  "admin で「管理：応答ヘッダの設定」を開き、`script-src 'self'` と入れて保存し、「攻撃とふだんの使い方をテストする」を押します。`'unsafe-inline'` を足すと、書きこまれたスクリプトも動きます。`'none'` では、掲示板自身のスクリプトも止まり、件数が出ません。";
 
 export const TRANSFER_CHECK: TransferQuestion[] = [
   {

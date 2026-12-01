@@ -8,7 +8,8 @@ import type { ActorKey, AppRequest, ImplementationSelection, PrepareOptions } fr
 import { runSteps } from '../../platform/evaluator/scenario';
 import { VERIFICATION_SEEDS } from '../../platform/orchestrator/pack-verification';
 import { AppEngine } from '../../runtimes/browser/engine';
-import { escapeHtml, pageDocument, pageLink } from '../../runtimes/browser/pages/document';
+import { policyNotes } from '../../apps/board/policy-notes';
+import { escapeHtml, pageDocument, pageLink, sentenceLines } from '../../runtimes/browser/pages/document';
 import { requestOnly } from '../support/request-only';
 
 const options = (seed: number, implementations: ImplementationSelection = {}): PrepareOptions => ({
@@ -121,6 +122,30 @@ describe('応答ヘッダの設定', () => {
     expect((await send(engine, 'admin', { method: 'GET', path: SETTINGS })).response.body).toContain('いまの値：（付けていません）');
   });
 
+  it('設定のページの案内は、句点ごとに改行する', async () => {
+    const engine = new AppEngine();
+    await engine.prepare(options(1));
+    const { response } = await send(engine, 'admin', { method: 'GET', path: SETTINGS });
+    expect(response.body).toContain('<p>掲示板のページ（/board）の応答に付けるヘッダを決めます。<br>空にして保存すると、ヘッダを付けません。</p>');
+  });
+
+  it('引用符のない self を保存すると、値はそのまま付け、設定のページに注意を出す', async () => {
+    const engine = new AppEngine();
+    await engine.prepare(options(1, VULNERABLE));
+    expect((await save(engine, 'script-src self')).response.status).toBe(303);
+    expect((await board(engine)).response.headers).toEqual({ 'content-security-policy': 'script-src self' });
+    const { response } = await send(engine, 'admin', { method: 'GET', path: SETTINGS });
+    expect(response.body).toContain(
+      '<p class="notice">self が引用符（&#39;）で囲まれていません。<br>ブラウザは、self という名前のサーバと読みます。<br>決まった言葉として使うときは、&#39;self&#39; と書きます。</p>',
+    );
+  });
+
+  it('注意することのない値では、設定のページに注意を出さない', async () => {
+    const engine = new AppEngine();
+    await engine.prepare(options(1));
+    expect((await send(engine, 'admin', { method: 'GET', path: SETTINGS })).response.body).not.toContain('class="notice"');
+  });
+
   it.each([
     ['文字列でない値', 12, '値を入力してください。'],
     ['長すぎる値', 'a'.repeat(301), '値は 300 文字までです。'],
@@ -151,11 +176,32 @@ describe('応答ヘッダの設定', () => {
 
 describe('観測ログの表示', () => {
   it('ページで起きたことを、計測した値のまま示す', () => {
-    expect(describeEvent({ type: 'csp.violation', data: { directive: 'script-src-elem', blocked: 'inline' } })).toBe('ブラウザが止めたもの：inline（守った指定：script-src-elem）');
+    expect(describeEvent({ type: 'csp.violation', data: { directive: 'img-src', blocked: 'https://example.com/a.png' } })).toBe('ブラウザが止めたもの：https://example.com/a.png（守った指定：img-src）');
     expect(describeEvent({ type: 'board.counted', data: { count: 4 } })).toBe('ページのスクリプトが数えたコメント：4 件');
     expect(describeEvent({ type: 'headers.changed', data: { name: 'Content-Security-Policy', value: "script-src 'self'" } })).toBe("応答ヘッダの設定：Content-Security-Policy を「script-src 'self'」にした");
     expect(describeEvent({ type: 'headers.changed', data: { name: 'Content-Security-Policy', value: null } })).toBe('応答ヘッダの設定：Content-Security-Policy を外した');
     expect(describeEvent({ type: 'dom.marker', data: {} })).toBeNull();
+  });
+
+  it('ブラウザが知らせる inline と script-src-elem には、意味の説明を添える', () => {
+    expect(describeEvent({ type: 'csp.violation', data: { directive: 'script-src-elem', blocked: 'inline' } })).toBe(
+      [
+        'ブラウザが止めたもの：inline（守った指定：script-src-elem）',
+        'inline は、ページの中に直接書かれたスクリプトのことです。',
+        'script-src-elem は、<script> タグのスクリプトに効く指定です。値に書いていなければ、script-src（なければ default-src）の値が使われます。',
+      ].join('\n'),
+    );
+    expect(describeEvent({ type: 'csp.violation', data: { directive: 'script-src-attr', blocked: 'inline' } })).toContain('script-src-attr は、タグの属性（onclick など）に書いたスクリプトに効く指定です。');
+  });
+
+  it('ページ自身のスクリプトが動かなかったページでは、止めたものが記録に出ないことを添える', () => {
+    expect(describeEvent({ type: 'page.script.not-run', data: {} })).toBe(
+      [
+        'ページ自身のスクリプトが動かなかった：page.js',
+        '「ブラウザが止めたもの」は、このスクリプトがブラウザから聞いて記録します。',
+        'このスクリプトが動かなかったページでは、止めたものがあっても記録に出ません。',
+      ].join('\n'),
+    );
   });
 
   it('やり取りを、状態コード・応答ヘッダ・本文に分けて示す', () => {
@@ -183,7 +229,39 @@ describe('観測ログの表示', () => {
   });
 });
 
+describe('保存した値についての注意', () => {
+  const bare = (keyword: string) => `${keyword} が引用符（'）で囲まれていません。ブラウザは、${keyword} という名前のサーバと読みます。決まった言葉として使うときは、'${keyword}' と書きます。`;
+  const HEADER_NAME_NOTE = '値に、ヘッダの名前（Content-Security-Policy:）が入っています。この欄には、名前のあとの値だけを入れます。';
+
+  it.each([
+    ['空の値', ''],
+    ['引用符で囲んだ決まった言葉', "script-src 'self' 'unsafe-inline'; object-src 'none'"],
+    ['サーバの名前', 'script-src https://self.example cdn.example'],
+    ['指定の名前だけの値', 'self'],
+    ['指定の形になっていない値', 'block scripts'],
+  ])('%s には、注意がない', (_, value) => {
+    expect(policyNotes(value)).toEqual([]);
+  });
+
+  it('引用符のない決まった言葉を、言葉ごとに 1 回ずつ知らせる（大文字と小文字は区別しない）', () => {
+    expect(policyNotes('script-src self')).toEqual([bare('self')]);
+    expect(policyNotes('script-src  SELF;img-src self ; object-src none')).toEqual([bare('self'), bare('none')]);
+    expect(policyNotes("script-src 'self' unsafe-inline unsafe-eval")).toEqual([bare('unsafe-inline'), bare('unsafe-eval')]);
+  });
+
+  it('ヘッダの名前ごと入れた値を知らせる', () => {
+    expect(policyNotes("Content-Security-Policy: script-src 'self'")).toEqual([HEADER_NAME_NOTE]);
+    expect(policyNotes(' content-security-policy : script-src self')).toEqual([HEADER_NAME_NOTE, bare('self')]);
+    expect(policyNotes("script-src 'self'; report-uri /content-security-policy:")).toEqual([]);
+  });
+});
+
 describe('ページの HTML を組み立てる部品', () => {
+  it('案内文は、記号を置き換えてから、句点ごとに改行する', () => {
+    expect(sentenceLines('<b> を書きます。次の文です。')).toBe('&lt;b&gt; を書きます。<br>次の文です。');
+    expect(sentenceLines('1 文だけです。')).toBe('1 文だけです。');
+  });
+
   it('文字として入れる値の記号を置き換える', () => {
     expect(escapeHtml(`<a href="x" title='y'>&</a>`)).toBe('&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;');
   });
