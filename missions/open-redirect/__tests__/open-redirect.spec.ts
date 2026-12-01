@@ -3,6 +3,7 @@
 // ページは Service Worker が本物の HTTP 応答として配り、302 の Location に従って移動するのは Chrome
 import type { Page } from '@playwright/test';
 import { START_BUTTON, answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { clickInPages } from '../../../tests/e2e/pages-frame';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {
@@ -30,16 +31,16 @@ async function openSignIn(page: Page, next: string): Promise<void> {
   const before = await latest.innerText();
   await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await expect(latest).not.toHaveText(before);
-  await app(page).getByRole('link', { name: 'アドレスの入力' }).click();
+  await clickInPages(page, app(page).getByRole('link', { name: 'アドレスの入力' }));
   await app(page).getByRole('textbox', { name: /のあとに付ける値/ }).fill(next);
-  await app(page).getByRole('button', { name: 'このアドレスを開く' }).click();
+  await clickInPages(page, app(page).getByRole('button', { name: 'このアドレスを開く' }));
   await expect(app(page).getByRole('heading', { name: 'サインイン' })).toBeVisible();
 }
 
 /** next の値を入れて開いたサインインの画面で、bob としてサインインする */
 async function signInWithNext(page: Page, next: string): Promise<void> {
   await openSignIn(page, next);
-  await app(page).getByRole('button', { name: 'bob としてサインインする' }).click();
+  await clickInPages(page, app(page).getByRole('button', { name: 'bob としてサインインする' }));
 }
 
 test('next の値で外のサイトへ移動させられ、URL として読む対策だけが合格する', async ({ page }) => {
@@ -49,9 +50,9 @@ test('next の値で外のサイトへ移動させられ、URL として読む�
   // ふだんの使い方：サインインせずにお知らせを開くと、もとのページを next に入れてサインインの画面へ移動し、サインインすると戻る
   const notice = app(page).getByRole('listitem').getByRole('link').first();
   const title = await notice.innerText();
-  await notice.click();
+  await clickInPages(page, notice);
   await expect(app(page).getByRole('heading', { name: 'サインイン' })).toBeVisible();
-  await app(page).getByRole('button', { name: 'bob としてサインインする' }).click();
+  await clickInPages(page, app(page).getByRole('button', { name: 'bob としてサインインする' }));
   await expect(app(page).getByRole('heading', { name: title })).toBeVisible();
   // 観測ログには、応答のステータスとヘッダが出る。自分のサイトの中の移動では、再現の印は付かない
   const redirect = page.locator('.log-entry').filter({ hasText: 'bob → GET /notices/' }).last();
@@ -69,7 +70,7 @@ test('next の値で外のサイトへ移動させられ、URL として読む�
   await expect(leaving(page)).toBeVisible();
   await expect(app(page).locator('code')).toHaveText(FAKE_SITE);
   await expect(seals(page)).toContainText('再現：達成');
-  await app(page).getByRole('link', { name: '教材アプリのトップへ戻る' }).click();
+  await clickInPages(page, app(page).getByRole('link', { name: '教材アプリのトップへ戻る' }));
   await expect(topPage(page)).toBeVisible();
 
   // 1 文字目だけを見る対策は、// で始まる値を通す
@@ -121,8 +122,8 @@ test('外のサイトへ移動させる応答に、ブラウザは従わず、�
 
 test('Service Worker が止まっても、次の操作で起動し直して続けられる（状態は Service Worker に置いていない）', async ({ page }) => {
   await start(page);
-  await app(page).getByRole('listitem').getByRole('link').first().click();
-  await app(page).getByRole('button', { name: 'bob としてサインインする' }).click();
+  await clickInPages(page, app(page).getByRole('listitem').getByRole('link').first());
+  await clickInPages(page, app(page).getByRole('button', { name: 'bob としてサインインする' }));
   await expect(app(page).getByRole('link', { name: 'お知らせの一覧へ戻る' })).toBeVisible();
 
   const cdp = await page.context().newCDPSession(page);
@@ -130,7 +131,7 @@ test('Service Worker が止まっても、次の操作で起動し直して続�
   await cdp.send('ServiceWorker.stopAllWorkers');
 
   // サインインした状態は、止まる前のまま残っている
-  await app(page).getByRole('link', { name: 'お知らせの一覧へ戻る' }).click();
+  await clickInPages(page, app(page).getByRole('link', { name: 'お知らせの一覧へ戻る' }));
   await expect(app(page).getByRole('button', { name: 'サインアウト' })).toBeVisible();
 });
 
@@ -138,7 +139,7 @@ test('利用者を切り替えると、その人としてページが開く。�
   await start(page);
   await page.getByRole('radio', { name: 'alice' }).check();
   await expect(page.getByText('alice として表示しています')).toBeAttached();
-  await app(page).getByRole('link', { name: 'サインイン' }).click();
+  await clickInPages(page, app(page).getByRole('link', { name: 'サインイン' }));
   await expect(app(page).getByRole('button', { name: 'alice としてサインインする' })).toBeVisible();
 
   await page.getByRole('radio', { name: '未ログイン' }).check();
