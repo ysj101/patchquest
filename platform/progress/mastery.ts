@@ -1,6 +1,6 @@
 // 脆弱性の分類ごとの習熟度（★0〜5）を、保存済みの演習記録から都度計算する。XP（取り組みへの報酬）とは分け、保存しない（spec §9, §13）
 import type { AttemptRecord, VulnerabilityCategory } from '../contract';
-import { VULNERABILITY_CATEGORIES, byCreatedAt } from '../contract';
+import { VULNERABILITY_CATEGORIES, byCreatedAt, recordOf } from '../contract';
 import type { ReviewEntry } from './review';
 import { achievedAt, allBadgesAchieved } from './stages';
 
@@ -86,7 +86,7 @@ const conditionKey = (attempt: AttemptRecord) => `${attempt.missionId}\u0000${at
  * 分類の分からない課題（categories にない ID）は数えない。復習の正答は★を変えず、「復習で定着」の印にだけ効く。
  */
 export function masteryFromAttempts(attempts: readonly AttemptRecord[], categories: MissionCategories, reviews: readonly ReviewEntry[] = []): MasterySummary {
-  const summary = Object.fromEntries(VULNERABILITY_CATEGORIES.map((category) => [category, emptyMastery(category)])) as MasterySummary;
+  const summary: MasterySummary = recordOf(VULNERABILITY_CATEGORIES, emptyMastery);
   const completed = new Map<VulnerabilityCategory, Set<string>>();
   const sorted = [...attempts].sort(byCreatedAt);
   for (const attempt of sorted) {

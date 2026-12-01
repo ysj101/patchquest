@@ -1,6 +1,6 @@
 // 学習UIの DOM を組み立てる補助。文字列は常にテキストノードとして入り、HTML として解釈されない（spec §6, §14）。
 // 文章を入れる要素（PROSE_TAGS）では、句点（。）ごとに行を改める
-import { splitSentences } from '../contract';
+import { keysOf, splitSentences } from '../contract';
 
 type Child = Node | string | number | null | undefined | false;
 type Handlers = { [K in keyof HTMLElementEventMap]?: (event: HTMLElementEventMap[K]) => void };
@@ -38,21 +38,25 @@ function nodes(parent: Element, children: Child[]): (Node | string)[] {
   return PROSE_TAGS.has(parent.localName) ? sentenceLines(kept) : kept;
 }
 
+function listen<K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, handler: Handlers[K]): void {
+  if (handler) el.addEventListener(type, handler);
+}
+
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) {
+  const { on, ...props } = attrs;
+  if (on) for (const type of keysOf(on)) listen(el, type, on[type]);
+  for (const [key, value] of Object.entries(props)) {
     if (value === undefined || value === null) continue;
     // false は「付けない」の意味。ただし真偽値のプロパティ（spellcheck など）には、false をそのまま入れる
-    if (value === false && typeof (el as unknown as Record<string, unknown>)[key] !== 'boolean') continue;
-    if (key === 'on') {
-      for (const [type, handler] of Object.entries(value as Handlers)) el.addEventListener(type, handler as EventListener);
-    } else if (key === 'class') {
+    if (value === false && typeof Reflect.get(el, key) !== 'boolean') continue;
+    if (key === 'class') {
       el.className = String(value);
     } else if (key.startsWith('aria-') || key.startsWith('data-') || key === 'role' || key === 'for') {
       el.setAttribute(key, value === true ? 'true' : String(value));
     } else {
       if (FORBIDDEN_PROPERTIES.has(key) || key.startsWith('on')) throw new Error(`h() では ${key} を設定できません`);
-      (el as unknown as Record<string, unknown>)[key] = value;
+      if (!Reflect.set(el, key, value)) throw new Error(`h() で ${key} を設定できません`);
     }
   }
   el.append(...nodes(el, children));

@@ -1,4 +1,7 @@
 // 定義データの検査に使う小さな検査器。課題パックの検証と進捗 JSON の検証で共有する
+import { isJsonValue, isOneOf } from './guards';
+import type { JsonValue } from './json';
+
 export type Obj = Record<string, unknown>;
 export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -55,8 +58,17 @@ export class Checker {
   }
 
   oneOf<T>(path: string, v: unknown, options: readonly T[]): T {
-    if (!options.includes(v as T)) this.fail(path, `${options.join(' / ')} のいずれかが必要です`);
-    return v as T;
+    if (isOneOf(options, v)) return v;
+    this.fail(path, `${options.join(' / ')} のいずれかが必要です`);
+    const [fallback] = options;
+    if (fallback === undefined) throw new Error(`${path}: 選択肢が空です`);
+    return fallback;
+  }
+
+  json(path: string, value: unknown): JsonValue {
+    if (isJsonValue(value)) return value;
+    this.fail(path, 'JSON の値が必要です');
+    return null;
   }
 
   /** 各要素をオブジェクトとして検査し、key の値が一意かを確かめて ID の集合を返す */

@@ -17,6 +17,7 @@ import type {
   ResponseExpectation,
   SessionToken,
   Step,
+  Template,
   ViewTarget,
 } from '../contract';
 
@@ -36,14 +37,36 @@ function lookup(scope: Scope, key: string): JsonPrimitive {
   return scope[k]!;
 }
 
-/** 型付きの定義（Condition・AppRequest など）を展開する */
-function expandAs<T>(value: T, scope: Scope): T {
-  return expand(value as unknown as JsonValue, scope) as unknown as T;
+/** 文字列全体が 1 つの {{キー}} でも、文字列の位置には文字列を置く */
+function expandText(template: Template, scope: Scope): string {
+  const value = expand(template, scope);
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+function expandCondition(condition: Condition, scope: Scope): Condition {
+  if ('equals' in condition) return { equals: expand(condition.equals, scope) };
+  if ('notEquals' in condition) return { notEquals: expand(condition.notEquals, scope) };
+  if ('oneOf' in condition) return { oneOf: condition.oneOf.map((candidate) => expand(candidate, scope)) };
+  if ('contains' in condition) return { contains: expandText(condition.contains, scope) };
+  if ('notContains' in condition) return { notContains: expandText(condition.notContains, scope) };
+  return condition;
+}
+
+const expandMatcher = (matcher: Matcher, scope: Scope): Matcher => ({ path: expandText(matcher.path, scope), is: expandCondition(matcher.is, scope) });
+
+function expandExpectation(expectation: ResponseExpectation, scope: Scope): ResponseExpectation {
+  const { body, headers } = expectation;
+  return {
+    ...expectation,
+    ...(body && { body: body.map((matcher) => expandMatcher(matcher, scope)) }),
+    ...(headers && { headers: headers.map((matcher) => expandMatcher(matcher, scope)) }),
+  };
 }
 
 /** リクエストのテンプレート（パス・本文の {{キー}}）を展開する */
 export function expandRequest(template: RequestTemplate, scope: Scope): AppRequest {
-  return expandAs(template, scope) as AppRequest;
+  const { method, path, body } = template;
+  return { method, path: expandText(path, scope), ...(body !== undefined && { body: expand(body, scope) }) };
 }
 
 /** 文字列中の {{キー}} を置き換える。文字列全体が 1 つの {{キー}} なら値の型を保つ */
@@ -117,7 +140,7 @@ const preview = (v: unknown) => {
 function checkMatchers(root: JsonValue | undefined, matchers: Matcher[], scope: Scope): string[] {
   const failures: string[] = [];
   for (const m of matchers) {
-    const condition = expandAs(m.is, scope);
+    const condition = expandCondition(m.is, scope);
     const { values, wildcard } = select(root, m.path);
     const ok = wildcard ? values.every((v) => satisfiesCondition(condition, v)) : satisfiesCondition(condition, values[0]);
     if (!ok) failures.push(`${describeUnmet(m.path || '全体', condition)}（実際は ${preview(wildcard ? values : values[0])}）`);
@@ -176,7 +199,7 @@ export const DESCRIBES_NOTHING: StepDescriber = { request: () => null, expectati
 function describeRequest(step: Extract<Step, { kind: 'request' }>, request: AppRequest, scope: Scope, describe: StepDescriber): string {
   const described = describe.request(request);
   if (described !== null) {
-    const result = step.expect ? describe.expectation(expandAs(step.expect, scope)) : null;
+    const result = step.expect ? describe.expectation(expandExpectation(step.expect, scope)) : null;
     return [`${step.as} が ${described}`, ...(result === null ? [] : [result])].join(' → ');
   }
   const status = step.expect?.status;
@@ -224,7 +247,7 @@ async function runExpanded(steps: Step[], refs: Scope, invoker: ScenarioInvoker,
 
   for (const step of steps) {
     if (step.kind === 'render') {
-      const view = expandAs(step.view, scope);
+      const view: ViewTarget = { route: expandText(step.view.route, scope) };
       const expected = `${step.as} が画面 ${view.route} を表示`;
       const { events } = await invoker.render(await sessionFor(step.as), view);
       const failures = checkEvents(events, step.events ?? [], scope);
@@ -233,7 +256,7 @@ async function runExpanded(steps: Step[], refs: Scope, invoker: ScenarioInvoker,
       continue;
     }
 
-    const request = expandAs(step.request, scope);
+    const request = expandRequest(step.request, scope);
     const expected = describeRequest(step, request, scope, describe);
     const { response, events } = await invoker.request(await sessionFor(step.as), request);
     const result = describe.exchange(request, response)?.mark.text;
@@ -267,7 +290,7 @@ export function matchesExchange(exchange: Exchange, matcher: ExchangeMatcher, sc
     if (matcher.request) {
       if (!exchange.request) return false;
       if (matcher.request.method && exchange.request.method !== matcher.request.method) return false;
-      if (matcher.request.path && !pathMatches(String(expandAs(matcher.request.path, scope)), exchange.request.path)) return false;
+      if (matcher.request.path && !pathMatches(expandText(matcher.request.path, scope), exchange.request.path)) return false;
     }
     if (matcher.response && (!exchange.response || checkResponse(exchange.response, matcher.response, scope).length > 0)) return false;
     return checkEvents(exchange.events, matcher.events ?? [], scope).length === 0;

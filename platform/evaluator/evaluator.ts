@@ -3,9 +3,9 @@
 import {
   RuntimeError,
   hashJson,
+  isJsonValue,
   type Exchange,
   type ImplementationSelection,
-  type JsonValue,
   type ProbeDef,
   type ReplayEntry,
   type ResultGroup,
@@ -55,7 +55,8 @@ export function configHash(config: {
   /** 再生するやり取り。演習では、記録がなくても空の配列を渡す（省いたときのハッシュは、この項目を足す前と同じ） */
   replay?: ReplayEntry[];
 }): Promise<string> {
-  return hashJson(config as unknown as JsonValue);
+  if (!isJsonValue(config)) throw new Error('判定の構成を JSON にできません');
+  return hashJson(config);
 }
 
 export function isCurrent(report: VerificationReport, currentConfigHash: string): boolean {

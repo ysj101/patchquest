@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Condition, Exchange, ObservedEvent, Step } from '../../platform/contract';
-import { checkEvents, checkResponse, expand, matchesExchange, runSteps, select, type ScenarioInvoker } from '../../platform/evaluator/scenario';
+import { checkEvents, checkResponse, expand, expandRequest, matchesExchange, runSteps, select, type ScenarioInvoker } from '../../platform/evaluator/scenario';
 
 const scope = { 'users.alice.id': 101, 'memos.alice.private.body': '合言葉' };
 
@@ -11,6 +11,13 @@ describe('expand', () => {
 
   it('未定義のキーは例外にする', () => {
     expect(() => expand('{{missing}}', scope)).toThrow(/未定義の値 \{\{missing\}\}/);
+  });
+});
+
+describe('expandRequest', () => {
+  it('パスは、文字列全体が 1 つの {{キー}} でも文字列にし、本文は値の型を保つ', () => {
+    expect(expandRequest({ method: 'POST', path: '{{users.alice.id}}', body: { id: '{{users.alice.id}}' } }, scope)).toEqual({ method: 'POST', path: '101', body: { id: 101 } });
+    expect(expandRequest({ method: 'GET', path: '/api/users/{{users.alice.id}}' }, scope)).toEqual({ method: 'GET', path: '/api/users/101' });
   });
 });
 

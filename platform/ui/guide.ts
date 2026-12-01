@@ -2,7 +2,7 @@
 // 短い言葉（praise）をかけて次へ進む。うまくいかなかったとき（retry.when）は次の手を示す。
 // 画面上の位置は data-anchor で探し、案内先だけを光らせる。吹き出しは画面上部に留まる一行の帯に置き、暗幕では覆わない。
 // コアUIに課題ごとの分岐は入れず、ガイドの中身はすべてパックのデータで決まる
-import type { AttemptRecord, GuideMilestone, GuideStep } from '../contract';
+import { keysOf, type AttemptRecord, type GuideMilestone, type GuideStep } from '../contract';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { REVEALABLE_ATTR, REVEAL_EVENT, SHOWN_EVENT } from './components';
 import { guideFace, GUIDE } from './characters';
@@ -83,7 +83,7 @@ export class GuidePanel {
     }
     if (this.mode !== 'guiding') return;
     this.advance(() => {
-      for (const [milestone, happened] of Object.entries(FROM_RECORD)) if (happened(attempt)) this.reached.add(milestone as GuideMilestone);
+      for (const milestone of keysOf(FROM_RECORD)) if (FROM_RECORD[milestone](attempt)) this.reached.add(milestone);
     });
   }
 

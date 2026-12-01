@@ -1,7 +1,7 @@
 // 進捗の保存・復元・削除・JSON 入出力（spec §13）。ブラウザ内（IndexedDB）にだけ保存し、外部へは送らない。
 // 保存できない環境ではメモリで続け、その理由と書き出しの必要を呼び出し側へ伝える
 import { byCreatedAt, completeAttempt, canonicalJson, errorMessage, type AttemptRecord } from '../contract';
-import { PROGRESS_FORMAT, PROGRESS_SCHEMA_VERSION, parseProgress, type ProgressFile, type ProgressProfile } from './schema';
+import { PROGRESS_FORMAT, PROGRESS_SCHEMA_VERSION, checkProfile, parseProgress, type ProgressFile, type ProgressProfile } from './schema';
 
 import { profileFromAttempts, storedProfile, type KeptProfile, type ProfileOptions, type ProfileSummary } from './profile';
 import { MAX_REVIEWS } from './review';
@@ -97,9 +97,8 @@ export class IndexedDbBackend implements ProgressBackend {
   }
 
   async getProfile(): Promise<ProgressProfile> {
-    const request = this.db.transaction(PROFILE_STORE).objectStore(PROFILE_STORE).get(PROFILE_KEY) as IDBRequest<ProgressProfile | undefined>;
-    const profile = await promisify(request);
-    return profile ?? {};
+    const stored: unknown = await promisify(this.db.transaction(PROFILE_STORE).objectStore(PROFILE_STORE).get(PROFILE_KEY));
+    return stored === undefined ? {} : checkProfile(stored);
   }
 
   async putProfile(profile: ProgressProfile): Promise<void> {
