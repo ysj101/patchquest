@@ -1,6 +1,7 @@
 // 更新の取り込みを持つ機械の初期データ。共通の機械に、受け取った更新の置き場・配布元が知らせたハッシュの一覧（SHA256SUMS）・
 // 取り込むプログラムを足す。取り込みは本物のシェルスクリプトで、中身の確かめは本物の sha256sum -c が行う。
 // 取り込みのプログラムが、動かす前に確かめるかどうかは、交換点が決める
+import { Hook } from '../../../platform/contract';
 import type { Database } from '../../../runtimes/browser/sqlite';
 import { put, putProgram, type MachineAddition } from '../fixtures';
 import { ROOT } from '../model';
@@ -11,6 +12,7 @@ import { ROOT } from '../model';
  */
 export const UPDATE_HOOK = 'linux.update.verify';
 export type VerifyUpdate = () => string[];
+export const VERIFY_UPDATE = new Hook<VerifyUpdate>(UPDATE_HOOK);
 
 const CACHE_DIR = '/var/cache/updates';
 const UPDATE_NAME = 'update.sh';
@@ -50,7 +52,7 @@ function placeUpdate(db: Database, operator: string): void {
  */
 export const updateAddition: MachineAddition = (db, { operator }, hook) => {
   placeUpdate(db, operator);
-  putProgram(db, APPLY, true, '', applyScript(hook<VerifyUpdate>(UPDATE_HOOK)()));
+  putProgram(db, APPLY, true, '', applyScript(hook(VERIFY_UPDATE)()));
   return {
     operations: [APPLY],
     notes: [

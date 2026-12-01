@@ -1,5 +1,6 @@
 // validatePack の検証に使うサンプルの課題パックと教材アプリ記述子。契約の各テストで共有する。
 import type { AppDescriptor, MissionManifest, MissionPack } from '../../platform/contract';
+import { READ_MEMO } from '../../apps/memo/hook-points';
 
 export const sampleApp: AppDescriptor = {
   id: 'memo',
@@ -103,8 +104,8 @@ export function samplePack(): MissionPack {
   return {
     manifest,
     implementations: {
-      'sample/no-owner-check': { hook: 'memo.read.authorize', run: noop },
-      'sample/owner-check': { hook: 'memo.read.authorize', run: noop },
+      'sample/no-owner-check': READ_MEMO.implement(() => ({ status: 'not-found' })),
+      'sample/owner-check': READ_MEMO.implement(() => ({ status: 'not-found' })),
     },
   };
 }

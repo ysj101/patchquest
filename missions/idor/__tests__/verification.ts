@@ -3,6 +3,7 @@
 import { readMemoWith, type ReadMemo } from '../../../apps/memo/hooks';
 import type { User } from '../../../apps/memo/model';
 import type { PackVerificationData } from '../../../tests/support/verification-data';
+import { READ_MEMO } from '../../../apps/memo/hook-points';
 
 /** seed 1 の初期データでの、alice の非公開メモの ID */
 export const ALICE_PRIVATE_ID_SEED_1 = 8748;
@@ -21,15 +22,9 @@ export const idorVerification: PackVerificationData = {
   packId: 'idor',
   implementations: {
     // 問い合わせの alice のメモだけを守る
-    'idor/wrong-fix-alice-only': {
-      hook: 'memo.read.authorize',
-      run: readUnless((memo, user) => memo.ownerKey === 'alice' && user.key !== 'alice'),
-    },
+    'idor/wrong-fix-alice-only': READ_MEMO.implement(readUnless((memo, user) => memo.ownerKey === 'alice' && user.key !== 'alice')),
     // 演習で見た alice の非公開メモの ID だけを守る
-    'idor/wrong-fix-fixed-id': {
-      hook: 'memo.read.authorize',
-      run: readUnless((memo, user) => memo.id === ALICE_PRIVATE_ID_SEED_1 && user.key !== 'alice'),
-    },
+    'idor/wrong-fix-fixed-id': READ_MEMO.implement(readUnless((memo, user) => memo.id === ALICE_PRIVATE_ID_SEED_1 && user.key !== 'alice')),
   },
   candidates: [
     { id: 'wrong-fix-alice-only', apply: [{ hook: 'memo.read.authorize', implementation: 'idor/wrong-fix-alice-only' }], expected: 'insufficient' },

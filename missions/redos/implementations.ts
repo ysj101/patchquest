@@ -3,6 +3,7 @@
 import type { ImplementationRegistry } from '../../platform/contract';
 import { lengthError } from '../../apps/memo/model';
 import { validateNameWith, type ValidateName } from '../../apps/memo/profile';
+import { VALIDATE_NAME } from '../../apps/memo/hook-points';
 
 /**
  * 基準の正規表現と同じ表示名を受け入れるが、くり返しの中にくり返しがある。記号が「あってもなくてもよい」ので、
@@ -31,8 +32,8 @@ const nameFailOpen: ValidateName = (ctx, name) => {
 const nameRejectAll: ValidateName = () => ({ status: 'invalid', message: '表示名は、いまは変更できません' });
 
 export const IMPLEMENTATIONS: ImplementationRegistry = {
-  'redos/name-nested': { hook: 'profile.name.validate', run: nameNested },
-  'redos/name-short-only': { hook: 'profile.name.validate', run: nameShortOnly },
-  'redos/name-fail-open': { hook: 'profile.name.validate', run: nameFailOpen },
-  'redos/name-reject-all': { hook: 'profile.name.validate', run: nameRejectAll },
+  'redos/name-nested': VALIDATE_NAME.implement(nameNested),
+  'redos/name-short-only': VALIDATE_NAME.implement(nameShortOnly),
+  'redos/name-fail-open': VALIDATE_NAME.implement(nameFailOpen),
+  'redos/name-reject-all': VALIDATE_NAME.implement(nameRejectAll),
 };

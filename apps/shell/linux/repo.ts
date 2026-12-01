@@ -1,6 +1,7 @@
 // git のリポジトリと、デプロイ用の鍵（SSH）を持つ機械の初期データ。共通の機械に、デプロイ用の利用者（deploy）と、ログインを許す鍵の一覧
 // （~/.ssh/authorized_keys）、運用担当の手元のリポジトリを足す。リポジトリの履歴には、まちがってコミットした秘密の鍵と、それを消したコミットが残っている。
 // 履歴は本物の git が作り（git fast-import）、鍵は本物の ssh-keygen で作った教材用のもの。どの鍵でのログインを許すかは、交換点が決める
+import { Hook } from '../../../platform/contract';
 import type { Database } from '../../../runtimes/browser/sqlite';
 import { addAccount, put, type MachineAddition } from '../fixtures';
 import { heredoc, quote } from './script';
@@ -11,6 +12,7 @@ import { heredoc, quote } from './script';
  */
 export const DEPLOY_KEYS_HOOK = 'linux.deploy.authorize';
 export type AuthorizeDeployKeys = (keys: { leaked: string; rotated: string }) => string[];
+export const AUTHORIZE_DEPLOY_KEYS = new Hook<AuthorizeDeployKeys>(DEPLOY_KEYS_HOOK);
 
 /** デプロイ用の利用者。seed によらず同じ名前にする（修正の記録を再生するとき、同じパスを指すように） */
 const DEPLOY = { name: 'deploy', actor: null, uid: 2000, home: '/home/deploy', groups: ['deploy'] };
@@ -121,7 +123,7 @@ function placeDeployAccount(db: Database, keys: string[]): void {
  */
 export const repoAddition: MachineAddition = (db, { operator, admin }, hook) => {
   const repo = `/home/${operator}/app`;
-  placeDeployAccount(db, hook<AuthorizeDeployKeys>(DEPLOY_KEYS_HOOK)({ leaked: LEAKED_PUBLIC_KEY, rotated: ROTATED_PUBLIC_KEY }));
+  placeDeployAccount(db, hook(AUTHORIZE_DEPLOY_KEYS)({ leaked: LEAKED_PUBLIC_KEY, rotated: ROTATED_PUBLIC_KEY }));
   // 運用担当が自分でもコミットできるよう、名前とメールアドレスを設定しておく
   put(db, { path: `/home/${operator}/.gitconfig`, kind: 'file', owner: operator, readable: 'all', content: ['[user]', `\tname = ${operator}`, `\temail = ${operator}@example.test`].join('\n') });
   db.exec({ sql: 'INSERT INTO setup (script) VALUES (?)', bind: [repoScript(repo, operator, `${admin} <${admin}@example.test>`)] });

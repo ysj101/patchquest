@@ -3,6 +3,7 @@
 // この教材が実行するのは SQLite。別のデータベース製品の構文までは再現しない
 import type { ImplementationRegistry } from '../../platform/contract';
 import type { BuildSearchQuery } from '../../apps/memo/hooks';
+import { BUILD_SEARCH_QUERY } from '../../apps/memo/hook-points';
 
 /**
  * 単語の途中にあるアポストロフィだけを二重にする（O'Reilly が構文エラーにならないようにする）。
@@ -35,7 +36,7 @@ const searchBlockUnion: BuildSearchQuery = ({ userId, q: term }) => (/union/i.te
 const searchDisabled: BuildSearchQuery = ({ userId }) => noRows(userId);
 
 export const IMPLEMENTATIONS: ImplementationRegistry = {
-  'sqli/search-concat': { hook: 'memo.search.query', run: searchConcat },
-  'sqli/search-block-union': { hook: 'memo.search.query', run: searchBlockUnion },
-  'sqli/search-disabled': { hook: 'memo.search.query', run: searchDisabled },
+  'sqli/search-concat': BUILD_SEARCH_QUERY.implement(searchConcat),
+  'sqli/search-block-union': BUILD_SEARCH_QUERY.implement(searchBlockUnion),
+  'sqli/search-disabled': BUILD_SEARCH_QUERY.implement(searchDisabled),
 };

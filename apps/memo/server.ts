@@ -5,7 +5,6 @@ import { errorMessage, isObj, type AppRequest, type AppResponse } from '../../pl
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { checked } from '../shared/checked';
 import { CommentRow, MemoTitleRow, PageRow, PageTitleRow, SearchRow } from './api';
-import type { BuildSearchQuery, DecideOwner, ReadMemo, ValidateTitle } from './hooks';
 import { json } from '../shared/http';
 import { importMemos } from './import';
 import { IMPORT_MAX_LENGTH } from './import-xml';
@@ -24,6 +23,7 @@ import {
 } from './model';
 import { changeName } from './profile';
 import { handleToken } from './token';
+import { BUILD_SEARCH_QUERY, DECIDE_OWNER, READ_MEMO, VALIDATE_TITLE } from './hook-points';
 
 const UNAUTHENTICATED = json(401, { error: 'ログインが必要です' });
 
@@ -50,7 +50,7 @@ function validate(ctx: ServerContext, body: AppRequest['body']): { title: string
   // タイトルの文字数の検証は交換点（memo.title.validate）が受け持つ
   const title = text(ctx, 'title', input.title, 'タイトル');
   if (typeof title !== 'string') return title;
-  const checked = ctx.hook<ValidateTitle>('memo.title.validate')(title);
+  const checked = ctx.hook(VALIDATE_TITLE)(title);
   if (!checked.ok) return invalid(ctx, 'title', checked.message);
   const memoBody = text(ctx, 'body', input.body, '本文', BODY_MAX_LENGTH, false);
   if (typeof memoBody !== 'string') return memoBody;
@@ -83,7 +83,7 @@ const LIST_OWN_MEMOS = 'SELECT id, owner_id AS ownerId, title FROM memos WHERE o
 function createMemo(ctx: ServerContext, req: AppRequest, user: User): AppResponse {
   const input = validate(ctx, req.body);
   if (isResponse(input)) return input;
-  const owner = ctx.hook<DecideOwner>('memo.create.owner')(ctx, { user, input: isObj(req.body) ? req.body : {} });
+  const owner = ctx.hook(DECIDE_OWNER)(ctx, { user, input: isObj(req.body) ? req.body : {} });
   if ('error' in owner) return invalid(ctx, 'ownerId', owner.error);
   const created = checked(CreatedRow, ctx.db.selectObject(INSERT_MEMO, [owner.ownerId, input.title, input.body]), INSERT_MEMO);
   return json(201, { memo: memoJson({ id: created.id, ownerId: owner.ownerId, ...input }) });
@@ -123,7 +123,7 @@ function search(ctx: ServerContext, query: string, user: User): AppResponse {
   const q = text(ctx, 'q', (new URLSearchParams(query).get('q') ?? '').trim(), '検索語', QUERY_MAX_LENGTH);
   if (typeof q !== 'string') return q;
 
-  const { sql, bind } = ctx.hook<BuildSearchQuery>('memo.search.query')({ userId: user.id, q });
+  const { sql, bind } = ctx.hook(BUILD_SEARCH_QUERY)({ userId: user.id, q });
   let rows: zod.infer<typeof SearchRow>[];
   try {
     rows = checked(zod.array(SearchRow), ctx.db.selectObjects(sql, bind), sql);
@@ -179,7 +179,7 @@ export function handle(ctx: ServerContext, req: AppRequest): AppResponse | Promi
   if (id === null) return json(404, { error: 'メモが見つかりません' });
 
   if (req.method === 'GET') {
-    const result = ctx.hook<ReadMemo>('memo.read.authorize')(ctx, { id, user });
+    const result = ctx.hook(READ_MEMO)(ctx, { id, user });
     switch (result.status) {
       case 'ok':
         return json(200, { memo: memoJson(result.memo) });

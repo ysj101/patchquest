@@ -4,7 +4,7 @@ import { isObj, type AppRequest, type AppResponse } from '../../platform/contrac
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { escapeHtml, pageDocument, pageLink, sentenceLines } from '../../runtimes/browser/pages/document';
 import { ADMIN } from './fixtures';
-import { CSP_HEADER, RENDER_HOOK, type RenderComment } from './hooks';
+import { CSP_HEADER, RENDER_COMMENT } from './hooks';
 import { HEADER_VALUE_MAX_LENGTH, listComments, responseHeaders, setResponseHeader } from './model';
 import { policyNotes } from './policy-notes';
 
@@ -21,7 +21,7 @@ function viewerLine(ctx: ServerContext): string {
 
 /** 掲示板のページ。コメントの本文は、交換点（描画の処理）が HTML に入れる形にする。件数は、ページのスクリプトが数えて書きこむ */
 function board(ctx: ServerContext): AppResponse {
-  const render = ctx.hook<RenderComment>(RENDER_HOOK);
+  const render = ctx.hook(RENDER_COMMENT);
   const comments = listComments(ctx.db)
     .map((comment) => `<li><span class="author">${escapeHtml(comment.author)}</span><div class="body">${render(comment.body)}</div></li>`)
     .join('\n');

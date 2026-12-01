@@ -1,12 +1,13 @@
 // 教材アプリ「Linux 端末」が公開する交換点（フック）と、その安全な基準実装。処理の形は擬似シェルと同じ
-import type { HookDescriptor, ImplementationRegistry } from '../../../platform/contract';
-import { leastPrivilege } from '../hooks';
-import { DEPLOY_KEYS_HOOK, rotatedKeyOnly } from './repo';
-import { SECRET_HOOK, ownerOnly } from './secret';
-import { UPDATE_HOOK, verifyBeforeApply } from './update';
+import { Hook, type HookDescriptor, type ImplementationRegistry } from '../../../platform/contract';
+import { leastPrivilege, type ProvisionSudoers } from '../hooks';
+import { AUTHORIZE_DEPLOY_KEYS, DEPLOY_KEYS_HOOK, rotatedKeyOnly } from './repo';
+import { SECRET_HOOK, SECRET_READABLE_BY, ownerOnly } from './secret';
+import { UPDATE_HOOK, VERIFY_UPDATE, verifyBeforeApply } from './update';
 
 /** 配備時に、運用担当へ sudo で許可するコマンドを決める処理（apps/shell/hooks.ts の ProvisionSudoers）。契約 1 */
 export const PROVISION_HOOK = 'linux.sudoers.provision';
+export const LINUX_PROVISION_SUDOERS = new Hook<ProvisionSudoers>(PROVISION_HOOK);
 
 export const HOOKS: HookDescriptor[] = [
   {
@@ -40,8 +41,8 @@ export const HOOKS: HookDescriptor[] = [
 ];
 
 export const BASELINE: ImplementationRegistry = {
-  'linux/sudoers-least-privilege': { hook: PROVISION_HOOK, run: leastPrivilege },
-  'linux/update-verify': { hook: UPDATE_HOOK, run: verifyBeforeApply },
-  'linux/deploy-rotated-key': { hook: DEPLOY_KEYS_HOOK, run: rotatedKeyOnly },
-  'linux/secret-owner-only': { hook: SECRET_HOOK, run: ownerOnly },
+  'linux/sudoers-least-privilege': LINUX_PROVISION_SUDOERS.implement(leastPrivilege),
+  'linux/update-verify': VERIFY_UPDATE.implement(verifyBeforeApply),
+  'linux/deploy-rotated-key': AUTHORIZE_DEPLOY_KEYS.implement(rotatedKeyOnly),
+  'linux/secret-owner-only': SECRET_READABLE_BY.implement(ownerOnly),
 };

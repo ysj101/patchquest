@@ -1,6 +1,7 @@
 // マスアサインメントのパックの実装。注入する脆弱な実装と、足りない対策の実装（正しい対策は教材アプリの基準実装 memo/create-owner-session を使う）
 import type { ImplementationRegistry } from '../../platform/contract';
 import type { DecideOwner } from '../../apps/memo/hooks';
+import { DECIDE_OWNER } from '../../apps/memo/hook-points';
 
 /** 利用者の ID として保存できる値（整数）に読む。フォームから届く数字の文字列は、データベースと同じように数として読む。読めなければ null */
 function asUserId(value: unknown): number | null {
@@ -29,6 +30,6 @@ const existingOwner: DecideOwner = (ctx, request) => {
 };
 
 export const IMPLEMENTATIONS: ImplementationRegistry = {
-  'mass-assignment/owner-from-body': { hook: 'memo.create.owner', run: claimedOwner },
-  'mass-assignment/owner-must-exist': { hook: 'memo.create.owner', run: existingOwner },
+  'mass-assignment/owner-from-body': DECIDE_OWNER.implement(claimedOwner),
+  'mass-assignment/owner-must-exist': DECIDE_OWNER.implement(existingOwner),
 };

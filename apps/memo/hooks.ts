@@ -6,6 +6,7 @@ import { XmlParseOption, type XmlParseResult } from '../../runtimes/browser/xml'
 import { TITLE_MAX_LENGTH, emitDecision, findMemo, lengthError, type Memo, type User } from './model';
 import { NAME_PATTERN, respondWithFixedMessage, validateNameWith } from './profile';
 import { checkTokenSignature } from './token';
+import { ACCEPT_STAMP, BUILD_SEARCH_QUERY, CHECK_TOKEN, DECIDE_OWNER, PARSE_IMPORT, PICK_NEIGHBORS, PREPARE_TITLE_INPUT, READ_MEMO, RENDER_COMMENT, RESPOND_TO_NAME_FAILURE, VALIDATE_NAME, VALIDATE_TITLE } from './hook-points';
 
 export type ReadResult = { status: 'ok'; memo: Memo } | { status: 'unauthenticated' | 'not-found' | 'forbidden' };
 
@@ -71,84 +72,84 @@ export function readStamp(data: unknown): string | null {
 
 export const HOOKS: HookDescriptor[] = [
   {
-    id: 'memo.read.authorize',
+    id: READ_MEMO.id,
     realm: 'server',
     contract: 1,
     baseline: 'memo/read-owner-check',
     description: 'ID 指定でメモを取得する処理。取得してよいかの判断（認可）を含む',
   },
   {
-    id: 'memo.search.query',
+    id: BUILD_SEARCH_QUERY.id,
     realm: 'server',
     contract: 1,
     baseline: 'memo/search-parameterized',
     description: '自分のメモを探す検索クエリを組み立てる処理',
   },
   {
-    id: 'comment.render',
+    id: RENDER_COMMENT.id,
     realm: 'view',
     contract: 1,
     baseline: 'memo/comment-text',
     description: '共有ページのコメントを画面に描画する処理',
   },
   {
-    id: 'memo.title.validate',
+    id: VALIDATE_TITLE.id,
     realm: 'server',
     contract: 1,
     baseline: 'memo/title-max-length',
     description: '保存するメモのタイトルを検証する処理（文字数の上限）',
   },
   {
-    id: 'memo.create.owner',
+    id: DECIDE_OWNER.id,
     realm: 'server',
     contract: 1,
     baseline: 'memo/create-owner-session',
     description: '作るメモの持ち主を決める処理',
   },
   {
-    id: 'memo.title.input',
+    id: PREPARE_TITLE_INPUT.id,
     realm: 'view',
     contract: 1,
     baseline: 'memo/title-input-max-length',
     description: 'メモの作成・編集画面のタイトル入力欄を整える処理（文字数の上限）',
   },
   {
-    id: 'memo.detail.neighbors',
+    id: PICK_NEIGHBORS.id,
     realm: 'view',
     contract: 1,
     baseline: 'memo/neighbors-own',
     description: 'メモの詳細画面の「前のメモ」「次のメモ」の移動先を決める処理',
   },
   {
-    id: 'profile.name.validate',
+    id: VALIDATE_NAME.id,
     realm: 'server',
     contract: 1,
     baseline: 'memo/name-pattern',
     description: '変更する表示名の入力チェック（使える文字と並び）',
   },
   {
-    id: 'profile.name.failure',
+    id: RESPOND_TO_NAME_FAILURE.id,
     realm: 'server',
     contract: 1,
     baseline: 'memo/name-failure-fixed-message',
     description: '表示名の保存をデータベースが断ったときに、利用者へ返す応答を作る処理',
   },
   {
-    id: 'memo.import.parse',
+    id: PARSE_IMPORT.id,
     realm: 'server',
     contract: 1,
     baseline: 'memo/import-no-xxe',
     description: '取り込む XML を、パーサー（libxml2）に渡す処理（パーサーのオプション）',
   },
   {
-    id: 'stamp.message.accept',
+    id: ACCEPT_STAMP.id,
     realm: 'view',
     contract: 1,
     baseline: 'memo/stamp-from-picker',
     description: '「スタンプを送る」画面に届いたメッセージを、スタンプとして受け入れるかを決める処理',
   },
   {
-    id: 'memo.token.verify',
+    id: CHECK_TOKEN.id,
     realm: 'server',
     contract: 1,
     baseline: 'memo/token-verify-signature',
@@ -226,16 +227,16 @@ const stampFromPicker: AcceptStamp = (event, picker) => {
 };
 
 export const BASELINE: ImplementationRegistry = {
-  'memo/read-owner-check': { hook: 'memo.read.authorize', run: readOwnerCheck },
-  'memo/search-parameterized': { hook: 'memo.search.query', run: searchParameterized },
-  'memo/comment-text': { hook: 'comment.render', run: commentText },
-  'memo/title-max-length': { hook: 'memo.title.validate', run: titleMaxLength },
-  'memo/create-owner-session': { hook: 'memo.create.owner', run: createOwnerSession },
-  'memo/title-input-max-length': { hook: 'memo.title.input', run: titleInputMaxLength },
-  'memo/neighbors-own': { hook: 'memo.detail.neighbors', run: neighborsOwn },
-  'memo/name-pattern': { hook: 'profile.name.validate', run: validateNameWith(NAME_PATTERN) },
-  'memo/name-failure-fixed-message': { hook: 'profile.name.failure', run: respondWithFixedMessage },
-  'memo/import-no-xxe': { hook: 'memo.import.parse', run: importNoXxe },
-  'memo/stamp-from-picker': { hook: 'stamp.message.accept', run: stampFromPicker },
-  'memo/token-verify-signature': { hook: 'memo.token.verify', run: checkTokenSignature },
+  'memo/read-owner-check': READ_MEMO.implement(readOwnerCheck),
+  'memo/search-parameterized': BUILD_SEARCH_QUERY.implement(searchParameterized),
+  'memo/comment-text': RENDER_COMMENT.implement(commentText),
+  'memo/title-max-length': VALIDATE_TITLE.implement(titleMaxLength),
+  'memo/create-owner-session': DECIDE_OWNER.implement(createOwnerSession),
+  'memo/title-input-max-length': PREPARE_TITLE_INPUT.implement(titleInputMaxLength),
+  'memo/neighbors-own': PICK_NEIGHBORS.implement(neighborsOwn),
+  'memo/name-pattern': VALIDATE_NAME.implement(validateNameWith(NAME_PATTERN)),
+  'memo/name-failure-fixed-message': RESPOND_TO_NAME_FAILURE.implement(respondWithFixedMessage),
+  'memo/import-no-xxe': PARSE_IMPORT.implement(importNoXxe),
+  'memo/stamp-from-picker': ACCEPT_STAMP.implement(stampFromPicker),
+  'memo/token-verify-signature': CHECK_TOKEN.implement(checkTokenSignature),
 };

@@ -7,7 +7,7 @@ import { SCHEMA } from '../schema';
 import { SHELL_TESTS } from '../tests';
 import { terminalView } from '../view';
 import { describeEvent } from './events';
-import { BASELINE, HOOKS, PROVISION_HOOK } from './hooks';
+import { BASELINE, HOOKS, LINUX_PROVISION_SUDOERS } from './hooks';
 import { provision, reset } from './provision';
 import { repoAddition } from './repo';
 import { secretAddition } from './secret';
@@ -29,10 +29,10 @@ export const linuxApp: AppModule = {
   // linux.repo は、同じ機械に git のリポジトリとデプロイ用の鍵（デプロイ用の利用者・ログインを許す鍵の一覧）を足したもの
   // linux.secret は、同じ機械の管理者のホームに、パスワードを書いた設定ファイル（~/.my.cnf）を足したもの
   fixtures: {
-    'linux.default': machineFixture(PROVISION_HOOK),
-    'linux.update': machineFixture(PROVISION_HOOK, updateAddition),
-    'linux.repo': machineFixture(PROVISION_HOOK, repoAddition),
-    'linux.secret': machineFixture(PROVISION_HOOK, secretAddition),
+    'linux.default': machineFixture(LINUX_PROVISION_SUDOERS),
+    'linux.update': machineFixture(LINUX_PROVISION_SUDOERS, updateAddition),
+    'linux.repo': machineFixture(LINUX_PROVISION_SUDOERS, repoAddition),
+    'linux.secret': machineFixture(LINUX_PROVISION_SUDOERS, secretAddition),
   },
   implementations: BASELINE,
   // 擬似シェルと同じテストが、本物の Linux でも通る

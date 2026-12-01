@@ -2,6 +2,7 @@
 // 正しい対策（送り主の窓を確かめる）は教材アプリの基準実装 memo/stamp-from-picker を使う
 import type { ImplementationRegistry } from '../../platform/contract';
 import { readStamp, type AcceptStamp } from '../../apps/memo/hooks';
+import { ACCEPT_STAMP } from '../../apps/memo/hook-points';
 
 /** 注入する脆弱な実装。中身がスタンプの形なら、だれが送ったメッセージでも受け入れる */
 const acceptAnySender: AcceptStamp = (event) => readStamp(event.data);
@@ -13,7 +14,7 @@ const nullOrigin: AcceptStamp = (event) => (event.origin === 'null' ? readStamp(
 const dropAll: AcceptStamp = () => null;
 
 export const IMPLEMENTATIONS: ImplementationRegistry = {
-  'postmessage-origin/accept-any-sender': { hook: 'stamp.message.accept', run: acceptAnySender },
-  'postmessage-origin/null-origin': { hook: 'stamp.message.accept', run: nullOrigin },
-  'postmessage-origin/drop-all': { hook: 'stamp.message.accept', run: dropAll },
+  'postmessage-origin/accept-any-sender': ACCEPT_STAMP.implement(acceptAnySender),
+  'postmessage-origin/null-origin': ACCEPT_STAMP.implement(nullOrigin),
+  'postmessage-origin/drop-all': ACCEPT_STAMP.implement(dropAll),
 };

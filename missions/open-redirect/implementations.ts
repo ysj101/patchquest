@@ -1,8 +1,8 @@
 // オープンリダイレクトのパックの実装。注入する脆弱な実装と、足りない対策・ふだんの使い方を壊す対策の実装（正しい対策は教材アプリの基準実装を使う）
 import type { ImplementationRegistry } from '../../platform/contract';
 import { HOME, type PickRedirect } from '../../apps/portal/hooks';
+import { PICK_REDIRECT } from '../../apps/portal/hooks';
 
-const HOOK = 'portal.signin.redirect';
 
 /** 注入する脆弱な実装：渡された行き先を、確かめずにそのまま返す */
 const unchecked: PickRedirect = (next) => next ?? HOME;
@@ -14,7 +14,7 @@ const prefixSlash: PickRedirect = (next) => (next?.startsWith('/') ? next : HOME
 const alwaysHome: PickRedirect = () => HOME;
 
 export const IMPLEMENTATIONS: ImplementationRegistry = {
-  'open-redirect/unchecked': { hook: HOOK, run: unchecked },
-  'open-redirect/prefix-slash': { hook: HOOK, run: prefixSlash },
-  'open-redirect/always-home': { hook: HOOK, run: alwaysHome },
+  'open-redirect/unchecked': PICK_REDIRECT.implement(unchecked),
+  'open-redirect/prefix-slash': PICK_REDIRECT.implement(prefixSlash),
+  'open-redirect/always-home': PICK_REDIRECT.implement(alwaysHome),
 };

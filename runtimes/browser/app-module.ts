@@ -6,7 +6,8 @@ import type {
   AppRequest,
   AppResponse,
   ExchangeDescription,
-  HookId,
+  Hook,
+  HookFunction,
   ImplementationRegistry,
   JsonPrimitive,
   JsonValue,
@@ -20,8 +21,6 @@ import type { RegexEngine } from './regex';
 import type { Database } from './sqlite';
 import type { XmlParser } from './xml';
 
-export type HookFunction = (...args: never[]) => unknown;
-
 export interface ServerContext {
   db: Database;
   /** XML のパーサー（libxml2）。外部の資源は、呼び出し側が渡す読み手からだけ読む */
@@ -29,7 +28,7 @@ export interface ServerContext {
   /** セッションから解決した利用者。未ログインや不明なセッションは null。リクエストの値からは決まらない */
   principal: ActorKey | null;
   /** フックの現在の実装 */
-  hook<F extends HookFunction>(id: HookId): F;
+  hook<F extends HookFunction>(hook: Hook<F>): F;
   /** 観測イベントを記録する */
   emit(type: string, data: Record<string, JsonValue>): void;
   /** 演習用の機械（本物の Linux）。machine を宣言したアプリにだけ渡る */
@@ -41,7 +40,7 @@ export interface ServerContext {
 export interface ViewContext {
   /** 現在の閲覧者として、教材アプリへリクエスト相当の呼び出しをする */
   request(request: AppRequest): Promise<AppResponse>;
-  hook<F extends HookFunction>(id: HookId): F;
+  hook<F extends HookFunction>(hook: Hook<F>): F;
   /** アプリ内の画面遷移 */
   navigate(route: string): void;
   /** 表示用の閲覧者名。未ログインは null */

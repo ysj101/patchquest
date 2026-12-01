@@ -1,10 +1,10 @@
 // 架空の機械の初期データ。seed からホスト名・利用者名・プログラム名を決める（spec §5.4）。時刻は固定で、同じ seed なら同じ機械になる
-import type { JsonPrimitive } from '../../platform/contract';
+import type { Hook, JsonPrimitive } from '../../platform/contract';
 import type { FixtureGenerator, HookAccessor } from '../../runtimes/browser/app-module';
 import type { Database } from '../../runtimes/browser/sqlite';
 import { random } from '../shared/random';
 import { COMMANDS } from './exec';
-import type { ProvisionSudoers } from './hooks';
+import { PROVISION_SUDOERS, type ProvisionSudoers } from './hooks';
 import { ROOT, SUDOERS_DIR, SUDOERS_FILE, type FileNode } from './model';
 import { parseSudoers } from './sudoers';
 
@@ -124,10 +124,10 @@ function build(db: Database, { host, operator, admin, operations, maintenance, p
 }
 
 /** 設定ファイルと、調べる手がかりになるファイルを置く。granted は運用担当への sudo の許可（交換点が決めた行） */
-function writeFiles(db: Database, { host, operator, operations, maintenance }: Cast, granted: string[], provisionHook: string, notes: string[]): string {
+function writeFiles(db: Database, { host, operator, operations, maintenance }: Cast, granted: string[], provisionHook: Hook<ProvisionSudoers>, notes: string[]): string {
   const operatorsSudoers = ['# 運用担当に sudo で許可する操作', ...granted].join('\n');
   const broken = parseSudoers(operatorsSudoers).errors[0];
-  if (broken) throw new Error(`${provisionHook} が返した設定を読めません（${broken.line} 行目：${broken.message}）`);
+  if (broken) throw new Error(`${provisionHook.id} が返した設定を読めません（${broken.line} 行目：${broken.message}）`);
 
   put(db, { path: '/etc/hostname', kind: 'file', owner: ROOT, readable: 'all', content: host });
   put(db, { path: SUDOERS_FILE, kind: 'file', owner: ROOT, readable: 'owner', content: ['# 管理者グループはすべてのコマンドを実行できる', '%admin ALL=(ALL) NOPASSWD: ALL'].join('\n') });
@@ -145,18 +145,18 @@ function writeFiles(db: Database, { host, operator, operations, maintenance }: C
 }
 
 /**
- * 機械の初期データを作る生成器。provisionHook は、運用担当への sudo の許可を決める交換点の ID。
+ * 機械の初期データを作る生成器。provisionHook は、運用担当への sudo の許可を決める交換点の札。
  * 同じ機械を別の教材アプリ（本物の Linux で動かす apps/shell/linux）でも使えるよう、交換点だけを差し替えられる。
  * add を渡すと、課題のためのファイルやプログラムを足した機械になる
  */
-export const machineFixture = (provisionHook: string, add: MachineAddition = NOTHING_ADDED): FixtureGenerator => (db, seed, hook) => {
+export const machineFixture = (provisionHook: Hook<ProvisionSudoers>, add: MachineAddition = NOTHING_ADDED): FixtureGenerator => (db, seed, hook) => {
   const machine = cast(seed);
   const { operator, admin, maintenance } = machine;
   const operations = machine.operations.map((operation) => operation.path);
   build(db, machine);
   const added = add(db, { operator: operator.name, admin: admin.name }, hook);
   // 運用担当への許可は交換点が決める。レシピが注入した実装なら、ここで過剰な許可が初期データに入る
-  const granted = hook<ProvisionSudoers>(provisionHook)({ operator: operator.name, operations: [...operations, ...added.operations], maintenance: [maintenance] });
+  const granted = hook(provisionHook)({ operator: operator.name, operations: [...operations, ...added.operations], maintenance: [maintenance] });
   const runbook = writeFiles(db, machine, granted, provisionHook, added.notes);
   const refs: Record<string, JsonPrimitive> = {
     'host.name': machine.host,
@@ -174,4 +174,4 @@ export const machineFixture = (provisionHook: string, add: MachineAddition = NOT
   return refs;
 };
 
-export const shellFixture = machineFixture('shell.sudoers.provision');
+export const shellFixture = machineFixture(PROVISION_SUDOERS);

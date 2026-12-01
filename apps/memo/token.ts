@@ -7,6 +7,7 @@ import { checked } from '../shared/checked';
 import { json } from '../shared/http';
 import { decodeToken, fromBase64Url, signToken, verifyToken, type DecodedToken } from './jwt';
 import { FIND_USER, MemoRow, UserRow, type User } from './model';
+import { CHECK_TOKEN } from './hook-points';
 
 export type TokenCheck = { ok: true; subject: string; reason: string } | { ok: false; subject: string | null; reason: string };
 
@@ -64,7 +65,7 @@ const LIST_OWN_MEMOS = 'SELECT id, owner_id AS ownerId, title, body FROM memos W
 async function memosByToken(ctx: ServerContext, req: AppRequest): Promise<AppResponse> {
   const raw = isObj(req.body) ? req.body.token : undefined;
   if (typeof raw !== 'string' || raw === '' || raw.length > TOKEN_MAX_LENGTH) return TOKEN_REQUIRED;
-  const check = await ctx.hook<CheckToken>('memo.token.verify')(ctx, raw);
+  const check = await ctx.hook(CHECK_TOKEN)(ctx, raw);
   const decoded = decodeToken(raw);
   const signatureValid = decoded !== null && (await hasValidSignature(ctx, decoded));
   ctx.emit('token.checked', { decision: check.ok ? 'accept' : 'reject', reason: check.reason, subject: check.subject, signatureValid });

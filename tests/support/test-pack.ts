@@ -1,6 +1,6 @@
 // 基盤の検証専用の課題パック。test-app のフックへ脆弱な実装を注入する。配布物には含めない
 import type { MissionPack } from '../../platform/contract';
-import type { ReadNote, RenderNote } from './test-app';
+import { READ_NOTE, RENDER_NOTE } from './test-app';
 
 export const testPack: MissionPack = {
   manifest: {
@@ -149,8 +149,8 @@ export const testPack: MissionPack = {
     debrief: { cause: '所有者を照合していない', defenseRationale: '取得時に照合する', takeaways: ['画面ではなく処理で守る'] },
   },
   implementations: {
-    'test-pack/any-owner': { hook: 'note.read', run: ((_ctx, note) => note) satisfies ReadNote },
-    'test-pack/deny-all': { hook: 'note.read', run: (() => 'forbidden') satisfies ReadNote },
-    'test-pack/html': { hook: 'note.render', run: ((el, body) => void (el.innerHTML = body)) satisfies RenderNote },
+    'test-pack/any-owner': READ_NOTE.implement((_ctx, note) => note),
+    'test-pack/deny-all': READ_NOTE.implement(() => 'forbidden'),
+    'test-pack/html': RENDER_NOTE.implement((el, body) => void (el.innerHTML = body)),
   },
 };
