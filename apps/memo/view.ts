@@ -208,7 +208,7 @@ function importView(root: HTMLElement, ctx: ViewContext): void {
   const importXml = async () => {
     results.replaceChildren();
     const res = await ctx.request({ method: 'POST', path: '/api/import', body: { xml: input.value } });
-    if (res.status !== 201) return void results.append(alert(errorText(res)));
+    if (res.status !== 201) return void results.append(el('p', { className: 'error' }, ...sentenceLines(errorText(res))));
     const { imported } = checked(ImportedBody, res.body, 'POST /api/import');
     results.append(
       el('p', { role: 'status' }, `${imported.length} 件のメモを取り込みました。`),

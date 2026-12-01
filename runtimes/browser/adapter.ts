@@ -123,7 +123,9 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
   async start(): Promise<void> {
     this.assertAlive();
     const prepared = this.phase.name === 'ready' || this.phase.name === 'halted' ? this.phase.prepared : undefined;
-    this.frameFor(prepared?.app);
+    const frame = this.frameFor(prepared?.app);
+    // ページを配る仕組みを用意できないブラウザでは、画面が白紙になる前に、ここで理由を知らせる
+    if (frame instanceof PagesFrame) await frame.ready();
   }
 
   /**

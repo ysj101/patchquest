@@ -1,7 +1,7 @@
 // ページを返すアプリ（http-pages）のサーバ役。スコープ（<assets>/pages/）の下へのリクエストを、札の持ち主の Host へ問い合わせ、
 // 返ってきた中身を本物の HTTP 応答にしてブラウザへ返す。教材ロジックと状態は持たない（止まるとメモリを失うため）。外へは通信しない
 import { HTTP_METHODS, isOneOf, type AppRequest, type AppResponse } from '../../../platform/contract';
-import { classifyLocation, externalNotice } from './location';
+import { classifyLocation, externalNotice, failureNotice } from './location';
 import { ISOLATION_POLICY, type RelayAnswer, type RelayAsk } from './protocol';
 
 /** lib.dom にない Service Worker の型のうち、ここで使う分 */
@@ -35,7 +35,7 @@ const plain = (status: number, message: string): Response =>
   new Response(message, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'content-security-policy': ISOLATION_POLICY } });
 
 /** 基盤が作るページ（教材アプリの応答ではないもの）。隔離の CSP を付ける */
-const page = (html: string): Response => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': ISOLATION_POLICY } });
+const page = (html: string, status = 200): Response => new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': ISOLATION_POLICY } });
 
 /** 1 つの Host に尋ねる。知らない札・時間切れは null */
 function ask(host: WindowClientLike, message: RelayAsk): Promise<RelayAnswer> {
@@ -102,10 +102,11 @@ async function respond(request: Request): Promise<Response> {
   if (request.method !== 'GET') appRequest.body = await formBody(request);
   const answer = await relay({ pqPages: { token, request: appRequest } });
   if (!answer) return plain(404, 'この画面は、もう使えません。学習画面から開き直してください。');
+  const pageBase = `${sw.registration.scope}${token}`;
   try {
-    return toHttp(answer.response, `${sw.registration.scope}${token}`);
+    return toHttp(answer.response, pageBase);
   } catch (error) {
-    return plain(502, `応答を作れませんでした：${error instanceof Error ? error.message : String(error)}`);
+    return page(failureNotice(error instanceof Error ? error.message : String(error), `${pageBase}/`), 502);
   }
 }
 

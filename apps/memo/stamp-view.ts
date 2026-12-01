@@ -54,6 +54,15 @@ export function closeStampScreen(): void {
   stopListening = null;
 }
 
+/** 送って見せるものの下に空ける幅 */
+const BOTTOM_GAP_PX = 8;
+
+/** node の下の端が見えるところまで、この文書だけを送る。scrollIntoView は、この文書を開いている外側のページまで送る */
+function showInOwnPage(node: HTMLElement): void {
+  const hiddenPx = node.getBoundingClientRect().bottom + BOTTOM_GAP_PX - window.innerHeight;
+  if (hiddenPx > 0) window.scrollBy({ top: hiddenPx });
+}
+
 function embed(ctx: ViewContext, name: string, title: string, press: boolean): HTMLIFrameElement {
   const frame = el('iframe', { className: 'embed', title, src: ctx.embedSrc(name, press ? AUTO_PRESS : '') });
   // 埋め込むページにも、スクリプトだけを許す（この画面の DOM やデータには触れさせない）
@@ -87,6 +96,7 @@ export async function stampScreen(root: HTMLElement, ctx: ViewContext, id: strin
       const created = await ctx.request({ method: 'POST', path: `/api/pages/${id}/comments`, body: { body: stamp } });
       const line = created.status === 201 ? `${ctx.viewer ?? ''} さんの名前で「${stamp}」を書き込みました` : `「${stamp}」を書き込めませんでした（${created.status}）`;
       written.append(el('li', {}, line));
+      showInOwnPage(written);
     }
     ctx.emit('message.received', { sender, origin: event.origin, data: JSON.stringify(event.data), accepted: stamp !== null });
     if (sender === press) markHandled();
@@ -104,11 +114,13 @@ export async function stampScreen(root: HTMLElement, ctx: ViewContext, id: strin
   root.append(
     back,
     el('h2', {}, `スタンプを送る：${title}`),
-    el('p', { className: 'muted' }, ...sentenceLines('スタンプを押すと、あなたの名前でコメントに書き込みます。下の 2 つの枠は、どちらもこの画面とは別のページです。')),
+    el('p', { className: 'muted' }, ...sentenceLines('スタンプを押すと、あなたの名前でコメントに書き込みます。下の部品と広告は、どちらもこの画面とは別のページです。')),
     picker,
     ad,
     el('h3', {}, 'この画面で書き込んだスタンプ'),
     written,
   );
+  // 画面の上にはメモ帳の見出しとメニューがあり、そのままでは 2 つの枠が見えるところに入らない
+  window.scrollBy({ top: back.getBoundingClientRect().top });
   if (press !== null) await handled;
 }

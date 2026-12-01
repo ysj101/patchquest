@@ -82,14 +82,15 @@ pnpm run check:unused       # knip：使われていないファイル・export�
 pnpm run test:unit          # ユニットテスト（演習用の機械を起動するものを除く）
 ```
 
-演習用の機械（本物の Linux）を起動するユニットテスト（`*.machine.test.ts`）とカバレッジの下限は、手元の負荷と時間を減らすために `check` から外してあります。CI は `pnpm run check:ci` で、上の検査に加えて、ユニットテスト全件とカバレッジの下限（`pnpm run test:coverage`）を確かめます。機械のテストは、ほかのテストのあとに 1 ファイルずつ走ります。機械や Linux 端末を変えたときは、手元でも `pnpm run check:ci` を走らせます。
+演習用の機械（本物の Linux）を起動するユニットテスト（`*.machine.test.ts`）とカバレッジの下限は、手元の負荷と時間を減らすために `check` から外してあります。`pnpm run check:ci` は、上の検査に加えて、カバレッジの下限（`pnpm run test:coverage`）と、機械を起動するパックの出荷前検証（`pnpm run test:machine-packs`）を確かめます。機械のテストは、ほかのテストのあとに 1 ファイルずつ走ります。CI は、同じ検査を 10 分の上限に収めるために、ジョブに分けて並べます。機械や Linux 端末を変えたときは、手元でも `pnpm run check:ci` を走らせます。
 
 - 導入時点で残っていた lint 違反は `eslint-suppressions.json` に件数ごと記録してあり、増えたときだけ失敗します。直したら `pnpm run lint:prune` で記録を減らします。
 - `pnpm run audit:duplication` は重複を git blame 付きで一覧し、`report/` に HTML を出します（定期的に眺める用。毎週 CI でも作ります）。
 - ESLint（typescript-eslint）は TypeScript 7 の API にまだ対応していないため、`typescript` は TypeScript 6 の API 互換パッケージ（`@typescript/typescript6`）を指し（pnpm-workspace.yaml の catalog。依存パッケージの分も overrides で揃える）、型検査の `tsc` は `@typescript/native`（TypeScript 7）を使います。
 
 push（main）と PR ごとに、GitHub Actions（`.github/workflows/ci.yml`）が次を実行します。
-- 品質ゲート（`pnpm run check:ci`）とビルド（DOM 安全性・依存の境界・外部参照の検査を含む）
+- 品質ゲート（`pnpm run check:static` と `pnpm run test:coverage`）とビルド（DOM 安全性・依存の境界・外部参照の検査を含む）
+- 機械を起動するパックの出荷前検証（`pnpm run test:machine-packs`。パックを組に分けて、別のランナーで並べる）
 - 配布物の確認
 
 main へのマージ後（push）だけ、次も実行します。

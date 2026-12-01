@@ -13,7 +13,7 @@ export const leakedKeyPack: MissionPack = {
   manifest: {
     schemaVersion: 1,
     id: 'leaked-key',
-    version: '1.0.0',
+    version: '1.0.1',
     kind: 'mission',
     // 新しい課題なので、ベータ版にする。設定で表示を有効にした人にだけ出る（AGENTS.md「新しい課題はベータ版にする」）
     release: 'beta',

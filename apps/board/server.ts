@@ -2,10 +2,11 @@
 // 主体はセッションから解決する。掲示板のページの応答には、サーバの設定で決めたヘッダを付ける
 import { isObj, type AppRequest, type AppResponse } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
-import { escapeHtml, pageDocument, pageLink } from '../../runtimes/browser/pages/document';
+import { escapeHtml, pageDocument, pageLink, sentenceLines } from '../../runtimes/browser/pages/document';
 import { ADMIN } from './fixtures';
 import { CSP_HEADER, RENDER_HOOK, type RenderComment } from './hooks';
 import { HEADER_VALUE_MAX_LENGTH, listComments, responseHeaders, setResponseHeader } from './model';
+import { policyNotes } from './policy-notes';
 
 export const BOARD_ROUTE = '/board';
 export const SETTINGS_ROUTE = '/admin/headers';
@@ -35,21 +36,22 @@ ${comments}
 
 const message = (route: string, status: number, title: string, text: string): AppResponse => ({
   status,
-  body: page(route, title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p><p><a href="${pageLink(route, BOARD_ROUTE)}">掲示板へ戻る</a></p>`),
+  body: page(route, title, `<h1>${escapeHtml(title)}</h1><p>${sentenceLines(text)}</p><p><a href="${pageLink(route, BOARD_ROUTE)}">掲示板へ戻る</a></p>`),
 });
 
 /** 応答ヘッダの設定のページ。管理者だけが開ける。ここで決めた値が、掲示板のページの応答に付く */
 function settings(ctx: ServerContext, notice = ''): AppResponse {
   const current = responseHeaders(ctx.db)[CSP_HEADER] ?? '';
   const body = `<header><h1>応答ヘッダの設定</h1>${viewerLine(ctx)}</header>
-<p>掲示板のページ（${BOARD_ROUTE}）の応答に付けるヘッダを決めます。空にして保存すると、ヘッダを付けません。</p>
-${notice ? `<p class="notice" role="alert">${escapeHtml(notice)}</p>` : ''}
+<p>${sentenceLines(`掲示板のページ（${BOARD_ROUTE}）の応答に付けるヘッダを決めます。空にして保存すると、ヘッダを付けません。`)}</p>
+${notice ? `<p class="notice" role="alert">${sentenceLines(notice)}</p>` : ''}
 <form method="post" action="${pageLink(SETTINGS_ROUTE, SETTINGS_ROUTE)}">
 <label for="value">Content-Security-Policy</label>
 <input id="value" name="value" value="${escapeHtml(current)}" maxlength="${String(HEADER_VALUE_MAX_LENGTH)}" autocomplete="off" spellcheck="false">
 <button type="submit">保存する</button>
 </form>
 <p>いまの値：${current ? `<code>${escapeHtml(current)}</code>` : '（付けていません）'}</p>
+${policyNotes(current).map((note) => `<p class="notice">${sentenceLines(note)}</p>`).join('\n')}
 <p><a href="${pageLink(SETTINGS_ROUTE, BOARD_ROUTE)}">掲示板へ戻る</a></p>`;
   return { status: notice ? 400 : 200, body: page(SETTINGS_ROUTE, '応答ヘッダの設定', body) };
 }

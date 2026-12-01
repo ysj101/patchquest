@@ -1,6 +1,7 @@
-# CI。push（main）と PR ごとに、品質ゲート（pnpm run check:ci：型・lint・重複・未使用コード・ユニットテスト全件とカバレッジ。手元の pnpm run check が
+# CI。push（main）と PR ごとに、品質ゲート（pnpm run check:ci と同じ検査：型・lint・重複・未使用コード・ユニットテスト全件とカバレッジ。手元の pnpm run check が
 # 走らせない、演習用の機械を起動するテストとカバレッジの下限は、ここで確かめる）と
-# ビルド（DOM 安全性・依存の境界・外部参照の検査を含む）、配布物の確認を行う。PR で走るのはこの 2 つだけ。
+# ビルド（DOM 安全性・依存の境界・外部参照の検査を含む）、配布物の確認を行う。PR で走るのはこれだけ。
+# 品質ゲートは 10 分の上限に収めるために分ける：機械を起動するパックの出荷前検証（いちばん時間がかかる）は、パックを組に分けて別のランナーで並べる。
 # Chrome の E2E とパックの出荷前検証は時間がかかるので、main へのマージ後（push）にだけ走らせる。本物の Linux を動かす「機械」を使う
 # テストは CPU を使い切るので同じ機械の上では並べられない（Issue #173）。そこで別のランナーに分けて並べる：
 # 通常の E2E・機械を使う E2E・パックごとの出荷前検証。出荷前検証はテストの一覧（パックごとに 1 件）から matrix を作るので、
@@ -67,8 +68,39 @@ jobs:
         with:
           sarif_file: report/jscpd-report.sarif
           category: jscpd
-      - run: pnpm run check:ci
+      # pnpm run check:ci のうち、機械を起動するパックの出荷前検証（pnpm run test:machine-packs）は、下の machine-packs のジョブで走らせる
+      - run: pnpm run check:static
+      - run: pnpm run test:coverage
       - run: pnpm run build
+
+  machine-packs:
+    name: 品質ゲート（機械を使うパックの出荷前検証 ${{ matrix.shard }}）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 機械を使うパックを、この数の組に分ける。パックが増えて 1 組が上限に近づいたら、組を増やす
+        shard: ['1/2', '2/2']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0（版は package.json の packageManager）
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 機械の配布物（鍵と中身は、checks のジョブの同じ段を参照）
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .machine
+          key: machine-${{ hashFiles('scripts/build-machine.mjs', 'scripts/cpio.mjs', 'scripts/machine-sources.mjs', 'apps/shell/linux/guest/**', 'pnpm-lock.yaml') }}
+          restore-keys: machine-
+      - run: pnpm run test:machine-packs
+        env:
+          PACK_VERIFICATION_SHARD: ${{ matrix.shard }}
 
   e2e:
     name: E2E（機械を使わないもの）

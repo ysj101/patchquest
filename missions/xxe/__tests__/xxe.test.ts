@@ -94,10 +94,26 @@ describe('観測ログに出る値', () => {
     expect(result.events.map((event) => event.type)).toEqual(['validation.failed']);
   });
 
-  it('解析に失敗したときは、libxml2 が出した理由を示す', async () => {
+  it('解析に失敗したときは、観測ログに libxml2 が出した理由を示し、応答にはよくある原因の説明を添える', async () => {
     const { result } = await importWith('xxe/import-noent', '<memos><memo>');
-    expect(result.response?.status).toBe(400);
+    expect(result.response).toEqual({
+      status: 400,
+      body: {
+        error:
+          'XML を取り込めませんでした。タグが閉じていないか、開くタグと閉じるタグの名前が合っていません。<title> は </title> で閉じます。（パーサーが出した文：Premature end of data in tag memo line 1）',
+        field: 'xml',
+      },
+    });
     expect(result.events.map((event) => describeEvent(event)).at(0)).toMatch(/^XML の解析：オプション XML_PARSE_NOENT\n求められた資源：なし\n解析の失敗：Premature end of data/);
+  });
+
+  it.each([
+    ['本文に & をそのまま書く', PLAIN_XML.replace('段ボール', 'A & B'), '文字としての & は &amp; と書きます。'],
+    ['場所の中に " を書く', externalEntityXml('/etc/"hostname'), '場所の中に " を書くと、そこで場所が終わったとみなされます。'],
+  ])('%sと、断る理由に、直し方の分かる説明が入る', async (_name, source, hint) => {
+    const { result } = await importWith('xxe/import-noent', source);
+    expect(result.response?.status).toBe(400);
+    expect(JSON.stringify(result.response?.body)).toContain(JSON.stringify(hint).slice(1, -1));
   });
 
   it('取り込みのやり取りは、取り込んだ XML を書いたとおりに示す。ほかのやり取りは説明しない', () => {

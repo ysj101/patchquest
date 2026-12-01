@@ -8,6 +8,7 @@ import { xmlOptionNames, type XmlNode, type XmlParseResult } from '../../runtime
 import { checked } from '../shared/checked';
 import { json } from '../shared/http';
 import type { ParseImport } from './hooks';
+import { importFailureMessage } from './import-failure';
 import { IMPORT_MAX_MEMOS, IMPORT_URL } from './import-xml';
 import { BODY_MAX_LENGTH, CreatedRow, TITLE_MAX_LENGTH, lengthError, type User } from './model';
 
@@ -66,7 +67,7 @@ export function importMemos(ctx: ServerContext, user: User, source: string): App
     return result;
   };
   const result = ctx.hook<ParseImport>('memo.import.parse')(parse, source);
-  if (!result.ok) return rejected(ctx, `XML を取り込めませんでした：${result.error}`);
+  if (!result.ok) return rejected(ctx, importFailureMessage(result.error));
   const read = readMemos(result.root);
   if ('error' in read) return rejected(ctx, read.error);
   // 所有者は常にセッションの利用者
