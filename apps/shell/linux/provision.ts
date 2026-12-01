@@ -5,6 +5,7 @@ import type { Machine } from '../../../runtimes/browser/machine';
 import type { Database } from '../../../runtimes/browser/sqlite';
 import { checked } from '../../shared/checked';
 import { AccountRow, FileNode, ROOT, SUDOERS_FILE, hostname } from '../model';
+import { accountCommands } from './accounts';
 import { heredoc, quote } from './script';
 
 /** 機械の中で、利用者のコマンドと係（guest/agent）がファイルを受け渡す場所 */
@@ -54,17 +55,10 @@ function grouped(command: string, placements: Placement[], key: (placement: Plac
   return values.map((value) => `${command} ${quote(value)} ${placements.filter((placement) => key(placement) === value).map((placement) => quote(placement.path)).join(' ')}`);
 }
 
-function accountCommands(db: Database): string[] {
+function accountCommandsOf(db: Database): string[] {
   const accounts = checked(zod.array(AccountRow), db.selectObjects(LIST_ACCOUNTS, [ROOT]), LIST_ACCOUNTS);
   const memberships = checked(zod.array(MembershipRow), db.selectObjects(LIST_MEMBERSHIPS, [ROOT]), LIST_MEMBERSHIPS);
-  const names = new Set(accounts.map((account) => account.name));
-  // 利用者と同じ名前のグループは、利用者を作るときにできる
-  const groups = [...new Set(memberships.map((membership) => membership.grp))].filter((group) => !names.has(group));
-  return [
-    ...groups.map((group) => `addgroup ${quote(group)}`),
-    ...accounts.map((account) => `adduser -D -u ${account.uid} -h ${quote(account.home)} ${quote(account.name)}`),
-    ...memberships.filter((membership) => membership.grp !== membership.account).map((membership) => `addgroup ${quote(membership.account)} ${quote(membership.grp)}`),
-  ];
+  return accountCommands(accounts, memberships);
 }
 
 /**
@@ -115,7 +109,7 @@ function provisionScript(db: Database): string {
     `date -s ${quote(CLOCK)} > /dev/null`,
     `hostname ${quote(host)}`,
     `echo ${quote(hosts)} > /etc/hosts`,
-    ...accountCommands(db),
+    ...accountCommandsOf(db),
     ...fileCommands(db),
     // ファイルの表では表せないもの（git の履歴など）を、初期データが決めたスクリプトで作る
     ...checked(zod.array(zod.string()), db.selectValues(LIST_SETUP), LIST_SETUP),

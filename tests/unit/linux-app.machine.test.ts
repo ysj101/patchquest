@@ -1,6 +1,8 @@
 // 教材アプリ「Linux 端末」（本物の Linux を WASM のエミュレータで動かす）が、擬似シェルと同じ共通テストを通すこと（spec A01）と、
 // 本物の sudo・visudo での一連の操作、機械の状態の変化の検出を確かめる
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 import { linuxApp } from '../../apps/shell/linux';
 import { sudoeditSave, visudoSave } from '../../apps/shell/scenario';
 import type { AppRequest, FixtureData, ObservedEvent, PrepareOptions } from '../../platform/contract';
@@ -37,6 +39,23 @@ it('配布物を一度読めなくても、次の準備では読み直して機�
   await expect(engine.prepare(options(7))).rejects.toThrow('読めません');
   await expect(engine.prepare(options(7))).resolves.toHaveProperty('refs');
   await engine.dispose();
+});
+
+// 運用担当の番号は seed から決まる。範囲の先頭の番号は、番号を指定せずに作るグループが取る番号と重なる
+it.each([
+  { seed: 118, uid: 1000 },
+  { seed: 876, uid: 1001 },
+  { seed: 7, uid: 1390 },
+])('運用担当の番号が $uid になる seed でも、利用者とグループを作って準備できる', { timeout: SLOW }, async ({ seed, uid }) => {
+  const engine = new AppEngine(readMachineAsset);
+  const { refs } = await engine.prepare(options(seed));
+  const { session } = await engine.invoke({ kind: 'session', actor: 'operator' });
+  const { response } = await engine.invoke({ kind: 'request', session: session ?? null, request: { method: 'POST', path: '/sh', body: { line: 'id -u; id -Gn' } } });
+  await engine.dispose();
+  const { stdout } = checked(zod.object({ stdout: zod.string() }), response?.body, '/sh');
+  const [number = '', groups = ''] = stdout.split('\n');
+  expect(Number(number)).toBe(uid);
+  expect(groups.split(' ').sort()).toEqual([String(refs['accounts.operator.name']), 'operators'].sort());
 });
 
 it('準備・初期化を続けて頼んでも 1 件ずつ順に行い、機械は 1 台だけ起動して、最後に頼んだ準備が残る', { timeout: SLOW }, async () => {
