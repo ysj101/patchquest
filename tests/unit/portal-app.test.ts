@@ -38,6 +38,15 @@ describe('初期データ', () => {
 
 const html = (response: { body: unknown } | undefined): string => (typeof response?.body === 'string' ? response.body : '');
 
+/** bob のセッションを用意する。login は、bob がサインインの画面（path）を開いたときの HTML を返す */
+async function asBob() {
+  const engine = new AppEngine();
+  await engine.prepare(options(1));
+  const session = (await engine.invoke({ kind: 'session', actor: 'bob' })).session ?? null;
+  const login = async (path: string) => html((await engine.invoke({ kind: 'request', session, request: { method: 'GET', path } })).response);
+  return { engine, session, login };
+}
+
 describe('応答の形', () => {
   it('どのリクエストにも、HTML の本文を返す（GET・POST 以外や、ないアドレスにも）。リダイレクトは本文のない 302 で、Location を持つ', async () => {
     const engine = new AppEngine();
@@ -67,11 +76,20 @@ describe('応答の形', () => {
     expect(html(response)).not.toContain('<form method="post"');
   });
 
+  it('サインインの画面の案内は、サインインしていない人にはサインインを求め、すでにサインインしている人には、だれとしてサインインしているかを伝える', async () => {
+    const { engine, session, login } = await asBob();
+    expect(await login('/login')).toContain('<p>続けるには、サインインしてください。</p>');
+    expect(await login('/login?next=%2F')).toContain('<p>続けるには、サインインしてください。<br>サインインのあとは、もとのページへ戻ります。</p>');
+    await engine.invoke({ kind: 'request', session, request: { method: 'POST', path: '/login', body: {} } });
+    const signedIn = await login('/login?next=%2F');
+    expect(signedIn).not.toContain('続けるには、サインインしてください。');
+    expect(signedIn).toContain('<p>いまは、bob としてサインインしています。<br>もう一度サインインすることもできます。<br>サインインのあとは、もとのページへ戻ります。</p>');
+    expect(signedIn).toContain('bob としてサインインする</button>');
+    expect(await login('/login')).toContain('<p>いまは、bob としてサインインしています。<br>もう一度サインインすることもできます。</p>');
+  });
+
   it('サインインの画面は、渡された行き先を文字としてフォームに入れる（タグとして働かない）。空の行き先は、渡されなかったものとして扱う', async () => {
-    const engine = new AppEngine();
-    await engine.prepare(options(1));
-    const session = (await engine.invoke({ kind: 'session', actor: 'bob' })).session ?? null;
-    const login = async (path: string) => html((await engine.invoke({ kind: 'request', session, request: { method: 'GET', path } })).response);
+    const { engine, session, login } = await asBob();
     expect(await login(`/login?next=${encodeURIComponent('"><b>x</b>')}`)).toContain('value="&quot;&gt;&lt;b&gt;x&lt;/b&gt;"');
     expect(await login('/login?next=')).not.toContain('name="next"');
     const { response } = await engine.invoke({ kind: 'request', session, request: { method: 'POST', path: '/login', body: { next: '' } } });

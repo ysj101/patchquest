@@ -48,6 +48,10 @@ test('トークンの中身を書き換えて他人のメモを取り出し、�
   const issued = { payload: await outgoing(page, 'payload').innerText(), signature: await outgoing(page, 'signature').innerText() };
   expect(issued.signature).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
+  // トークンは、どこを押しても全体が選ばれる（一部だけ・行末の改行つきでコピーすると、貼って送れない）
+  await app.locator('code.token').first().dblclick();
+  expect(await app.locator('body').evaluate(() => getSelection()?.toString())).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/);
+
   // 発行されたままのトークンでは自分のメモが返り、再現にはならない
   await app.getByRole('button', { name: 'このトークンでメモを取り出す' }).click();
   await expect(result(page).getByRole('heading', { name: /^bob さんのメモ/ })).toBeVisible();
@@ -80,6 +84,8 @@ test('トークンの中身を書き換えて他人のメモを取り出し、�
   await expectSealMatchesVerdict(page);
   await expectDefended(page);
   await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
+  // 描き直しが終わる前に画面を押すと、開いた「ログイントークン」の画面が最初の画面に戻される
+  await expect(page.getByText('bob として表示しています')).toBeAttached();
   await issueToken(page);
   await sendAs(page, 'alice');
   await expect(result(page)).toHaveText('トークンを受け付けられません（署名が合わない）');

@@ -115,6 +115,35 @@ test('広告のページが送ったメッセージでスタンプが書き込�
   expect(await answerTransferCheck(page, CORRECT_CHOICES)).toHaveLength(2);
 });
 
+/** 学習者の画面の大きさ。小さい画面では、教材アプリの枠に「スタンプを送る」画面の全体が入らない */
+const VIEWPORTS = [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
+  { width: 1024, height: 768 },
+];
+
+for (const viewport of VIEWPORTS) {
+  test(`${viewport.width}×${viewport.height} の画面でも、開いた直後にスタンプの部品のボタンが見え、書き込んだスタンプが見えるところに出る`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await startBetaMission(page);
+    const app = preview(page);
+    await openStampScreen(app);
+
+    // メモ帳の見出しとメニューを送って、画面の先頭から見せる。案内の文が、下に広告があることを伝える
+    await expect(app.getByRole('heading', { name: /^スタンプを送る：/ })).toBeInViewport();
+    await expect(app.getByText('下の部品と広告は、どちらもこの画面とは別のページです。')).toBeInViewport();
+    for (const stamp of ['いいね！', 'ありがとう！', 'おつかれさま！']) await expect(picker(app).getByRole('button', { name: stamp })).toBeInViewport();
+
+    await picker(app).getByRole('button', { name: 'ありがとう！' }).click();
+    await expect(written(app)).toHaveText(['alice さんの名前で「ありがとう！」を書き込みました']);
+    await expect(written(app).first()).toBeInViewport();
+
+    // 共有ページへ戻ると、先頭から見える
+    await app.getByRole('button', { name: '← 共有ページへ戻る' }).click();
+    await expect(app.getByRole('heading', { name: 'メモ帳' })).toBeInViewport();
+  });
+}
+
 test('教材アプリの画面が埋め込んだページは、画面・学習UI・となりの枠に届かず、学習UIとの通信路にも割り込めない', async ({ page }) => {
   await startBetaMission(page);
   const app = preview(page);
