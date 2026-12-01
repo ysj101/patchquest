@@ -6,7 +6,8 @@ import { checked } from '../shared/checked';
 import { el, sentenceLines } from '../shared/dom';
 import { PageBody } from './api';
 import type { MessageSender } from './events';
-import { STAMPS, type AcceptStamp, type StampMessage } from './hooks';
+import { STAMPS, type StampMessage } from './hooks';
+import { ACCEPT_STAMP } from './hook-points';
 
 /** 埋め込むページに渡すと、開いた直後にボタンを 1 回押したことにする。ボタンを押せない自動テストが、route の ?press= で使う */
 const AUTO_PRESS = 'auto';
@@ -81,7 +82,7 @@ export async function stampScreen(root: HTMLElement, ctx: ViewContext, id: strin
   const picker = embed(ctx, 'stamp-picker', 'スタンプの部品', press === 'picker');
   const ad = embed(ctx, 'ad', '広告', press === 'ad');
   const written = el('ul', { className: 'stamp-written', ariaLabel: 'この画面で書き込んだスタンプ' });
-  const accept = ctx.hook<AcceptStamp>('stamp.message.accept');
+  const accept = ctx.hook(ACCEPT_STAMP);
   let markHandled!: () => void;
   const handled = new Promise<void>((resolve) => (markHandled = resolve));
 

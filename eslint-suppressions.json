@@ -295,11 +295,6 @@
       "count": 1
     }
   },
-  "runtimes/browser/app-module.ts": {
-    "@typescript-eslint/no-unnecessary-type-parameters": {
-      "count": 2
-    }
-  },
   "runtimes/browser/engine.ts": {
     "id-length": {
       "count": 4
@@ -345,12 +340,6 @@
     }
   },
   "runtimes/browser/registry.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-parameters": {
-      "count": 1
-    },
     "id-length": {
       "count": 2
     },

@@ -3,6 +3,7 @@
 import { respondWithFixedMessage, type RespondToNameFailure } from '../../../apps/memo/profile';
 import type { PackVerificationData } from '../../../tests/support/verification-data';
 import { failureWithInternals } from '../implementations';
+import { RESPOND_TO_NAME_FAILURE } from '../../../apps/memo/hook-points';
 
 /** 送られた表示名が bob のときだけ、決まった文を返す。ほかの表示名では、エラーの文と SQL の文が応答に出たまま */
 const fixedOnlyForBob: RespondToNameFailure = (ctx, failure) => (failure.bind[0] === 'bob' ? respondWithFixedMessage(ctx, failure) : failureWithInternals(ctx, failure));
@@ -10,7 +11,7 @@ const fixedOnlyForBob: RespondToNameFailure = (ctx, failure) => (failure.bind[0]
 export const errorLeakVerification: PackVerificationData = {
   packId: 'error-leak',
   implementations: {
-    'error-leak/wrong-fix-only-bob': { hook: 'profile.name.failure', run: fixedOnlyForBob },
+    'error-leak/wrong-fix-only-bob': RESPOND_TO_NAME_FAILURE.implement(fixedOnlyForBob),
   },
   candidates: [{ id: 'wrong-fix-only-bob', apply: [{ hook: 'profile.name.failure', implementation: 'error-leak/wrong-fix-only-bob' }], expected: 'insufficient' }],
   answerTerms: ['決まった文'],

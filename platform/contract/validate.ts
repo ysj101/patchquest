@@ -17,6 +17,7 @@ import {
 import { ANONYMOUS, CAPABILITIES, HTTP_METHODS, type AppDescriptor, type ImplementationRegistry } from './runtime';
 import { STEP_KINDS, TEST_CATEGORIES } from './scenario';
 import { Checker, isObj, type Obj } from './checker';
+import { isIssuedImplementation } from './hook';
 import { isVersion, isVersionRange, satisfies } from './version';
 import { splitCommandSlots, splitInlineCode } from './inline-code';
 
@@ -89,8 +90,9 @@ export function validatePack(pack: MissionPack, ctx: ValidationContext = {}): st
   });
 
   // 実装の登録簿はカタログ全体で 1 つなので、課題 ID で名前空間を分け、他の課題やアプリの実装と重ならないようにする
-  for (const id of Object.keys(c.obj('implementations', pack.implementations))) {
+  for (const [id, entry] of Object.entries(c.obj('implementations', pack.implementations))) {
     if (!id.startsWith(`${String(m.id)}/`)) c.fail(`implementations.${id}`, `実装 ID は「${String(m.id)}/」で始めてください`);
+    if (!isIssuedImplementation(entry)) c.fail(`implementations.${id}`, 'フックの札の implement で作ってください');
   }
   const implementations = { ...ctx.sharedImplementations, ...pack.implementations };
   const checkChanges = (path: string, v: unknown, nonEmpty = true) =>

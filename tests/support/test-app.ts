@@ -1,5 +1,5 @@
 // RuntimeAdapter と基盤の検証専用の小さな教材アプリ。配布物には含めない
-import type { AppRequest, AppResponse } from '../../platform/contract';
+import { Hook, type AppRequest, type AppResponse } from '../../platform/contract';
 import { el } from '../../apps/shared/dom';
 import { json } from '../../apps/shared/http';
 import { random } from '../../apps/shared/random';
@@ -10,6 +10,10 @@ export type ReadNote = (ctx: ServerContext, note: Note | null) => Note | 'forbid
 export type RenderNote = (el: HTMLElement, body: string) => void;
 /** 配備時の公開範囲を決める処理。初期データ生成器が呼び、注入された実装なら初期データに問題が仕込まれる */
 export type ProvisionAccess = () => 'owner' | 'everyone';
+
+export const READ_NOTE = new Hook<ReadNote>('note.read');
+export const RENDER_NOTE = new Hook<RenderNote>('note.render');
+export const PROVISION_ACCESS = new Hook<ProvisionAccess>('note.provision');
 
 function handle(ctx: ServerContext, req: AppRequest): AppResponse {
   const [, resource, id] = req.path.split('/');
@@ -29,7 +33,7 @@ function handle(ctx: ServerContext, req: AppRequest): AppResponse {
   }
   if (req.method === 'GET' && resource === 'notes' && id) {
     const note = (ctx.db.selectObject('SELECT id, owner, body FROM notes WHERE id = ?', [Number(id)]) as Note | undefined) ?? null;
-    const result = ctx.hook<ReadNote>('note.read')(ctx, note);
+    const result = ctx.hook(READ_NOTE)(ctx, note);
     if (result === 'forbidden') return json(403, { error: 'forbidden' });
     return result ? json(200, { note: result }) : json(404, { error: 'not found' });
   }
@@ -59,7 +63,7 @@ async function render(root: HTMLElement, route: string, ctx: ViewContext): Promi
   const res = await ctx.request({ method: 'GET', path: '/notes' });
   const items = ((res.body as { notes?: Note[] }).notes ?? []).map((note) => {
     const li = el('li');
-    ctx.hook<RenderNote>('note.render')(li, note.body);
+    ctx.hook(RENDER_NOTE)(li, note.body);
     return li;
   });
   root.append(el('ul', {}, ...items));
@@ -89,16 +93,16 @@ export const testApp: AppModule = {
     },
     // 配備時の公開範囲を provision フックに決めさせ、初期データ（config）へ書く。注入された実装なら everyone になる
     'test.provisioned': (db, seed, hook) => {
-      const access = hook<ProvisionAccess>('note.provision')();
+      const access = hook(PROVISION_ACCESS)();
       db.exec({ sql: 'INSERT INTO config (key, value) VALUES (?, ?)', bind: ['access', access] });
       return { 'config.access': access };
     },
   },
   implementations: {
-    'test-app/owner-only': { hook: 'note.read', run: ((ctx, note) => (note && note.owner !== ctx.principal ? 'forbidden' : note)) satisfies ReadNote },
-    'test-app/text': { hook: 'note.render', run: ((el, body) => void (el.textContent = body)) satisfies RenderNote },
-    'test-app/provision-owner': { hook: 'note.provision', run: (() => 'owner') satisfies ProvisionAccess },
-    'test-app/provision-everyone': { hook: 'note.provision', run: (() => 'everyone') satisfies ProvisionAccess },
+    'test-app/owner-only': READ_NOTE.implement((ctx, note) => (note && note.owner !== ctx.principal ? 'forbidden' : note)),
+    'test-app/text': RENDER_NOTE.implement((el, body) => void (el.textContent = body)),
+    'test-app/provision-owner': PROVISION_ACCESS.implement(() => 'owner'),
+    'test-app/provision-everyone': PROVISION_ACCESS.implement(() => 'everyone'),
   },
   tests: [],
   handle,

@@ -2,14 +2,16 @@
 import { catalog } from '@catalog';
 import {
   RuntimeError,
+  type Hook,
   type HookDescriptor,
+  type HookFunction,
   type HookId,
   type HookRealm,
   type ImplementationId,
   type ImplementationRegistry,
   type ImplementationSelection,
 } from '../../platform/contract';
-import type { AppModule, HookFunction } from './app-module';
+import type { AppModule } from './app-module';
 
 /** 実装の登録簿をまとめる。同じ ID があると、ある課題の実装が別の課題の関数で黙って置き換わるため、エラーにする */
 export function mergeImplementations(registries: ImplementationRegistry[]): ImplementationRegistry {
@@ -56,8 +58,6 @@ export function splitByRealm(app: AppModule, selection: ImplementationSelection)
 }
 
 /** 選ばれた実装（未選択なら基準実装）の関数を返す */
-export function resolveHook<F extends HookFunction>(app: AppModule, selection: ImplementationSelection, hook: HookId): F {
-  const entry = implementations[selection[hook] ?? hookDescriptor(app, hook).baseline];
-  if (entry?.hook !== hook) throw new Error(`フック ${hook} の実装が見つかりません`);
-  return entry.run as F;
+export function resolveHook<F extends HookFunction>(app: AppModule, selection: ImplementationSelection, hook: Hook<F>): F {
+  return hook.run(implementations[selection[hook.id] ?? hookDescriptor(app, hook.id).baseline]);
 }

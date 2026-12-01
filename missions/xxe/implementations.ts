@@ -3,6 +3,7 @@
 // パーサーは本物の libxml2（WASM）。読ませるファイルは、初期データがメモリの中に作った架空のものだけ
 import type { ImplementationRegistry } from '../../platform/contract';
 import { XmlParseOption, type ParseImport } from '../../apps/memo/hooks';
+import { PARSE_IMPORT } from '../../apps/memo/hook-points';
 
 const { XML_PARSE_NOENT, XML_PARSE_NONET } = XmlParseOption;
 
@@ -16,7 +17,7 @@ const importNonet: ParseImport = (parse, source) => parse(source, XML_PARSE_NOEN
 const importDisabled: ParseImport = () => ({ ok: false, error: '取り込みは停止しています', resources: [] });
 
 export const IMPLEMENTATIONS: ImplementationRegistry = {
-  'xxe/import-noent': { hook: 'memo.import.parse', run: importNoent },
-  'xxe/import-nonet': { hook: 'memo.import.parse', run: importNonet },
-  'xxe/import-disabled': { hook: 'memo.import.parse', run: importDisabled },
+  'xxe/import-noent': PARSE_IMPORT.implement(importNoent),
+  'xxe/import-nonet': PARSE_IMPORT.implement(importNonet),
+  'xxe/import-disabled': PARSE_IMPORT.implement(importDisabled),
 };

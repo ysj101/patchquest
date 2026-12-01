@@ -5,6 +5,7 @@ import { errorMessage, isObj, type AppRequest, type AppResponse } from '../../pl
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { json } from '../shared/http';
 import { NAME_MAX_LENGTH, lengthError, type User } from './model';
+import { RESPOND_TO_NAME_FAILURE, VALIDATE_NAME } from './hook-points';
 
 /** ok：使える名前 / invalid：使えない名前（message は利用者に示す説明）/ aborted：チェックが終わらず、結論が出なかった */
 export type NameCheck = { status: 'ok' } | { status: 'invalid'; message: string } | { status: 'aborted' };
@@ -80,7 +81,7 @@ export function changeName(ctx: ServerContext, req: AppRequest, user: User): App
   if (typeof name !== 'string' || name === '') return invalid('表示名を入力してください');
   const tooLong = lengthError('表示名', name, NAME_MAX_LENGTH);
   if (tooLong) return invalid(tooLong);
-  const checked = ctx.hook<ValidateName>('profile.name.validate')(ctx, name);
+  const checked = ctx.hook(VALIDATE_NAME)(ctx, name);
   if (checked.status === 'aborted') return json(503, { error: NAME_ABORTED, field: 'name' });
   if (checked.status === 'invalid') return invalid(checked.message);
   const bind = [name, user.id];
@@ -88,7 +89,7 @@ export function changeName(ctx: ServerContext, req: AppRequest, user: User): App
     ctx.db.exec({ sql: UPDATE_NAME, bind });
   } catch (error) {
     // 表示名が重なると、SQLite が UNIQUE 制約で断る。応答の作り方は交換点が決める
-    return ctx.hook<RespondToNameFailure>('profile.name.failure')(ctx, { sql: UPDATE_NAME, bind, message: errorMessage(error) });
+    return ctx.hook(RESPOND_TO_NAME_FAILURE)(ctx, { sql: UPDATE_NAME, bind, message: errorMessage(error) });
   }
   return json(200, { user: { id: user.id, key: user.key, name } });
 }

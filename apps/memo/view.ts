@@ -6,12 +6,12 @@ import { checked } from '../shared/checked';
 import { el, sentenceLines } from '../shared/dom';
 import { errorText } from '../shared/http';
 import { CommentBody, ImportedBody, MeBody, MemoBody, MemosBody, PageBody, PagesBody, SearchBody } from './api';
-import type { PickNeighbors, PrepareTitleInput, RenderComment } from './hooks';
 import { IMPORT_MAX_LENGTH, PLAIN_XML } from './import-xml';
 import { BODY_MAX_LENGTH, COMMENT_MAX_LENGTH, QUERY_MAX_LENGTH } from './model';
 import { profileView } from './profile-view';
 import { closeStampScreen, stampScreen } from './stamp-view';
 import { tokenView } from './token-view';
+import { PICK_NEIGHBORS, PREPARE_TITLE_INPUT, RENDER_COMMENT } from './hook-points';
 
 /** 画面内の移動はフレームを遷移させず、アプリ内で描画し直す */
 function linkButton(label: string, onClick: () => void): HTMLButtonElement {
@@ -89,7 +89,7 @@ async function detail(root: HTMLElement, ctx: ViewContext, id: string): Promise<
 
 /** 「前のメモ」「次のメモ」。移動先は交換点（memo.detail.neighbors）が決める */
 function neighborLinks(ctx: ViewContext, id: number, ownIds: number[]): HTMLElement {
-  const { prev, next } = ctx.hook<PickNeighbors>('memo.detail.neighbors')({ id, ownIds });
+  const { prev, next } = ctx.hook(PICK_NEIGHBORS)({ id, ownIds });
   return el(
     'nav',
     { className: 'row', ariaLabel: '前後のメモ' },
@@ -107,7 +107,7 @@ async function form(root: HTMLElement, ctx: ViewContext, id?: string): Promise<v
   }
   // 入力欄の文字数制限は画面だけの制限。教材ロジック側でも検証する
   const title = el('input', { name: 'title', value: initial.title, required: true });
-  ctx.hook<PrepareTitleInput>('memo.title.input')(title);
+  ctx.hook(PREPARE_TITLE_INPUT)(title);
   const body = el('textarea', { name: 'body', value: initial.body, maxLength: BODY_MAX_LENGTH, rows: 5 });
   const message = el('p', { className: 'error', role: 'alert' });
   // sandbox ではフォーム送信が禁止されているため、submit ではなくボタンのクリックで保存する
@@ -143,7 +143,7 @@ async function page(root: HTMLElement, ctx: ViewContext, id: string): Promise<vo
   const res = await ctx.request({ method: 'GET', path: `/api/pages/${id}` });
   if (res.status !== 200) return void root.append(alert(errorText(res)));
   const { page: p, comments } = checked(PageBody, res.body, `GET /api/pages/${id}`);
-  const renderComment = ctx.hook<RenderComment>('comment.render');
+  const renderComment = ctx.hook(RENDER_COMMENT);
   const commentItem = (c: { authorName: string; body: string }) => {
     const body = el('span', { className: 'comment-body' });
     renderComment(body, { body: c.body });

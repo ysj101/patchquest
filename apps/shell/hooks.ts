@@ -1,5 +1,5 @@
 // 擬似シェルが公開する交換点（フック）と、その安全な基準実装
-import type { HookDescriptor, ImplementationRegistry } from '../../platform/contract';
+import { Hook, type HookDescriptor, type ImplementationRegistry } from '../../platform/contract';
 
 /**
  * 配備時に、運用担当へ sudo で許可するコマンドを決める処理。返した行が運用担当向けの設定ファイルの本文になる。
@@ -8,9 +8,11 @@ import type { HookDescriptor, ImplementationRegistry } from '../../platform/cont
  */
 export type ProvisionSudoers = (input: { operator: string; operations: string[]; maintenance: string[] }) => string[];
 
+export const PROVISION_SUDOERS = new Hook<ProvisionSudoers>('shell.sudoers.provision');
+
 export const HOOKS: HookDescriptor[] = [
   {
-    id: 'shell.sudoers.provision',
+    id: PROVISION_SUDOERS.id,
     realm: 'server',
     contract: 1,
     baseline: 'shell/sudoers-least-privilege',
@@ -22,5 +24,5 @@ export const HOOKS: HookDescriptor[] = [
 export const leastPrivilege: ProvisionSudoers = ({ operator, operations }) => [`${operator} ALL=(root) NOPASSWD: ${operations.join(', ')}`];
 
 export const BASELINE: ImplementationRegistry = {
-  'shell/sudoers-least-privilege': { hook: 'shell.sudoers.provision', run: leastPrivilege },
+  'shell/sudoers-least-privilege': PROVISION_SUDOERS.implement(leastPrivilege),
 };

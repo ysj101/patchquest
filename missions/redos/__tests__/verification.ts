@@ -3,6 +3,7 @@
 import { validateNameWith, type ValidateName } from '../../../apps/memo/profile';
 import type { PackVerificationData } from '../../../tests/support/verification-data';
 import { NESTED_PATTERN } from '../implementations';
+import { VALIDATE_NAME } from '../../../apps/memo/hook-points';
 
 const nameNested = validateNameWith(NESTED_PATTERN);
 
@@ -12,7 +13,7 @@ const nameBlockBang: ValidateName = (ctx, name) => (name.includes('!') ? { statu
 export const redosVerification: PackVerificationData = {
   packId: 'redos',
   implementations: {
-    'redos/wrong-fix-block-bang': { hook: 'profile.name.validate', run: nameBlockBang },
+    'redos/wrong-fix-block-bang': VALIDATE_NAME.implement(nameBlockBang),
   },
   candidates: [{ id: 'wrong-fix-block-bang', apply: [{ hook: 'profile.name.validate', implementation: 'redos/wrong-fix-block-bang' }], expected: 'insufficient' }],
   answerTerms: ['入れ子', '書き直', '1 通り', '必ず 1 つ'],

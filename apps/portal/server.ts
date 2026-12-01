@@ -4,7 +4,7 @@ import * as zod from 'zod/mini';
 import { isObj, type AppRequest, type AppResponse } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { checked } from '../shared/checked';
-import { isExternal, withinSite, type PickRedirect } from './hooks';
+import { PICK_REDIRECT, isExternal, withinSite } from './hooks';
 import { ADDRESS_ROUTE, HOME_ROUTE, LOGIN_ROUTE, addressPage, homePage, messagePage, noticePage, redirectTo, signInPage, type Visitor } from './pages';
 
 const SIGNED_IN = 'SELECT signed_in FROM users WHERE key = ?';
@@ -44,7 +44,7 @@ function signIn(ctx: ServerContext, visitor: Visitor, body: AppRequest['body']):
   setSignedIn(ctx, visitor.key, true);
   const next = nextOf(isObj(body) ? body.next : undefined);
   // 行き先は交換点（portal.signin.redirect）が決める
-  return redirect(ctx, ctx.hook<PickRedirect>('portal.signin.redirect')(next));
+  return redirect(ctx, ctx.hook(PICK_REDIRECT)(next));
 }
 
 function get(ctx: ServerContext, visitor: Visitor, path: string, query: string): AppResponse | null {
