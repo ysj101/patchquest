@@ -58,7 +58,7 @@ function promisify<T>(request: IDBRequest<T>): Promise<T> {
 export class IndexedDbBackend implements ProgressBackend {
   private constructor(private readonly db: IDBDatabase) {}
 
-  static async open(factory: IDBFactory = indexedDB): Promise<IndexedDbBackend> {
+  static async open(factory: IDBFactory = indexedDB): Promise<ProgressBackend> {
     const request = factory.open(DB_NAME, 2);
     request.onupgradeneeded = (event) => {
       const database = request.result;
