@@ -4,6 +4,7 @@ import {
   RuntimeError,
   errorMessage,
   hashJson,
+  isJsonValue,
   type ActorKey,
   type FixtureData,
   type HookId,
@@ -45,9 +46,14 @@ interface State {
 }
 
 async function snapshotHash(db: Database): Promise<string> {
-  const tables = db.selectValues("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name") as string[];
+  const tables = db.selectValues("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
+  if (!tables.every((name) => typeof name === 'string')) throw new Error('表の名前を読めません');
   const dump: Record<string, JsonValue> = {};
-  for (const table of tables) dump[table] = db.selectArrays(`SELECT * FROM "${table}" ORDER BY rowid`) as JsonValue;
+  for (const table of tables) {
+    const rows = db.selectArrays(`SELECT * FROM "${table}" ORDER BY rowid`);
+    if (!isJsonValue(rows)) throw new Error(`表 ${table} に JSON にできない値があります`);
+    dump[table] = rows;
+  }
   return hashJson(dump);
 }
 

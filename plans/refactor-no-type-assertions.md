@@ -11,7 +11,8 @@
 
 1. 規則を入れる：`eslint.config.mjs` に `@typescript-eslint/consistent-type-assertions`（`assertionStyle: 'never'`）を足す。既存の違反は `eslint-suppressions.json` に記録し（`eslint . --suppress-rule @typescript-eslint/consistent-type-assertions`）、新しい `as` だけをすぐに止める。AGENTS.md の TypeScript の節に約束を足す。記録の件数が増えるのは、依頼者と相談して認めた例外。
 2. 層ごとに置き換える：`platform/`・`runtimes/`・`apps/`・`missions/`・`tests/` の順に PR を分ける。置き換えたら `pnpm run lint:prune` で記録を減らす。
-3. 記録から `@typescript-eslint/consistent-type-assertions` がなくなったら、Issue を閉じる。
+3. 実装の登録簿（`runtimes/browser/registry.ts` の `resolveHook`）を作り直す：呼び出し側が選んだ関数の型へ、中身を確かめずに決め付けている。関数の引数の型は実行時に確かめられないので、型ガードでは直せない。フックごとに型の付いた札を作り、課題パックは札を通して実装を登録し、教材アプリは札を通して受け取る形にする（依頼者と相談して決めた）。課題パックの登録の書き方と `docs/pack-authoring.md` も変わるので、別の PR にする。それまでは、この 1 か所を記録に残す。
+4. 記録から `@typescript-eslint/consistent-type-assertions` がなくなったら、Issue を閉じる。
 
 ## 置き換えの方針
 

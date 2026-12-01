@@ -1,7 +1,7 @@
 // 正規表現エンジン PCRE2（WASM）。教材アプリが、入力チェックの正規表現を本物のエンジンで照合するのに使う。
 // 照合には処理の上限（match limit）を付け、達したら PCRE2 がエラー（PCRE2_ERROR_MATCHLIMIT）で打ち切る。時間では打ち切らない。
 // モジュールは scripts/build-pcre2.mjs が PCRE2 のソースから作ったもので、外の関数（import）を 1 つも使わない
-import { RuntimeError } from '../../platform/contract';
+import { RuntimeError, isObj } from '../../platform/contract';
 
 /** 配布物の名前。Worker と同じディレクトリから読む */
 export const REGEX_ASSET = 'pcre2.wasm';
@@ -27,6 +27,12 @@ interface Exports {
   pq_message(code: number, buffer: number, size: number): number;
   pq_version(buffer: number): number;
 }
+
+const EXPORTED_FUNCTIONS = ['pq_alloc', 'pq_free', 'pq_compile', 'pq_release', 'pq_error', 'pq_error_offset', 'pq_match', 'pq_steps', 'pq_message', 'pq_version'] as const;
+
+/** 引数の型までは確かめられないので、名前と種類（関数・メモリ）がそろっているかを確かめる */
+const isExports = (exports: unknown): exports is Exports =>
+  isObj(exports) && exports.memory instanceof WebAssembly.Memory && EXPORTED_FUNCTIONS.every((name) => typeof exports[name] === 'function');
 
 /** 1 回の照合の結果 */
 export interface RegexResult {
@@ -58,7 +64,9 @@ export class RegexEngine {
       compiled.set(bytes, module);
     }
     const instance = await WebAssembly.instantiate(await module, {});
-    return new RegexEngine(instance.exports as unknown as Exports, matchLimit);
+    const { exports } = instance;
+    if (!isExports(exports)) throw new RuntimeError('crashed', `${REGEX_ASSET} の公開する関数がそろっていません`);
+    return new RegexEngine(exports, matchLimit);
   }
 
   /** PCRE2 の版（例：10.49 2026-09-28） */

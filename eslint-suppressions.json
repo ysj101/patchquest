@@ -377,9 +377,6 @@
     }
   },
   "runtimes/browser/adapter.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
@@ -399,32 +396,11 @@
     }
   },
   "runtimes/browser/engine.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
     "id-length": {
       "count": 4
     }
   },
-  "runtimes/browser/lockdown.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "runtimes/browser/pages/pages-host.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
-    }
-  },
-  "runtimes/browser/pages/service-worker.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 5
-    }
-  },
   "runtimes/browser/preview-host.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 5
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
@@ -439,9 +415,6 @@
     }
   },
   "runtimes/browser/preview/navigation-guard.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     },
@@ -463,11 +436,6 @@
       "count": 2
     },
     "sonarjs/post-message": {
-      "count": 2
-    }
-  },
-  "runtimes/browser/regex.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
       "count": 2
     }
   },
