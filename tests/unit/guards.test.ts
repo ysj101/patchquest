@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Checker, isJsonValue, isOneOf, keysOf, recordOf } from '../../platform/contract';
+import { Checker, isJsonObject, isJsonValue, isOneOf, keysOf, recordOf } from '../../platform/contract';
 import { checkProfile, ProgressFormatError } from '../../platform/progress/schema';
 
 describe('isOneOf', () => {
@@ -29,6 +29,15 @@ describe('isJsonValue', () => {
     for (const text of ['null', '"x"', '1e3', 'true', '[1,[2,{"a":[]}]]', '{"a":{"b":"c"}}']) {
       expect(isJsonValue(JSON.parse(text)), text).toBe(true);
     }
+  });
+});
+
+describe('isJsonObject', () => {
+  it('値がすべて JSON のオブジェクトだけを受け付け、配列・null・JSON にできない値を含むものは受け付けない', () => {
+    expect(isJsonObject({})).toBe(true);
+    expect(isJsonObject({ a: 1, b: { c: [null] } })).toBe(true);
+    const rejected: [string, unknown][] = [['配列', []], ['null', null], ['文字列', 'a'], ['undefined を含む', { a: undefined }], ['関数を含む', { a: () => 1 }]];
+    for (const [label, value] of rejected) expect(isJsonObject(value), label).toBe(false);
   });
 });
 
