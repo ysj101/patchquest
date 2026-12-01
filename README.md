@@ -122,6 +122,7 @@ E2E と出荷前検証は、マージ後の CI で確かめます（手元で通
 | `@sqlite.org/sqlite-wasm` | SQLite の WebAssembly 版ラッパー（配布物に同梱） | Apache License 2.0 |
 | libxml2 2.15.1（`libxml2-wasm` に同梱） | XML のパーサー（ベータ版の課題「XML の取り込みで、サーバのファイルが混ざるのを防ぐ」で使う。配布物に同梱） | MIT |
 | `libxml2-wasm` 0.7.2 | libxml2 の WebAssembly 版とラッパー（配布物に同梱。ライセンスの全文は `assets/libxml2.LEGAL.txt`） | MIT |
+| Zod 4.6.7（`zod/mini`） | 教材アプリが、データベースの行と応答の本文の形を確かめる（配布物に同梱。ライセンスの全文は `assets/zod.LEGAL.txt`） | MIT |
 | PCRE2 10.49（公式のソースから WebAssembly にビルドしたもの。`vendor/pcre2/`） | 教材アプリの入力チェックの正規表現エンジン（配布物に同梱） | BSD-3-Clause WITH PCRE2-exception |
 | v86 | 演習用の機械（x86 のエミュレータ。配布物に同梱） | BSD-2-Clause |
 | SeaBIOS rel-1.16.2 と、その VGA BIOS（v86 のリポジトリにあるビルド済みのもの） | 演習用の機械の BIOS（配布物に同梱） | LGPL-3.0 |

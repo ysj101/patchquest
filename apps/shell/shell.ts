@@ -1,4 +1,5 @@
 // 擬似シェルの共通の型と、コマンド行の分解。bash を動かすのではなく、固定のコマンド集合へ振り分けるための最小限だけを持つ
+import * as zod from 'zod/mini';
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import type { LineEdit } from './edits';
 import type { Account } from './model';
@@ -22,7 +23,8 @@ export const SCREEN_PATH = '/sh/screen';
  * エディタで開いたファイル（端末の画面が編集画面を出すのに使う）。
  * screen があれば、編集画面ではなく、画面を持つエディタ（vim）で開く（vi・vim と打ったとき）。readonly は、利用者が書き込めないファイル
  */
-export type EditorFile = { path: string; lines: string[]; screen?: { readonly: boolean } };
+export const EditorFile = zod.object({ path: zod.string(), lines: zod.array(zod.string()), screen: zod.optional(zod.object({ readonly: zod.boolean() })) });
+export type EditorFile = zod.infer<typeof EditorFile>;
 
 export interface Output {
   stdout: string;

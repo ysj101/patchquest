@@ -1,8 +1,10 @@
 // 初期データ（擬似シェルと同じ形の SQLite の表）を、演習用の機械（本物の Linux）へ反映する。
 // 利用者・ディレクトリ・ファイル・プログラムを作るシェルスクリプトを組み立て、機械の中で root として 1 回実行する
+import * as zod from 'zod/mini';
 import type { Machine } from '../../../runtimes/browser/machine';
 import type { Database } from '../../../runtimes/browser/sqlite';
-import { ROOT, SUDOERS_FILE, hostname } from '../model';
+import { checked } from '../../shared/checked';
+import { AccountRow, FileNode, ROOT, SUDOERS_FILE, hostname } from '../model';
 import { heredoc, quote } from './script';
 
 /** 機械の中で、利用者のコマンドと係（guest/agent）がファイルを受け渡す場所 */
@@ -24,21 +26,15 @@ const MACHINE_SUDOERS = [
   '@includedir /etc/sudoers.d',
 ];
 
-interface AccountRow {
-  name: string;
-  uid: number;
-  home: string;
-}
+const MembershipRow = zod.object({ account: zod.string(), grp: zod.string() });
+/** プログラムでないものは、プログラムの表の列が NULL になる（LEFT JOIN） */
+const FileRow = zod.extend(FileNode, { needsRoot: zod.nullable(zod.number()), output: zod.nullable(zod.string()) });
+type FileRow = zod.infer<typeof FileRow>;
 
-interface FileRow {
-  path: string;
-  kind: 'dir' | 'file' | 'program';
-  owner: string;
-  readable: 'all' | 'owner';
-  content: string;
-  needsRoot: number | null;
-  output: string | null;
-}
+const LIST_ACCOUNTS = 'SELECT name, uid, home FROM accounts WHERE name <> ? ORDER BY uid';
+const LIST_MEMBERSHIPS = 'SELECT account, grp FROM memberships WHERE account <> ? ORDER BY account, grp';
+const LIST_FILES = 'SELECT f.path, f.kind, f.owner, f.readable, f.content, p.needs_root AS needsRoot, p.output FROM files f LEFT JOIN programs p ON p.path = f.path ORDER BY f.path';
+const LIST_SETUP = 'SELECT script FROM setup ORDER BY step';
 
 
 /** 機械に置くもの。content がなければディレクトリ */
@@ -59,8 +55,8 @@ function grouped(command: string, placements: Placement[], key: (placement: Plac
 }
 
 function accountCommands(db: Database): string[] {
-  const accounts = db.selectObjects('SELECT name, uid, home FROM accounts WHERE name <> ? ORDER BY uid', [ROOT]) as unknown as AccountRow[];
-  const memberships = db.selectObjects('SELECT account, grp FROM memberships WHERE account <> ? ORDER BY account, grp', [ROOT]) as unknown as { account: string; grp: string }[];
+  const accounts = checked(zod.array(AccountRow), db.selectObjects(LIST_ACCOUNTS, [ROOT]), LIST_ACCOUNTS);
+  const memberships = checked(zod.array(MembershipRow), db.selectObjects(LIST_MEMBERSHIPS, [ROOT]), LIST_MEMBERSHIPS);
   const names = new Set(accounts.map((account) => account.name));
   // 利用者と同じ名前のグループは、利用者を作るときにできる
   const groups = [...new Set(memberships.map((membership) => membership.grp))].filter((group) => !names.has(group));
@@ -99,9 +95,7 @@ function placementOf(row: FileRow): Placement[] {
 }
 
 function fileCommands(db: Database): string[] {
-  const rows = db.selectObjects(
-    'SELECT f.path, f.kind, f.owner, f.readable, f.content, p.needs_root AS needsRoot, p.output FROM files f LEFT JOIN programs p ON p.path = f.path ORDER BY f.path',
-  ) as unknown as FileRow[];
+  const rows = checked(zod.array(FileRow), db.selectObjects(LIST_FILES), LIST_FILES);
   const placements = rows.flatMap(placementOf);
   const directories = placements.filter((placement) => placement.content === undefined);
   return [
@@ -124,7 +118,7 @@ function provisionScript(db: Database): string {
     ...accountCommands(db),
     ...fileCommands(db),
     // ファイルの表では表せないもの（git の履歴など）を、初期データが決めたスクリプトで作る
-    ...(db.selectValues('SELECT script FROM setup ORDER BY step') as string[]),
+    ...checked(zod.array(zod.string()), db.selectValues(LIST_SETUP), LIST_SETUP),
     // 置いた設定を sudo が読めることを確かめる。読めなければここで止まる
     'visudo -c > /dev/null',
   ].join('\n');

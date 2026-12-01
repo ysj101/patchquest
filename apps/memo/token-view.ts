@@ -1,19 +1,13 @@
 // メモアプリの「ログイントークン」の画面。トークンを発行し、3 つの部分に分けて中身を読み、中身を書き換えて送れる。
 // 中身を読む・書き換えるのに鍵は要らないので、どちらも画面（隔離 iframe）の中だけで行う。署名は教材ロジックだけが計算できる
-import type { AppResponse } from '../../platform/contract';
+import type * as zod from 'zod/mini';
 import type { ViewContext } from '../../runtimes/browser/app-module';
+import { checked } from '../shared/checked';
 import { el, sentenceLines } from '../shared/dom';
+import { errorText } from '../shared/http';
+import { TokenBody, TokenMemosBody } from './api';
 import { decodeText, encodeText, joinToken, splitToken, type TokenParts } from './jwt';
 
-interface TokenMemos {
-  user: { name: string };
-  memos: { title: string; body: string }[];
-}
-
-function errorText(res: AppResponse): string {
-  const body = res.body as { error?: unknown } | null;
-  return typeof body?.error === 'string' ? body.error : `エラー（${res.status}）`;
-}
 
 const guide = (text: string) => el('p', { className: 'muted' }, ...sentenceLines(text));
 
@@ -37,7 +31,7 @@ function partBlock(title: string, className: string, raw: HTMLElement, ...detail
   return el('section', { className: 'token-part' }, el('h4', {}, title), raw, ...detail);
 }
 
-function memoResult(body: TokenMemos): HTMLElement[] {
+function memoResult(body: zod.infer<typeof TokenMemosBody>): HTMLElement[] {
   return [
     el('h3', {}, `${body.user.name} さんのメモ（${body.memos.length} 件）`),
     el('ul', { className: 'memo-list' }, ...body.memos.map((memo) => el('li', {}, el('strong', {}, memo.title), '：', el('span', { className: 'memo-body' }, memo.body)))),
@@ -63,7 +57,7 @@ function workspace(ctx: ViewContext, issued: TokenParts): HTMLElement {
   });
   const fetchMemos = async () => {
     const res = await ctx.request({ method: 'POST', path: '/api/token/memos', body: { token: joinToken(current) } });
-    result.replaceChildren(...(res.status === 200 ? memoResult(res.body as unknown as TokenMemos) : [el('p', { className: 'error' }, errorText(res))]));
+    result.replaceChildren(...(res.status === 200 ? memoResult(checked(TokenMemosBody, res.body, 'POST /api/token/memos')) : [el('p', { className: 'error' }, errorText(res))]));
     // 結果は画面の下のほうに出るので、見えるところまで送る
     result.scrollIntoView({ block: 'nearest' });
   };
@@ -98,7 +92,7 @@ export function tokenView(root: HTMLElement, ctx: ViewContext): void {
   const slot = el('div', {});
   const issueToken = async () => {
     const res = await ctx.request({ method: 'POST', path: '/api/token' });
-    const parts = res.status === 201 ? splitToken((res.body as { token: string }).token) : null;
+    const parts = res.status === 201 ? splitToken(checked(TokenBody, res.body, 'POST /api/token').token) : null;
     message.textContent = parts ? '' : errorText(res);
     slot.replaceChildren(...(parts ? [workspace(ctx, parts)] : []));
     // 発行したトークンと、その下の調べる欄が見えるところまで送る

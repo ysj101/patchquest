@@ -17,14 +17,20 @@ const outdir = 'dist';
 const testMode = process.argv.includes('--test');
 const sqliteWasm = 'node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3.wasm';
 const libxml2 = 'node_modules/libxml2-wasm';
+const zod = 'node_modules/zod';
+
+async function packageVersion(dir) {
+  const version = /"version": "([^"]+)"/.exec(await readFile(`${dir}/package.json`, 'utf8'))?.[1];
+  if (!version) throw new Error(`${dir}/package.json から版を読めません`);
+  return version;
+}
 
 /**
  * XML のパーサー libxml2（WASM。libxml2-wasm のスクリプトに埋め込まれていて、assets/libxml2.js に入る）のライセンスの全文とソースコードの入手先。
  * どちらのライセンスも、複製に著作権表示と許諾の文を含めることを求める
  */
 async function libxml2LegalText() {
-  const version = /"version": "([^"]+)"/.exec(await readFile(`${libxml2}/package.json`, 'utf8'))?.[1];
-  if (!version) throw new Error(`${libxml2}/package.json から版を読めません`);
+  const version = await packageVersion(libxml2);
   const [wrapper, library] = await Promise.all(['LICENSE', 'LICENSE.libxml2'].map((name) => readFile(`${libxml2}/${name}`, 'utf8')));
   return [
     `libxml2-wasm ${version}（XML のパーサー libxml2 を WebAssembly にしたものと、そのラッパー）。assets/libxml2.js に入っています。`,
@@ -35,6 +41,19 @@ async function libxml2LegalText() {
     '',
     '---- libxml2 のライセンス ----',
     library.trim(),
+    '',
+  ].join('\n');
+}
+
+/** 値の形を確かめるライブラリ Zod（教材アプリのスクリプトに入る）のライセンスの全文。ライセンスは、複製に著作権表示と許諾の文を含めることを求める */
+async function zodLegalText() {
+  const [version, license] = await Promise.all([packageVersion(zod), readFile(`${zod}/LICENSE`, 'utf8')]);
+  return [
+    `Zod ${version}（値の形を確かめるライブラリ）。教材アプリのスクリプト（assets/ の runtime-worker.js・preview.html など）に入っています。`,
+    'ソースコード：https://github.com/colinhacks/zod',
+    '',
+    '---- Zod のライセンス ----',
+    license.trim(),
     '',
   ].join('\n');
 }
@@ -137,6 +156,7 @@ const tasks = [
   cp(join(PCRE2_DIR, PCRE2_WASM), `${outdir}/assets/${PCRE2_WASM}`),
   pcre2LegalText().then((text) => writeFile(`${outdir}/assets/pcre2.LEGAL.txt`, text)),
   libxml2LegalText().then((text) => writeFile(`${outdir}/assets/libxml2.LEGAL.txt`, text)),
+  zodLegalText().then((text) => writeFile(`${outdir}/assets/zod.LEGAL.txt`, text)),
 ];
 
 if (testMode) {

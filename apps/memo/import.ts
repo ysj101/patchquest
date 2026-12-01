@@ -1,21 +1,25 @@
 // メモの取り込み。XML を libxml2 で解析し、<memos> の中の <memo>（<title> と <body>）を、取り込んだ利用者のメモとして保存する。
 // パーサーの呼び出し方（オプション）は交換点 memo.import.parse が決める。パーサーが読もうとした資源と渡したバイト数は、実測を記録する
+import * as zod from 'zod/mini';
 import type { AppResponse } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import type { Database } from '../../runtimes/browser/sqlite';
 import { xmlOptionNames, type XmlNode, type XmlParseResult } from '../../runtimes/browser/xml';
+import { checked } from '../shared/checked';
 import { json } from '../shared/http';
 import type { ParseImport } from './hooks';
 import { IMPORT_MAX_MEMOS, IMPORT_URL } from './import-xml';
-import { BODY_MAX_LENGTH, TITLE_MAX_LENGTH, lengthError, type User } from './model';
+import { BODY_MAX_LENGTH, CreatedRow, TITLE_MAX_LENGTH, lengthError, type User } from './model';
 
 const FILE_SCHEME = 'file://';
 const encoder = new TextEncoder();
+const READ_SERVER_FILE = 'SELECT body FROM server_files WHERE path = ?';
+const INSERT_MEMO = 'INSERT INTO memos (owner_id, title, body) VALUES (?, ?, ?) RETURNING id';
 
 /** サーバの中のファイル（架空。初期データが作る）を読む。file: の URI で、ある場所のものだけを返す */
 function readServerFile(db: Database, uri: string): Uint8Array | undefined {
   if (!uri.startsWith(`${FILE_SCHEME}/`)) return undefined;
-  const body = db.selectValue('SELECT body FROM server_files WHERE path = ?', [uri.slice(FILE_SCHEME.length)]) as string | undefined;
+  const body = checked(zod.optional(zod.string()), db.selectValue(READ_SERVER_FILE, [uri.slice(FILE_SCHEME.length)]), READ_SERVER_FILE);
   return body === undefined ? undefined : encoder.encode(body);
 }
 
@@ -67,7 +71,7 @@ export function importMemos(ctx: ServerContext, user: User, source: string): App
   if ('error' in read) return rejected(ctx, read.error);
   // 所有者は常にセッションの利用者
   const imported = read.memos.map((memo) => {
-    const created = ctx.db.selectObject('INSERT INTO memos (owner_id, title, body) VALUES (?, ?, ?) RETURNING id', [user.id, memo.title, memo.body]) as { id: number };
+    const created = checked(CreatedRow, ctx.db.selectObject(INSERT_MEMO, [user.id, memo.title, memo.body]), INSERT_MEMO);
     return { id: created.id, ...memo };
   });
   return json(201, { imported });

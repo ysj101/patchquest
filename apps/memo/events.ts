@@ -1,5 +1,5 @@
 // メモ帳が記録する観測イベントの説明（調査パネルで表示する）。計測した値だけを示し、推測で原因を断定しない
-import { isObj, type AppRequest, type AppResponse, type ExchangeDescription, type JsonValue, type ObservedEvent } from '../../platform/contract';
+import { isObj, isOneOf, keysOf, type AppRequest, type AppResponse, type ExchangeDescription, type JsonValue, type ObservedEvent } from '../../platform/contract';
 
 /** 観測ログの項目名。表示と、課題パックの文章が名指しできる名前（AppModule.eventLabels）の両方に使う */
 export const EVENT_LABELS = {
@@ -52,6 +52,11 @@ export function describeExchange(request: AppRequest, response: AppResponse): Ex
 /** 「スタンプを送る」画面にメッセージを送った窓（message.received の sender）の、観測ログでの呼び名 */
 export const MESSAGE_SENDERS = { picker: 'スタンプの部品', ad: '広告の枠', other: 'そのほかの窓' } as const;
 export type MessageSender = keyof typeof MESSAGE_SENDERS;
+
+const senderLabel = (sender: unknown): string => {
+  if (isOneOf(keysOf(MESSAGE_SENDERS), sender)) return MESSAGE_SENDERS[sender];
+  return `不明（${JSON.stringify(sender)}）`;
+};
 
 /** トークンの判断と、教材ロジックが測った署名の照合の結果 */
 function describeToken(data: ObservedEvent['data']): string {
@@ -107,7 +112,7 @@ export function describeEvent(event: ObservedEvent): string | null {
       // 1 行目は観測ログの見出しにも出る。開かなくても、受け入れたか捨てたかが分かるようにする
       return [
         `${EVENT_LABELS['message.received']}：${typeof d.data === 'string' ? d.data : JSON.stringify(d.data)} → ${d.accepted === true ? '受け入れた' : '捨てた'}`,
-        `送り主の窓（event.source）：${MESSAGE_SENDERS[d.sender as MessageSender]}`,
+        `送り主の窓（event.source）：${senderLabel(d.sender)}`,
         `送り主のオリジン（event.origin）：${JSON.stringify(d.origin)}`,
         d.accepted === true ? '結果：受け入れた（スタンプを書き込んだ）' : '結果：捨てた（何も書き込まない）',
       ].join('\n');

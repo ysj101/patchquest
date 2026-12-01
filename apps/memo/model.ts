@@ -1,20 +1,19 @@
 // メモアプリの教材ロジックで共有する型と小さな処理
+import * as zod from 'zod/mini';
 import type { JsonValue } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import type { Database } from '../../runtimes/browser/sqlite';
+import { checked } from '../shared/checked';
 
-export interface User {
-  id: number;
-  key: string;
-  name: string;
-}
+export const UserRow = zod.object({ id: zod.number(), key: zod.string(), name: zod.string() });
+export type User = zod.infer<typeof UserRow>;
+export const MemoRow = zod.object({ id: zod.number(), ownerId: zod.number(), title: zod.string(), body: zod.string() });
+export type Memo = zod.infer<typeof MemoRow>;
+/** INSERT … RETURNING id の結果 */
+export const CreatedRow = zod.object({ id: zod.number() });
 
-export interface Memo {
-  id: number;
-  ownerId: number;
-  title: string;
-  body: string;
-}
+export const FIND_USER = 'SELECT id, key, name FROM users WHERE key = ?';
+const FIND_MEMO = 'SELECT id, owner_id AS ownerId, title, body FROM memos WHERE id = ?';
 
 export const TITLE_MAX_LENGTH = 40;
 export const BODY_MAX_LENGTH = 1000;
@@ -30,13 +29,11 @@ export function lengthError(label: string, value: string, max: number): string |
 /** セッションから解決した主体（利用者キー）を、利用者の行へ対応付ける */
 export function currentUser(ctx: ServerContext): User | null {
   if (!ctx.principal) return null;
-  return (ctx.db.selectObject('SELECT id, key, name FROM users WHERE key = ?', [ctx.principal]) as User | undefined) ?? null;
+  return checked(zod.optional(UserRow), ctx.db.selectObject(FIND_USER, [ctx.principal]), FIND_USER) ?? null;
 }
 
 export function findMemo(db: Database, id: number): Memo | null {
-  return (
-    (db.selectObject('SELECT id, owner_id AS ownerId, title, body FROM memos WHERE id = ?', [id]) as Memo | undefined) ?? null
-  );
+  return checked(zod.optional(MemoRow), db.selectObject(FIND_MEMO, [id]), FIND_MEMO) ?? null;
 }
 
 export const memoJson = (memo: Memo): JsonValue => ({ id: memo.id, ownerId: memo.ownerId, title: memo.title, body: memo.body });

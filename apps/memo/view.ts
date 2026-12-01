@@ -1,8 +1,11 @@
 // メモアプリの画面。隔離 iframe の中で動き、データはすべて ctx.request（Host 経由）で取得する。
 // 教材データは textContent で表示する。コメント本文だけは交換点 comment.render が描き、描画後の文字列を記録する
-import type { AppResponse } from '../../platform/contract';
+import type * as zod from 'zod/mini';
 import type { ViewContext } from '../../runtimes/browser/app-module';
+import { checked } from '../shared/checked';
 import { el, sentenceLines } from '../shared/dom';
+import { errorText } from '../shared/http';
+import { CommentBody, ImportedBody, MeBody, MemoBody, MemosBody, PageBody, PagesBody, SearchBody } from './api';
 import type { PickNeighbors, PrepareTitleInput, RenderComment } from './hooks';
 import { IMPORT_MAX_LENGTH, PLAIN_XML } from './import-xml';
 import { BODY_MAX_LENGTH, COMMENT_MAX_LENGTH, QUERY_MAX_LENGTH } from './model';
@@ -17,11 +20,6 @@ function linkButton(label: string, onClick: () => void): HTMLButtonElement {
   return button;
 }
 
-function errorMessage(res: AppResponse): string {
-  const body = res.body as { error?: unknown } | null;
-  return typeof body?.error === 'string' ? body.error : `エラー（${res.status}）`;
-}
-
 const alert = (message: string) => el('p', { className: 'error' }, message);
 
 async function header(root: HTMLElement, ctx: ViewContext): Promise<boolean> {
@@ -31,7 +29,7 @@ async function header(root: HTMLElement, ctx: ViewContext): Promise<boolean> {
     return false;
   }
   const me = await ctx.request({ method: 'GET', path: '/api/me' });
-  const name = me.status === 200 ? (me.body as { user: { name: string } }).user.name : ctx.viewer;
+  const name = me.status === 200 ? checked(MeBody, me.body, 'GET /api/me').user.name : ctx.viewer;
   root.append(
     el('h1', {}, 'メモ帳'),
     el('p', { className: 'muted' }, `${name} さんとしてログイン中`),
@@ -50,9 +48,9 @@ async function header(root: HTMLElement, ctx: ViewContext): Promise<boolean> {
 }
 
 /** 閲覧者自身のメモ（新しい順）。取得できなければ理由の表示を返す */
-async function ownMemos(ctx: ViewContext): Promise<{ id: number; title: string }[] | HTMLElement> {
+async function ownMemos(ctx: ViewContext): Promise<zod.infer<typeof MemosBody>['memos'] | HTMLElement> {
   const res = await ctx.request({ method: 'GET', path: '/api/memos' });
-  return res.status === 200 ? (res.body as { memos: { id: number; title: string }[] }).memos : alert(errorMessage(res));
+  return res.status === 200 ? checked(MemosBody, res.body, 'GET /api/memos').memos : alert(errorText(res));
 }
 
 async function list(root: HTMLElement, ctx: ViewContext): Promise<void> {
@@ -67,8 +65,8 @@ async function detail(root: HTMLElement, ctx: ViewContext, id: string): Promise<
   const back = linkButton('← 一覧へ戻る', () => ctx.navigate('/memos'));
   // 前後のメモの移動先に使う自分のメモの一覧は、メモの取得と並べて取りに行く
   const [res, own] = await Promise.all([ctx.request({ method: 'GET', path: `/api/memos/${id}` }), ownMemos(ctx)]);
-  if (res.status !== 200) return void root.append(back, alert(errorMessage(res)));
-  const memo = (res.body as { memo: { id: number; title: string; body: string } }).memo;
+  if (res.status !== 200) return void root.append(back, alert(errorText(res)));
+  const { memo } = checked(MemoBody, res.body, `GET /api/memos/${id}`);
   const remove = el('button', { type: 'button' }, '削除');
   remove.addEventListener('click', async () => {
     // sandbox では confirm() が使えないため、2 回押して削除する
@@ -79,7 +77,7 @@ async function detail(root: HTMLElement, ctx: ViewContext, id: string): Promise<
     }
     const deleted = await ctx.request({ method: 'DELETE', path: `/api/memos/${memo.id}` });
     if (deleted.status === 204) ctx.navigate('/memos');
-    else root.append(alert(errorMessage(deleted)));
+    else root.append(alert(errorText(deleted)));
   });
   root.append(
     back,
@@ -104,8 +102,8 @@ async function form(root: HTMLElement, ctx: ViewContext, id?: string): Promise<v
   let initial = { title: '', body: '' };
   if (id) {
     const res = await ctx.request({ method: 'GET', path: `/api/memos/${id}` });
-    if (res.status !== 200) return void root.append(alert(errorMessage(res)));
-    initial = (res.body as { memo: typeof initial }).memo;
+    if (res.status !== 200) return void root.append(alert(errorText(res)));
+    initial = checked(MemoBody, res.body, `GET /api/memos/${id}`).memo;
   }
   // 入力欄の文字数制限は画面だけの制限。教材ロジック側でも検証する
   const title = el('input', { name: 'title', value: initial.title, required: true });
@@ -128,26 +126,23 @@ async function form(root: HTMLElement, ctx: ViewContext, id?: string): Promise<v
       path: id ? `/api/memos/${id}` : '/api/memos',
       body: { title: title.value, body: body.value },
     });
-    if (res.status === 200 || res.status === 201) ctx.navigate(`/memos/${(res.body as { memo: { id: number } }).memo.id}`);
-    else message.textContent = errorMessage(res);
+    if (res.status === 200 || res.status === 201) ctx.navigate(`/memos/${checked(MemoBody, res.body, '保存したメモ').memo.id}`);
+    else message.textContent = errorText(res);
   });
   root.append(el('h2', {}, id ? 'メモを編集' : '新しいメモ'), formEl);
 }
 
 async function pageList(root: HTMLElement, ctx: ViewContext): Promise<void> {
   const res = await ctx.request({ method: 'GET', path: '/api/pages' });
-  if (res.status !== 200) return void root.append(alert(errorMessage(res)));
-  const pages = (res.body as { pages: { id: number; title: string }[] }).pages;
+  if (res.status !== 200) return void root.append(alert(errorText(res)));
+  const { pages } = checked(PagesBody, res.body, 'GET /api/pages');
   root.append(el('h2', {}, '共有ページ'), el('ul', {}, ...pages.map((p) => el('li', {}, linkButton(p.title, () => ctx.navigate(`/pages/${p.id}`))))));
 }
 
 async function page(root: HTMLElement, ctx: ViewContext, id: string): Promise<void> {
   const res = await ctx.request({ method: 'GET', path: `/api/pages/${id}` });
-  if (res.status !== 200) return void root.append(alert(errorMessage(res)));
-  const { page: p, comments } = res.body as {
-    page: { title: string; body: string };
-    comments: { id: number; authorName: string; body: string }[];
-  };
+  if (res.status !== 200) return void root.append(alert(errorText(res)));
+  const { page: p, comments } = checked(PageBody, res.body, `GET /api/pages/${id}`);
   const renderComment = ctx.hook<RenderComment>('comment.render');
   const commentItem = (c: { authorName: string; body: string }) => {
     const body = el('span', { className: 'comment-body' });
@@ -163,9 +158,9 @@ async function page(root: HTMLElement, ctx: ViewContext, id: string): Promise<vo
   const post = el('button', { type: 'button' }, 'コメントする');
   post.addEventListener('click', async () => {
     const created = await ctx.request({ method: 'POST', path: `/api/pages/${id}/comments`, body: { body: input.value } });
-    if (created.status !== 201) return void (message.textContent = errorMessage(created));
+    if (created.status !== 201) return void (message.textContent = errorText(created));
     // 投稿したコメントは応答に含まれるので、ページを取り直さずに追加する
-    list.append(commentItem((created.body as { comment: { authorName: string; body: string } }).comment));
+    list.append(commentItem(checked(CommentBody, created.body, '投稿したコメント').comment));
     count.textContent = `コメント（${list.children.length} 件）`;
     input.value = '';
     message.textContent = '';
@@ -187,12 +182,12 @@ async function searchView(root: HTMLElement, ctx: ViewContext, initial: string):
   const search = async () => {
     results.replaceChildren();
     const res = await ctx.request({ method: 'GET', path: `/api/search?q=${encodeURIComponent(input.value)}` });
-    if (res.status !== 200) return void results.append(alert(errorMessage(res)));
-    const rows = (res.body as { results: { id: number; title: string }[] }).results;
+    if (res.status !== 200) return void results.append(alert(errorText(res)));
+    const rows = checked(SearchBody, res.body, 'GET /api/search').results;
     results.append(
       rows.length === 0
         ? el('p', { className: 'muted' }, '該当するメモはありません。')
-        : el('ul', {}, ...rows.map((r) => el('li', {}, linkButton(r.title, () => ctx.navigate(`/memos/${r.id}`))))),
+        : el('ul', {}, ...rows.map((r) => el('li', {}, linkButton(String(r.title), () => ctx.navigate(`/memos/${String(r.id)}`))))),
     );
   };
   run.addEventListener('click', () => void search());
@@ -213,8 +208,8 @@ function importView(root: HTMLElement, ctx: ViewContext): void {
   const importXml = async () => {
     results.replaceChildren();
     const res = await ctx.request({ method: 'POST', path: '/api/import', body: { xml: input.value } });
-    if (res.status !== 201) return void results.append(alert(errorMessage(res)));
-    const imported = (res.body as { imported: { id: number; title: string; body: string }[] }).imported;
+    if (res.status !== 201) return void results.append(alert(errorText(res)));
+    const { imported } = checked(ImportedBody, res.body, 'POST /api/import');
     results.append(
       el('p', { role: 'status' }, `${imported.length} 件のメモを取り込みました。`),
       ...imported.map((memo) => el('article', { className: 'memo' }, el('h3', {}, linkButton(memo.title, () => ctx.navigate(`/memos/${memo.id}`))), el('p', { className: 'memo-body' }, memo.body))),

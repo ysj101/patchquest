@@ -1,4 +1,5 @@
 // メモアプリが公開する交換点（フック）と、その安全な基準実装
+import * as zod from 'zod/mini';
 import type { HookDescriptor, ImplementationRegistry, JsonValue } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
 import { XmlParseOption, type XmlParseResult } from '../../runtimes/browser/xml';
@@ -53,10 +54,8 @@ export { XmlParseOption };
 export const STAMPS = ['いいね！', 'ありがとう！', 'おつかれさま！'] as const;
 
 /** スタンプの部品が画面へ送るメッセージの形 */
-export interface StampMessage {
-  type: 'stamp';
-  stamp: string;
-}
+const StampMessage = zod.object({ type: zod.literal('stamp'), stamp: zod.enum(STAMPS) });
+export type StampMessage = zod.infer<typeof StampMessage>;
 
 /**
  * 「スタンプを送る」画面に届いたメッセージ（本物の MessageEvent）を、スタンプとして受け入れるかを決める処理（画面側）。
@@ -66,9 +65,8 @@ export type AcceptStamp = (event: MessageEvent, picker: HTMLIFrameElement) => st
 
 /** メッセージの中身が、選べるスタンプを 1 つ指す形（StampMessage）なら、そのスタンプを返す。課題パックの実装もこれで中身を確かめる */
 export function readStamp(data: unknown): string | null {
-  if (typeof data !== 'object' || data === null) return null;
-  const { type, stamp } = data as Partial<StampMessage>;
-  return type === 'stamp' && typeof stamp === 'string' && (STAMPS as readonly string[]).includes(stamp) ? stamp : null;
+  const message = StampMessage.safeParse(data);
+  return message.success ? message.data.stamp : null;
 }
 
 export const HOOKS: HookDescriptor[] = [

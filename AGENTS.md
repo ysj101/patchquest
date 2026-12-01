@@ -91,7 +91,8 @@
 | 学習UIの部品（状態表示・確認ダイアログ・タブなど） | `platform/ui/components.ts` |
 | 教材アプリの DOM を組み立てる | `apps/shared/dom.ts`（`el`・`sentenceLines`） |
 | 文を句点で区切る | `platform/contract`（`splitSentences`） |
-| 教材アプリの JSON 応答 | `apps/shared/http.ts`（`json`） |
+| 教材アプリの JSON 応答・断られた応答の理由 | `apps/shared/http.ts`（`json`・`errorText`） |
+| 教材アプリが、データベースの行や応答の本文の形を確かめる | `apps/shared/checked.ts`（`checked`。スキーマは `zod/mini` を `import * as zod` で読む） |
 | seed から決まる乱数 | `apps/shared/random.ts`（`random`） |
 | 契約の型と検証 | `platform/contract`（`index.ts` から import する） |
 | テスト用の記録・パック・アプリ・実行環境 | `tests/support/`（`makeAttempt`・`testPack`・`testApp`・`EngineRuntime`・`requestOnly`・`forNode`） |

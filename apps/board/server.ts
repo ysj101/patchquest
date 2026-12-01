@@ -55,8 +55,7 @@ ${notice ? `<p class="notice" role="alert">${escapeHtml(notice)}</p>` : ''}
 }
 
 /** ヘッダの値として使えない入力なら、その理由を返す */
-function valueError(value: unknown): string | null {
-  if (typeof value !== 'string') return '値を入力してください。';
+function valueError(value: string): string | null {
   if (value.length > HEADER_VALUE_MAX_LENGTH) return `値は ${String(HEADER_VALUE_MAX_LENGTH)} 文字までです。`;
   // ヘッダの値には、改行などの制御文字と、ASCII 以外の文字を入れられない
   return /^[\x20-\x7e]*$/.test(value) ? null : '値に使えるのは、半角の英数字と記号だけです。';
@@ -64,9 +63,10 @@ function valueError(value: unknown): string | null {
 
 function saveSettings(ctx: ServerContext, body: unknown): AppResponse {
   const value = isObj(body) ? body.value : undefined;
+  if (typeof value !== 'string') return settings(ctx, '値を入力してください。');
   const error = valueError(value);
   if (error !== null) return settings(ctx, error);
-  const trimmed = (value as string).trim();
+  const trimmed = value.trim();
   setResponseHeader(ctx.db, CSP_HEADER, trimmed);
   ctx.emit('headers.changed', { name: 'Content-Security-Policy', value: trimmed === '' ? null : trimmed });
   // 保存したら、設定のページを開き直させる（フォームの送り直しを避ける、よくある作り）
