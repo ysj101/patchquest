@@ -3,6 +3,7 @@
 import type { Machine } from '../../../runtimes/browser/machine';
 import type { Database } from '../../../runtimes/browser/sqlite';
 import { ROOT, SUDOERS_FILE, hostname } from '../model';
+import { accountCommands, type AccountRow, type MembershipRow } from './accounts';
 import { heredoc, quote } from './script';
 
 /** 機械の中で、利用者のコマンドと係（guest/agent）がファイルを受け渡す場所 */
@@ -23,12 +24,6 @@ const MACHINE_SUDOERS = [
   'Defaults!/usr/sbin/visudo env_keep += "SUDO_EDITOR EDITOR VISUAL"',
   '@includedir /etc/sudoers.d',
 ];
-
-interface AccountRow {
-  name: string;
-  uid: number;
-  home: string;
-}
 
 interface FileRow {
   path: string;
@@ -58,17 +53,10 @@ function grouped(command: string, placements: Placement[], key: (placement: Plac
   return values.map((value) => `${command} ${quote(value)} ${placements.filter((placement) => key(placement) === value).map((placement) => quote(placement.path)).join(' ')}`);
 }
 
-function accountCommands(db: Database): string[] {
+function accountCommandsOf(db: Database): string[] {
   const accounts = db.selectObjects('SELECT name, uid, home FROM accounts WHERE name <> ? ORDER BY uid', [ROOT]) as unknown as AccountRow[];
-  const memberships = db.selectObjects('SELECT account, grp FROM memberships WHERE account <> ? ORDER BY account, grp', [ROOT]) as unknown as { account: string; grp: string }[];
-  const names = new Set(accounts.map((account) => account.name));
-  // 利用者と同じ名前のグループは、利用者を作るときにできる
-  const groups = [...new Set(memberships.map((membership) => membership.grp))].filter((group) => !names.has(group));
-  return [
-    ...groups.map((group) => `addgroup ${quote(group)}`),
-    ...accounts.map((account) => `adduser -D -u ${account.uid} -h ${quote(account.home)} ${quote(account.name)}`),
-    ...memberships.filter((membership) => membership.grp !== membership.account).map((membership) => `addgroup ${quote(membership.account)} ${quote(membership.grp)}`),
-  ];
+  const memberships = db.selectObjects('SELECT account, grp FROM memberships WHERE account <> ? ORDER BY account, grp', [ROOT]) as unknown as MembershipRow[];
+  return accountCommands(accounts, memberships);
 }
 
 /**
@@ -121,7 +109,7 @@ function provisionScript(db: Database): string {
     `date -s ${quote(CLOCK)} > /dev/null`,
     `hostname ${quote(host)}`,
     `echo ${quote(hosts)} > /etc/hosts`,
-    ...accountCommands(db),
+    ...accountCommandsOf(db),
     ...fileCommands(db),
     // ファイルの表では表せないもの（git の履歴など）を、初期データが決めたスクリプトで作る
     ...(db.selectValues('SELECT script FROM setup ORDER BY step') as string[]),

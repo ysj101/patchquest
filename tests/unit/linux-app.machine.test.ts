@@ -39,6 +39,22 @@ it('配布物を一度読めなくても、次の準備では読み直して機�
   await engine.dispose();
 });
 
+// 運用担当の番号は seed から決まる。範囲の先頭の番号は、番号を指定せずに作るグループが取る番号と重なる
+it.each([
+  { seed: 118, uid: 1000 },
+  { seed: 876, uid: 1001 },
+  { seed: 7, uid: 1390 },
+])('運用担当の番号が $uid になる seed でも、利用者とグループを作って準備できる', { timeout: SLOW }, async ({ seed, uid }) => {
+  const engine = new AppEngine(readMachineAsset);
+  const { refs } = await engine.prepare(options(seed));
+  const { session } = await engine.invoke({ kind: 'session', actor: 'operator' });
+  const { response } = await engine.invoke({ kind: 'request', session: session ?? null, request: { method: 'POST', path: '/sh', body: { line: 'id -u; id -Gn' } } });
+  await engine.dispose();
+  const [number = '', groups = ''] = (response?.body as unknown as Result).stdout.split('\n');
+  expect(Number(number)).toBe(uid);
+  expect(groups.split(' ').sort()).toEqual([String(refs['accounts.operator.name']), 'operators'].sort());
+});
+
 it('準備・初期化を続けて頼んでも 1 件ずつ順に行い、機械は 1 台だけ起動して、最後に頼んだ準備が残る', { timeout: SLOW }, async () => {
   const boot = vi.spyOn(Machine, 'boot');
   const engine = new AppEngine(readMachineAsset);
