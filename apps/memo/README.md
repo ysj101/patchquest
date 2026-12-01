@@ -14,6 +14,7 @@
 | `fixtures.ts` | seed から架空の利用者（alice・bob・carol）とメモ、ログイントークンの署名の鍵を作る `memo.default` |
 | `import.ts` | メモの取り込み。XML を libxml2 で解析し、`<memos>` の中の `<memo>`（`<title>` と `<body>`）を、取り込んだ利用者のメモとして保存する。パーサーが外部の資源として読めるのは、初期データが作ったサーバの中のファイル（架空。`server_files`）だけ |
 | `import-xml.ts` | 取り込みで使う XML の見本と、サーバの中のファイル（架空）の場所 |
+| `import-failure.ts` | XML を解析できなかったときに、利用者へ示す文。libxml2 の英語の文に、よくある原因の説明を日本語で添える |
 | `import-tests.ts` | 取り込みの、アプリ共通のテスト |
 | `tests.ts`・`profile-tests.ts` | アプリ共通のテスト。基準実装ではすべて通る。表示名のテストは `profile-tests.ts` |
 | `view.ts` | 隔離 iframe 内の画面。教材データは textContent で表示する。コメント本文は交換点 `comment.render` が描き、描画後の文字列を `comment.rendered` として記録する |
