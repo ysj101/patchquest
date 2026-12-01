@@ -2,9 +2,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { memoApp } from '../../apps/memo';
 import { describeEvent } from '../../apps/memo/events';
-import { BASELINE, type PickNeighbors } from '../../apps/memo/hooks';
+import { BASELINE } from '../../apps/memo/hooks';
+import { PICK_NEIGHBORS } from '../../apps/memo/hook-points';
 import { NAME_PATTERN, NAME_RULE, NAME_TAKEN, validateNameWith } from '../../apps/memo/profile';
-import type { PrepareOptions } from '../../platform/contract';
+import type { JsonValue, PrepareOptions } from '../../platform/contract';
 import { runSteps, type ScenarioInvoker } from '../../platform/evaluator/scenario';
 import { VERIFICATION_SEEDS } from '../../platform/orchestrator/pack-verification';
 import { AppEngine } from '../../runtimes/browser/engine';
@@ -104,10 +105,10 @@ describe('表示名の変更', () => {
   const engine = new AppEngine(readMachineAsset);
   beforeAll(() => engine.prepare(options(1)));
 
-  const change = async (body: unknown) => {
+  const change = async (body: JsonValue) => {
     await engine.reset();
     const session = (await engine.invoke({ kind: 'session', actor: 'alice' })).session ?? null;
-    return engine.invoke({ kind: 'request', session, request: { method: 'PUT', path: '/api/me', body: body as never } });
+    return engine.invoke({ kind: 'request', session, request: { method: 'PUT', path: '/api/me', body } });
   };
 
   it('照合の記録（エンジン・パターン・入力・結果・試した回数・処理の上限）を観測イベントに残す', async () => {
@@ -128,7 +129,8 @@ describe('表示名の変更', () => {
   });
 
   it('未入力・文字列でない・長すぎる表示名は、照合の前に断る', async () => {
-    for (const body of [{ name: '' }, { name: 42 }, {}, null, { name: 'a'.repeat(21) }]) {
+    const bodies: JsonValue[] = [{ name: '' }, { name: 42 }, {}, null, { name: 'a'.repeat(21) }];
+    for (const body of bodies) {
       const { response, events } = await change(body);
       expect(response?.status).toBe(400);
       expect(events.map((event) => event.type)).toEqual(['validation.failed']);
@@ -151,13 +153,13 @@ describe('表示名の変更', () => {
   });
 
   it('正規表現エンジンを持たない実行環境では、黙って通さずに失敗する', () => {
-    const ctx = { emit: () => undefined } as never;
+    const ctx = { emit: () => undefined };
     expect(() => validateNameWith(NAME_PATTERN)(ctx, 'taro')).toThrow('正規表現エンジンが用意されていません');
   });
 });
 
 describe('前後のメモの移動先（基準実装）', () => {
-  const pick = BASELINE['memo/neighbors-own']?.run as PickNeighbors;
+  const pick = PICK_NEIGHBORS.run(BASELINE['memo/neighbors-own']);
 
   it('自分のメモの中から、前後に最も近い ID を選ぶ', () => {
     expect(pick({ id: 20, ownIds: [30, 10, 25, 5] })).toEqual({ prev: 10, next: 25 });

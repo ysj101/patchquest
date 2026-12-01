@@ -3,11 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { shellApp } from '../../apps/shell';
 import { tokenize } from '../../apps/shell/shell';
 import { decide, parseSudoers } from '../../apps/shell/sudoers';
-import type { FixtureData } from '../../platform/contract';
+import type { FixtureData, JsonValue } from '../../platform/contract';
 import { Evaluator } from '../../platform/evaluator/evaluator';
 import { AppEngine } from '../../runtimes/browser/engine';
 import { EngineRuntime } from '../support/engine-runtime';
 import { OPERATORS, save, send, sh, shellOptions } from '../support/shell-terminal';
+import { arrayContaining, objectContaining, stringContaining } from '../support/matchers';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 
 const SEEDS = [1, 42, 20261012];
 
@@ -58,7 +61,7 @@ describe('コマンドの解釈', () => {
     const programs = ['maintenance', 'operation', 'public'].map((key) => String(refs[`programs.${key}.path`]).split('/').at(-1));
     const commands = ['cat', 'cd', 'help', 'id', 'ls', 'pwd', 'sudo', 'visudo', 'whoami', ...programs];
     expect(response).toMatchObject({ status: 200, body: { user: refs['accounts.operator.name'], host: refs['host.name'], cwd: home } });
-    const listed = (response.body as { commands: string[] }).commands;
+    const listed = checked(zod.object({ commands: zod.array(zod.string()) }), response.body, 'GET /sh').commands;
     expect(listed).toEqual(expect.arrayContaining(commands));
     // 名前だけでは実行できないもの（置き場所の名前や su）は入れない。名前順に並べる
     expect(listed).not.toContain('su');
@@ -107,10 +110,10 @@ describe('コマンドの解釈', () => {
   });
 
   it('補完のために、ディレクトリにある名前を答える（ディレクトリは末尾に /）。ない場所・読めない場所は空で、状態も観測イベントも残さない', async () => {
-    const names = async (actor: string, dir: unknown) => send(engine, actor, { method: 'POST', path: '/sh/names', body: { dir } });
+    const names = async (actor: string, dir: JsonValue) => send(engine, actor, { method: 'POST', path: '/sh/names', body: { dir } });
     const home = `/home/${String(refs['accounts.operator.name'])}`;
     expect(await names('operator', home)).toEqual({ response: { status: 200, body: { names: ['runbook.txt'] } }, events: [] });
-    expect((await names('operator', '/etc/')).response.body).toMatchObject({ names: expect.arrayContaining(['hostname', 'sudoers', 'sudoers.d/']) as unknown });
+    expect((await names('operator', '/etc/')).response.body).toMatchObject({ names: arrayContaining(['hostname', 'sudoers', 'sudoers.d/']) });
     expect((await names('operator', `${home}/../../etc/sudoers.d/`)).response.body).toEqual({ names: ['operators'] });
     expect((await names('operator', '/etc/none/')).response.body).toEqual({ names: [] });
     expect((await names('operator', '/etc/hostname')).response.body).toEqual({ names: [] });
@@ -149,7 +152,7 @@ describe('コマンドの解釈', () => {
   });
 
   it('形の違う要求は、理由を示して受け付けない', async () => {
-    const post = async (body: unknown) => (await send(engine, 'operator', { method: 'POST', path: '/sh', body })).response;
+    const post = async (body: JsonValue) => (await send(engine, 'operator', { method: 'POST', path: '/sh', body })).response;
     expect(await post('whoami')).toMatchObject({ status: 400 });
     expect(await post({ line: 1 })).toMatchObject({ status: 400 });
     expect(await post({ line: 'whoami\nid' })).toMatchObject({ status: 400 });
@@ -200,7 +203,7 @@ describe('sudo の判断', () => {
     expect((await save(engine, 'admin', OPERATORS, [{ line: 2, text: `${refs['accounts.operator.name']} ALL=(root) ${operation}` }])).changed).toBe(true);
     const result = await sh(engine, 'operator', `sudo ${operation}`);
     expect(result).toMatchObject({ exit: 1, stderr: 'sudo: a password is required' });
-    expect(result.events).toEqual([expect.objectContaining({ type: 'sudo.decision', data: expect.objectContaining({ decision: 'deny' }) as unknown })]);
+    expect(result.events).toEqual([expect.objectContaining({ type: 'sudo.decision', data: objectContaining({ decision: 'deny' }) })]);
   });
 
   it('許可をすべて外すと、sudo を使えない利用者になる', async () => {
@@ -217,11 +220,11 @@ describe('コマンド行の分解', () => {
   });
 
   it.each(['a | b', 'a > b', 'a; b', 'a && b', 'echo $HOME', 'ls *', 'a `b`', 'a \\ b', 'ls ?'])('%s は対応していない記号として断る', (line) => {
-    expect(tokenize(line)).toEqual({ error: expect.stringContaining('には対応していません') as unknown });
+    expect(tokenize(line)).toEqual({ error: stringContaining('には対応していません') });
   });
 
   it('# で始まる語は、引用符で囲むよう求める', () => {
-    expect(tokenize('cat a.txt # メモ')).toEqual({ error: expect.stringContaining('引用符で囲んでください') as unknown });
+    expect(tokenize('cat a.txt # メモ')).toEqual({ error: stringContaining('引用符で囲んでください') });
   });
 });
 

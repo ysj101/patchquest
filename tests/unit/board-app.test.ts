@@ -4,13 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { boardApp } from '../../apps/board';
 import { describeEvent, describeExchange, describeRequest } from '../../apps/board/events';
 import { ATTACK_COMMENT } from '../../apps/board/fixtures';
-import type { ActorKey, AppRequest, ImplementationSelection, PrepareOptions } from '../../platform/contract';
+import type { ActorKey, AppRequest, ImplementationSelection, JsonValue, PrepareOptions } from '../../platform/contract';
 import { runSteps } from '../../platform/evaluator/scenario';
 import { VERIFICATION_SEEDS } from '../../platform/orchestrator/pack-verification';
 import { AppEngine } from '../../runtimes/browser/engine';
 import { policyNotes } from '../../apps/board/policy-notes';
 import { escapeHtml, pageDocument, pageLink, sentenceLines } from '../../runtimes/browser/pages/document';
 import { requestOnly } from '../support/request-only';
+import { stringContaining } from '../support/matchers';
 
 const options = (seed: number, implementations: ImplementationSelection = {}): PrepareOptions => ({
   attemptId: `board-${String(seed)}`,
@@ -30,7 +31,7 @@ async function send(engine: AppEngine, actor: ActorKey, request: AppRequest) {
   return { response, events };
 }
 
-const save = (engine: AppEngine, value: unknown, actor: ActorKey = 'admin') => send(engine, actor, { method: 'POST', path: SETTINGS, body: { value } as AppRequest['body'] });
+const save = (engine: AppEngine, value: JsonValue, actor: ActorKey = 'admin') => send(engine, actor, { method: 'POST', path: SETTINGS, body: { value } });
 const board = (engine: AppEngine, actor: ActorKey = 'alice') => send(engine, actor, { method: 'GET', path: '/board' });
 
 describe.each(VERIFICATION_SEEDS)('掲示板の基準実装（seed %i）', (seed) => {
@@ -95,7 +96,7 @@ describe('掲示板のページ', () => {
   it('ないページは 404、掲示板への POST も 404 のページを返す', async () => {
     const engine = new AppEngine();
     await engine.prepare(options(1));
-    expect((await send(engine, 'alice', { method: 'GET', path: '/nowhere' })).response).toMatchObject({ status: 404, body: expect.stringContaining('/nowhere というページはありません。') as unknown });
+    expect((await send(engine, 'alice', { method: 'GET', path: '/nowhere' })).response).toMatchObject({ status: 404, body: stringContaining('/nowhere というページはありません。') });
     expect((await send(engine, 'alice', { method: 'POST', path: '/board' })).response.status).toBe(404);
   });
 });
@@ -155,7 +156,7 @@ describe('応答ヘッダの設定', () => {
     const engine = new AppEngine();
     await engine.prepare(options(1));
     const { response, events } = await save(engine, value);
-    expect(response).toMatchObject({ status: 400, body: expect.stringContaining(reason) as unknown });
+    expect(response).toMatchObject({ status: 400, body: stringContaining(reason) });
     expect(events).toEqual([]);
     expect((await board(engine)).response.headers).toEqual({ 'content-security-policy': "script-src 'self'" });
   });
@@ -169,7 +170,7 @@ describe('応答ヘッダの設定', () => {
   it('管理者でない利用者の保存は断り、値は変わらない', async () => {
     const engine = new AppEngine();
     await engine.prepare(options(1));
-    expect((await save(engine, '', 'alice')).response).toMatchObject({ status: 403, body: expect.stringContaining('管理者だけが開けます。') as unknown });
+    expect((await save(engine, '', 'alice')).response).toMatchObject({ status: 403, body: stringContaining('管理者だけが開けます。') });
     expect((await board(engine)).response.headers).toEqual({ 'content-security-policy': "script-src 'self'" });
   });
 });

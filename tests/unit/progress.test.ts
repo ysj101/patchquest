@@ -207,7 +207,7 @@ describe('進捗の保存先', () => {
       putProfile: () => Promise.resolve(),
       clear: () => Promise.resolve(),
     };
-    vi.spyOn(IndexedDbBackend, 'open').mockResolvedValue(failing as unknown as IndexedDbBackend);
+    vi.spyOn(IndexedDbBackend, 'open').mockResolvedValue(failing);
     const store = await ProgressStore.open();
     const saving = [store.save(attempt('一')), store.save(attempt('二二'))];
     // 引き継いでいる途中に頼んだ操作も、切り替えの完了を待つ
@@ -259,11 +259,12 @@ const historyEntry = { runId: '検証1', at: '2026-10-16T00:00:00Z', defenseId: 
   groups: { attack: { passed: 0, total: 1 }, normal: { passed: 2, total: 2 }, regression: { passed: 1, total: 1 } } };
 
 it.each([1, 2, 3])('v%s の履歴がない記録は空の履歴で補う', async (schemaVersion) => {
-  const { history: omitted, ...legacy } = attempt('旧履歴');
-  expect(omitted).toEqual([]);
+  const legacy = attempt('旧履歴');
+  expect(legacy.history).toEqual([]);
+  Reflect.deleteProperty(legacy, 'history');
   expect(parseProgress(progressJson({ schemaVersion, attempts: [legacy] })).attempts[0]?.history).toEqual([]);
   const store = ProgressStore.inMemory();
-  await store.save(legacy as unknown as AttemptRecord);
+  await store.save(legacy);
   expect((await store.list())[0]?.history).toEqual([]);
 });
 

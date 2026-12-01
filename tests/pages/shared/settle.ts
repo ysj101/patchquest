@@ -5,6 +5,7 @@ export async function settle<T>(work: Promise<T>): Promise<Settled<T>> {
   try {
     return { ok: true, value: await work };
   } catch (e) {
-    return { ok: false, code: (e as { code?: string }).code ?? 'unknown', message: e instanceof Error ? e.message : String(e) };
+    const code: unknown = typeof e === 'object' && e !== null ? Reflect.get(e, 'code') : undefined;
+    return { ok: false, code: typeof code === 'string' ? code : 'unknown', message: e instanceof Error ? e.message : String(e) };
   }
 }

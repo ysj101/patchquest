@@ -3,10 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import { massAssignmentPack } from '..';
 import { memoApp } from '../../../apps/memo';
-import type { DecideOwner } from '../../../apps/memo/hooks';
-import type { Exchange } from '../../../platform/contract';
+import { errorText } from '../../../apps/shared/http';
+import { isObj, type Exchange, type JsonPrimitive, type JsonValue } from '../../../platform/contract';
 import { detectReproduction } from '../../../platform/evaluator/evaluator';
 import { VERIFICATION_SEEDS } from '../../../platform/orchestrator/pack-verification';
+import { AppEngine } from '../../../runtimes/browser/engine';
+import { readMachineAsset } from '../../../tests/support/machine-assets';
 import { requestOnly } from '../../../tests/support/request-only';
 import { defenseSuite } from '../../../tests/support/defense-suite';
 
@@ -28,27 +30,44 @@ describe.each(VERIFICATION_SEEDS)('マスアサインメントのパック（see
 });
 
 describe('持ち主を決める実装', () => {
-  const user = { id: 618, key: 'bob', name: 'bob' };
-  const users = [602, 618];
-  const ctx = { db: { selectValue: (_sql: string, bind: number[]) => (bind.some((id) => users.includes(id)) ? 1 : undefined) } } as never;
-  const decide = (implementation: string, input: Record<string, never>) => (massAssignmentPack.implementations[implementation]?.run as DecideOwner)(ctx, { user, input });
+  const engine = new AppEngine(readMachineAsset);
+  /** bob として、本文に ownerId を付けて（undefined なら付けずに）メモを作る */
+  const create = async (implementation: string, ownerId: (refs: Record<string, JsonPrimitive>) => JsonValue | undefined) => {
+    const { refs } = await engine.prepare({
+      attemptId: 'mass-assignment',
+      app: { id: 'memo', version: memoApp.descriptor.version },
+      fixture: { generator: 'memo.default', seed: 1 },
+      implementations: { 'memo.create.owner': implementation },
+    });
+    const session = (await engine.invoke({ kind: 'session', actor: 'bob' })).session ?? null;
+    const owner = ownerId(refs);
+    const body = { title: 'メモ', body: '本文', ...(owner !== undefined && { ownerId: owner }) };
+    const { response } = await engine.invoke({ kind: 'request', session, request: { method: 'POST', path: '/api/memos', body } });
+    if (!response) throw new Error('応答がありません');
+    const { body: answer } = response;
+    return { refs, status: response.status, ownerId: isObj(answer) && isObj(answer.memo) ? answer.memo.ownerId : undefined, error: errorText(response) };
+  };
 
-  it('注入する実装は、本文に ownerId がなければセッションの利用者、あれば本文の値を持ち主にする', () => {
-    expect(decide('mass-assignment/owner-from-body', {})).toEqual({ ownerId: 618 });
-    expect(decide('mass-assignment/owner-from-body', { ownerId: 602 as never })).toEqual({ ownerId: 602 });
+  it('注入する実装は、本文に ownerId がなければセッションの利用者、あれば本文の値を持ち主にする', async () => {
+    const own = await create('mass-assignment/owner-from-body', () => undefined);
+    expect(own.ownerId).toBe(own.refs['users.bob.id']);
+    const spoofed = await create('mass-assignment/owner-from-body', (refs) => refs['users.alice.id']);
+    expect(spoofed.ownerId).toBe(spoofed.refs['users.alice.id']);
   });
 
-  it('調査の入力欄から届く数字の文字列も、数として読む。数として読めない値は断る', () => {
-    expect(decide('mass-assignment/owner-from-body', { ownerId: '602' as never })).toEqual({ ownerId: 602 });
+  it('調査の入力欄から届く数字の文字列も、数として読む。数として読めない値は断る', async () => {
+    const text = await create('mass-assignment/owner-from-body', (refs) => String(refs['users.alice.id']));
+    expect(text.ownerId).toBe(text.refs['users.alice.id']);
     for (const ownerId of ['', 'alice', 1.5, null, true]) {
-      expect(decide('mass-assignment/owner-from-body', { ownerId: ownerId as never })).toEqual({ error: '持ち主の ID が正しくありません' });
+      expect(await create('mass-assignment/owner-from-body', () => ownerId), JSON.stringify(ownerId)).toMatchObject({ status: 400, error: '持ち主の ID が正しくありません' });
     }
   });
 
-  it('実在を確かめる対策は、いない利用者の ID だけを断り、他人の ID は通す', () => {
-    expect(decide('mass-assignment/owner-must-exist', { ownerId: 999 as never })).toEqual({ error: '持ち主にする利用者が見つかりません' });
-    expect(decide('mass-assignment/owner-must-exist', { ownerId: 602 as never })).toEqual({ ownerId: 602 });
-    expect(decide('mass-assignment/owner-must-exist', { ownerId: 'alice' as never })).toEqual({ error: '持ち主の ID が正しくありません' });
+  it('実在を確かめる対策は、いない利用者の ID だけを断り、他人の ID は通す', async () => {
+    expect(await create('mass-assignment/owner-must-exist', () => 999)).toMatchObject({ status: 400, error: '持ち主にする利用者が見つかりません' });
+    const other = await create('mass-assignment/owner-must-exist', (refs) => refs['users.alice.id']);
+    expect(other.ownerId).toBe(other.refs['users.alice.id']);
+    expect(await create('mass-assignment/owner-must-exist', () => 'alice')).toMatchObject({ status: 400, error: '持ち主の ID が正しくありません' });
   });
 });
 

@@ -1,8 +1,9 @@
 // 学習UIの画面の遷移表を確かめる。
 import { expect, it } from 'vitest';
+import { keysOf } from '../../platform/contract';
 import { SCREEN_MACHINE, nextScreen, type Screen } from '../../platform/ui/screen';
 
-const SCREENS = Object.keys(SCREEN_MACHINE) as Screen[];
+const SCREENS = keysOf(SCREEN_MACHINE);
 const canShow = (from: Screen, to: Screen) => SCREEN_MACHINE[from].includes(to);
 
 it('演習画面には開始前チェックからだけ入り、ほかの画面へはどこからでも移れる', () => {

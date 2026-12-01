@@ -3,8 +3,10 @@ import { expect } from 'vitest';
 import { shellApp } from '../../apps/shell';
 import { visudoSave } from '../../apps/shell/scenario';
 import type { LineEdit } from '../../apps/shell/edits';
-import type { EditorFile } from '../../apps/shell/shell';
-import type { AppRequest, AppResponse, ObservedEvent, PrepareOptions } from '../../platform/contract';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
+import { EditorFile } from '../../apps/shell/shell';
+import type { AppRequest, AppResponse, JsonValue, ObservedEvent, PrepareOptions } from '../../platform/contract';
 import type { AppEngine } from '../../runtimes/browser/engine';
 
 /** 運用担当向けの sudo の設定ファイル */
@@ -18,19 +20,13 @@ export const shellOptions = (seed: number, implementations: Record<string, strin
   implementations,
 });
 
-export interface Result {
-  stdout: string;
-  stderr: string;
-  exit: number;
-  cwd: string;
-  changed: boolean;
-  editor?: EditorFile;
-}
+export const Result = zod.object({ stdout: zod.string(), stderr: zod.string(), exit: zod.number(), cwd: zod.string(), changed: zod.boolean(), editor: zod.optional(EditorFile) });
+export type Result = zod.infer<typeof Result>;
 
 /** 利用者としてやり取りを 1 回送る */
-export async function send(engine: AppEngine, actor: string, request: { method: AppRequest['method']; path: string; body?: unknown }): Promise<{ response: AppResponse; events: ObservedEvent[] }> {
+export async function send(engine: AppEngine, actor: string, request: { method: AppRequest['method']; path: string; body?: JsonValue }): Promise<{ response: AppResponse; events: ObservedEvent[] }> {
   const session = (await engine.invoke({ kind: 'session', actor })).session ?? null;
-  const { response, events } = await engine.invoke({ kind: 'request', session, request: request as never });
+  const { response, events } = await engine.invoke({ kind: 'request', session, request });
   if (!response) throw new Error('応答がない');
   return { response, events };
 }
@@ -39,12 +35,12 @@ export async function send(engine: AppEngine, actor: string, request: { method: 
 export async function sh(engine: AppEngine, actor: string, line: string, cwd?: string): Promise<Result & { events: ObservedEvent[] }> {
   const { response, events } = await send(engine, actor, { method: 'POST', path: '/sh', body: cwd === undefined ? { line } : { line, cwd } });
   expect(response.status).toBe(200);
-  return { ...(response.body as unknown as Result), events };
+  return { ...checked(Result, response.body, 'POST /sh'), events };
 }
 
 /** visudo の編集画面で行を書き換えて保存する（端末の画面が保存のときに送るものと同じ形） */
 export async function save(engine: AppEngine, actor: string, file: string, edits: LineEdit[]): Promise<Result & { events: ObservedEvent[] }> {
   const { response, events } = await send(engine, actor, visudoSave(file, edits));
   expect(response.status).toBe(200);
-  return { ...(response.body as unknown as Result), events };
+  return { ...checked(Result, response.body, 'POST /sh'), events };
 }

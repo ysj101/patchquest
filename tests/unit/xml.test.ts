@@ -3,6 +3,7 @@ import { ParseOption } from 'libxml2-wasm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadXmlParser } from '../../runtimes/browser/libxml2';
 import { XmlParseOption, xmlOptionNames, type XmlParser } from '../../runtimes/browser/xml';
+import { stringContaining } from '../support/matchers';
 
 const { XML_PARSE_NOENT, XML_PARSE_NONET, XML_PARSE_NO_XXE } = XmlParseOption;
 const URL = 'file:///srv/app/uploads/doc.xml';
@@ -76,7 +77,7 @@ describe('libxml2 での XML の解析', () => {
   });
 
   it('閉じていない XML は、理由を付けて失敗として返す', () => {
-    expect(parse('<doc><a>', 0)).toEqual({ ok: false, error: expect.stringContaining('Premature end of data') as string, resources: [] });
+    expect(parse('<doc><a>', 0)).toEqual({ ok: false, error: stringContaining('Premature end of data'), resources: [] });
   });
 
   it('解析に失敗しても、それまでに読んだ資源は記録に残る', () => {
@@ -91,6 +92,6 @@ describe('libxml2 での XML の解析', () => {
     };
     const levels = Array.from({ length: 11 }, (_, i) => level(i)).join('');
     const result = parse(`<!DOCTYPE doc [<!ENTITY a0 "${'lol'.repeat(15)}">${levels}]><doc>&a11;</doc>`, XML_PARSE_NOENT);
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining('amplification') as string });
+    expect(result).toMatchObject({ ok: false, error: stringContaining('amplification') });
   });
 });

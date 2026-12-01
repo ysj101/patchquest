@@ -1,9 +1,10 @@
 // 小さな説明（ポップオーバー）の開閉の遷移表を、操作の列をすべてたどって確かめる。
 import { describe, expect, it } from 'vitest';
+import { keysOf } from '../../platform/contract';
 import { POPOVER_MACHINE, isPopoverOpen, nextPopoverState, type PopoverEvent, type PopoverState } from '../../platform/ui/popover-model';
 
 const EVENTS: PopoverEvent[] = ['press', 'escape', 'enter', 'leave'];
-const STATES = Object.keys(POPOVER_MACHINE) as PopoverState[];
+const STATES = keysOf(POPOVER_MACHINE);
 /** マウスが乗っている状態 */
 const OVER: PopoverState[] = ['peek', 'pinned-over', 'dismissed'];
 

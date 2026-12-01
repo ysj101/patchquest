@@ -18,6 +18,12 @@ import {
 import { makeAttempt } from '../support/attempt';
 import type { AttemptRecord } from '../../platform/contract';
 
+/** 達成印に、真偽値でない値を入れた記録 */
+function withBadgeYes(record: AttemptRecord): AttemptRecord {
+  Reflect.set(record.badges.reproduction, 'achieved', 'yes');
+  return record;
+}
+
 const DONE = { achieved: true, at: '2026-10-12T01:00:00Z' };
 const ALL_MILESTONES = { briefedAt: '2026-10-12T00:01:00Z', firstRequestAt: '2026-10-12T00:02:00Z', firstDefenseAt: '2026-10-12T00:03:00Z' };
 
@@ -49,7 +55,7 @@ describe('parseProgressExport', () => {
     ['format が違う', JSON.stringify({ format: 'x', schemaVersion: 1, attempts: [] }), 'PatchQuest の進捗ファイルではありません'],
     ['版が新しすぎる', JSON.stringify({ format: PROGRESS_FORMAT, schemaVersion: PROGRESS_SCHEMA_VERSION + 1, attempts: [] }), '対応していない版'],
     ['attempts が配列でない', JSON.stringify({ format: PROGRESS_FORMAT, schemaVersion: 1, attempts: {} }), 'attempts: 配列が必要です'],
-    ['達成印が真偽値でない', exportOf([{ ...makeAttempt('a1'), badges: { reproduction: { achieved: 'yes' } } } as unknown as AttemptRecord]), 'attempts[0].badges.reproduction.achieved'],
+    ['達成印が真偽値でない', exportOf([withBadgeYes(makeAttempt('a1'))]), 'attempts[0].badges.reproduction.achieved'],
     ['missionId が空', exportOf([makeAttempt('a1', { missionId: '' })]), 'attempts[0].missionId'],
     ['大きすぎる', `{"format":"${PROGRESS_FORMAT}","pad":"${'x'.repeat(1024 * 1024)}"}`, '大きすぎます'],
   ])('壊れたファイルは理由を示して拒む：%s', (_name, text, message) => {

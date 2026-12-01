@@ -1,6 +1,8 @@
 // XP の段階報酬・再挑戦・改変した進捗の照合をブラウザで確かめる。XP は演習画面に出さず、記録ページにだけ出す。
 import type { Page } from '@playwright/test';
 import { TEST_PACK_ANSWERS, answerTransferCheck, applyDefense, backToList, expect, importProgressFile, reproduceNoteLeak, launchButton, openMission, openRawRequest, openRecords, openTestPage, test, ticketSeals, openHome } from './fixtures';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 
 const badge = (page: Page) => page.locator('.records-view .xp-badge');
 /** 記録ページを開いて、レベルと XP の表示を確かめる */
@@ -49,7 +51,7 @@ test('段階ごとの報酬は記録ページに出し、再挑戦は 20 XP だ�
 
 test('改変したXPは取り込み時に注記し、記録から計算した値を表示する', async ({ page }) => {
   await openTestPage(page, 'progress');
-  const source = JSON.parse(await page.evaluate(() => window.progressTest.exportJson())) as { profile: { xp: { total: number } } };
+  const source = checked(zod.looseObject({ profile: zod.looseObject({ xp: zod.object({ total: zod.number() }) }) }), JSON.parse(await page.evaluate(() => window.progressTest.exportJson())), '書き出した進捗');
   source.profile.xp = { total: 999 };
   await importProgressFile(page, source, '読み込んだファイルの XP や実績が記録と合わなかったので、記録から計算し直しました');
   await expect(page.locator('[aria-live="polite"]')).toContainText('記録から計算し直しました');

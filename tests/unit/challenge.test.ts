@@ -4,7 +4,12 @@ import { askedQuestions } from '../../platform/contract';
 import { idorPack } from '../../missions/idor';
 
 const ids = idorPack.manifest.transferCheck.map((question) => question.id);
-const [, second] = ids as [string, string];
+function idAt(index: number): string {
+  const id = ids[index];
+  if (id === undefined) throw new Error(`idor の理解確認に ${index + 1} 問目がありません`);
+  return id;
+}
+const second = idAt(1);
 
 it('通常の演習は全問、チャレンジは記録の設問だけを返し、パックにない設問なら止める', () => {
   expect(askedQuestions(idorPack.manifest, { challenge: null })).toHaveLength(ids.length);
