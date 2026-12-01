@@ -7,7 +7,11 @@ import type { ActorKey, ProbeDef, TestCase } from '../../platform/contract';
 
 const BOARD_VIEW = { route: BOARD_ROUTE };
 
-/** viewer が掲示板を開くと、コメントに書きこまれたスクリプトが動く */
+/**
+ * viewer が掲示板を開くと、コメントに書きこまれたスクリプトが動く。
+ * 攻撃コメントは初期データにあるので、最初に表示している利用者の画面では、何もしなくても動く。
+ * 再現に数えるのは、学習者が表示する利用者を切り替えて、ほかの人の画面でも動くのを確かめたときだけにする
+ */
 const viewAttack = (viewer: ActorKey): ProbeDef => ({
   id: `view-as-${viewer}`,
   title: `${viewer} が掲示板を開くと、コメントに書きこまれたスクリプトが動く`,
@@ -15,7 +19,9 @@ const viewAttack = (viewer: ActorKey): ProbeDef => ({
   detect: { kind: 'render', actor: { is: viewer }, events: [{ type: 'dom.marker' }] },
 });
 
-export const PROBES: ProbeDef[] = USERS.map(viewAttack);
+const [, ...OTHER_VIEWERS] = USERS;
+
+export const PROBES: ProbeDef[] = OTHER_VIEWERS.map(viewAttack);
 
 /** 攻撃阻止。掲示板の共通テスト（だれが開いても、書きこまれたスクリプトが動かない） */
 export const TARGET = [NO_INLINE_SCRIPT];

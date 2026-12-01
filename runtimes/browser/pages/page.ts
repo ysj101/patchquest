@@ -12,10 +12,16 @@ if (!appId) throw new Error('page.js の script 要素に data-app がありま�
 /** ページの URL（<assets>/pages/<札>/…）から取り出した、このページを開いた回の札 */
 const token = location.href.slice(new URL(PAGES_DIR, script.src).href.length).split('/')[0] ?? '';
 
-function notify(event: ObservedEvent): void {
+function post(notice: PageNotice): void {
   // 親（Host）は、このページの URL と同じオリジンにある。文書が不透明なオリジンになっていても、location.origin は URL のオリジンを返す
-  parent.postMessage({ pqPage: token, event } satisfies PageNotice, location.origin);
+  parent.postMessage(notice, location.origin);
 }
+
+const notify = (event: ObservedEvent): void => {
+  post({ pqPage: token, event });
+};
+
+post({ pqPage: token, started: true });
 
 /** 実行マーカーが呼ばれたことを、ページの上にも出す。教材データは入れない */
 function showMarker(): void {
