@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Exchange, ObservedEvent, Step } from '../../platform/contract';
+import type { Condition, Exchange, ObservedEvent, Step } from '../../platform/contract';
 import { checkEvents, checkResponse, expand, matchesExchange, runSteps, select, type ScenarioInvoker } from '../../platform/evaluator/scenario';
 
 const scope = { 'users.alice.id': 101, 'memos.alice.private.body': '合言葉' };
@@ -33,8 +33,22 @@ describe('checkResponse', () => {
   it('応答ヘッダ（名前は小文字）の条件を確かめ、違いをヘッダの名前つきで説明する。ヘッダのない応答は、値がないものとして扱う', () => {
     const moved = { status: 302, body: '', headers: { location: '//evil.example/login' } };
     expect(checkResponse(moved, { headers: [{ path: 'location', is: { equals: '//evil.example/login' } }] }, scope)).toEqual([]);
-    expect(checkResponse(moved, { headers: [{ path: 'location', is: { notContains: 'evil.example' } }] }, scope)).toEqual(['応答ヘッダ location が を含まない "evil.example" ではない（実際は "//evil.example/login"）']);
+    expect(checkResponse(moved, { headers: [{ path: 'location', is: { notContains: 'evil.example' } }] }, scope)).toEqual(['応答ヘッダ location に "evil.example" が含まれている（実際は "//evil.example/login"）']);
     expect(checkResponse({ status: 200, body: '' }, { headers: [{ path: 'location', is: { exists: false } }] }, scope)).toEqual([]);
+  });
+
+  it('満たさなかった条件は、調べた値の名前を主語にした文で説明する', () => {
+    const res = { status: 200, body: { name: 'alice', tags: ['a'] } };
+    const unmet = (path: string, is: Condition) => checkResponse(res, { body: [{ path, is }] }, scope);
+    expect(unmet('name', { equals: 'bob' })).toEqual(['name が "bob" ではない（実際は "alice"）']);
+    expect(unmet('name', { notEquals: 'alice' })).toEqual(['name が "alice" になっている（実際は "alice"）']);
+    expect(unmet('name', { oneOf: ['bob', 'carol'] })).toEqual(['name が "bob" か "carol" のどれでもない（実際は "alice"）']);
+    expect(unmet('name', { contains: 'bob' })).toEqual(['name に "bob" が含まれていない（実際は "alice"）']);
+    expect(unmet('', { notContains: 'alice' })).toEqual(['全体 に "alice" が含まれている（実際は {"name":"alice","tags":["a"]}）']);
+    expect(unmet('tags', { minLength: 2 })).toEqual(['tags の長さが 2 より短い（実際は ["a"]）']);
+    expect(unmet('name', { maxLength: 3 })).toEqual(['name の長さが 3 より長い（実際は "alice"）']);
+    expect(unmet('email', { exists: true })).toEqual(['email がない（実際は null）']);
+    expect(unmet('name', { exists: false })).toEqual(['name がある（実際は "alice"）']);
   });
 
   it("'*' の条件は全要素に求め、空配列は満たす", () => {
@@ -53,7 +67,8 @@ describe('checkEvents', () => {
   it('条件に合う事象の有無を確かめる', () => {
     expect(checkEvents(events, [{ type: 'authz.decision', where: [{ path: 'decision', is: { equals: 'deny' } }] }], scope)).toEqual([]);
     expect(checkEvents(events, [{ type: 'dom.marker', presence: 'absent' }], scope)).toEqual([]);
-    expect(checkEvents(events, [{ type: 'authz.decision', presence: 'absent' }], scope)).toHaveLength(1);
+    expect(checkEvents(events, [{ type: 'authz.decision', presence: 'absent' }], scope)).toEqual(['起きてはいけない出来事（authz.decision）が起きた']);
+    expect(checkEvents(events, [{ type: 'dom.marker' }], scope)).toEqual(['起きるはずの出来事（dom.marker）が起きていない']);
   });
 });
 
@@ -111,7 +126,7 @@ describe('runSteps', () => {
     expect((await runSteps(shell({ status: 200 }), scope, ok, describe)).expected).toBe('alice が $ whoami');
     expect((await runSteps(shell(), scope, ok, describe)).expected).toBe('alice が $ whoami');
     // 不合格の実測は、アプリの言葉での結果を先に示す。説明できない応答は、期待との差だけを示す
-    expect((await runSteps(shell({ body: [{ path: 'user', is: { equals: 'bob' } }] }), scope, ok, describe)).actual).toBe('終了コード 0：user が ＝ "bob" ではない（実際は "alice"）');
+    expect((await runSteps(shell({ body: [{ path: 'user', is: { equals: 'bob' } }] }), scope, ok, describe)).actual).toBe('終了コード 0：user が "bob" ではない（実際は "alice"）');
     expect((await runSteps(shell({ status: 200 }), scope, invoker({}), describe)).actual).toBe('status が 200 ではない（実際は 404）');
     // 説明しないリクエストは、メソッド・パス・状態コードで示す
     const other: Step[] = [{ kind: 'request', as: 'alice', request: { method: 'GET', path: '/other' }, expect: { status: 404 } }];

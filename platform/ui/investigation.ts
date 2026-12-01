@@ -177,8 +177,10 @@ export class InvestigationPanel {
     this.describers = describers;
     fill(this.actionList, ...actions.map((a) => this.actionForm(a)));
     this.editor.hidden = !describers.requestEditor;
+    // 決まった操作がない課題では、編集欄が送る手段のすべてなので、初めから開く
+    this.editor.open = actions.length === 0;
     this.actionSection.hidden = actions.length === 0 && !describers.requestEditor;
-    if (actions.length === 0) fill(this.actionList, h('p', { class: 'muted' }, 'この課題には、決まった操作がありません。下の編集欄からリクエストを送れます。'));
+    if (actions.length === 0) fill(this.actionList, h('p', { class: 'muted' }, 'この課題には、決まった操作がありません。下の「リクエストを編集して送る」から、リクエストを送れます。'));
     this.log.replaceChildren();
     this.count = 0;
   }

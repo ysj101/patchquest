@@ -51,11 +51,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   /** プレビューと調査パネルで、いま操作している利用者 */
   let viewer: ActorKey = ANONYMOUS;
   const hints = new HintsPanel({ openHint: (level) => orchestrator.openHint(level), viewSolution: () => orchestrator.viewSolution() });
-  const repair = new RepairPanel({
-    apply: (defenseId) => applyDefense(defenseId),
-    verify: () => verify(),
-    reset: () => resetToInitial(),
-  }, hints.place('repair-hints-title', 'repair'));
+  const repair = new RepairPanel({ apply: applyDefense, verify, reset: resetToInitial }, hints.place('repair-hints-title', 'repair'));
   const debrief = new DebriefPanel({
     answer: (answers) => {
       const correct = orchestrator.answerTransfer(answers);
@@ -239,6 +235,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     // 同じ対策の再適用や、脆弱な状態での取り消しでは演習の状態が変わらないので、ここで消す
     resultEffects.clear();
     await orchestrator.applyDefense(defenseId);
+    // 開いている画面は、切り替える前の実装で描いたもの。画面側の対策がすぐ効くよう、今の閲覧者で最初の画面を描き直す
+    await renderView({ actor: viewer, fresh: true });
     say(defenseId ? '対策を使いました。テストで確かめましょう' : '対策を外しました');
   }
 
@@ -255,7 +253,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   async function resetToInitial(): Promise<void> {
     const ok = await confirmDialog({
       title: '最初の状態に戻しますか？',
-      body: '使った対策を外し、データも最初の状態に戻します。スタンプと観測ログは残ります。',
+      body: '使った対策を外し、データも最初の状態に戻します。「再現・防御・理解」のスタンプと観測ログは残ります。',
       confirm: '最初の状態に戻す',
       danger: true,
     });

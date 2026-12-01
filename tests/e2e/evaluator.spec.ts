@@ -44,7 +44,7 @@ test('描画の手順は実 DOM の実行マーカーで判定する', async ({ 
 
   const unsafe = await runSuite(page, notes({ 'note.render': 'test-pack/html' }), 'pack', target);
   expect(failed(unsafe.outcomes)).toEqual([
-    expect.objectContaining({ testId: 'test.render-no-script', group: 'attack', actual: '観測イベント dom.marker が発生した' }),
+    expect.objectContaining({ testId: 'test.render-no-script', group: 'attack', actual: '起きてはいけない出来事（dom.marker）が起きた' }),
   ]);
 });
 

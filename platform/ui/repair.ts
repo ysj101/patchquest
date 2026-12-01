@@ -113,6 +113,8 @@ export class RepairPanel {
   /** 検証中は押せない操作 */
   private readonly revertButton = h('button', { type: 'button', class: 'button button-quiet', on: { click: () => void this.actions.apply(null) } }, '対策を外す');
   private readonly resetButton = h('button', { type: 'button', class: 'button button-danger', on: { click: () => void this.actions.reset() } }, '最初の状態に戻す');
+  /** 対策を使ったまま「再現」が済んでいないときに、再現のしかたを知らせる（対策が効いている間は、再現できない） */
+  private readonly reproduceNote = h('p', { class: 'note', hidden: true }, '「再現」がまだです。再現するには、「対策を外す」を押してから、報告されたトラブルを教材アプリで起こします。');
   private readonly rechooseButton = h('button', { type: 'button', class: 'button', on: { click: () => this.returnToChoices() } }, '① に戻って対策を選び直す');
   private readonly results = h('div', { class: 'results' });
   private readonly resultsTitle = h('h3', { tabIndex: -1 }, 'テストの結果');
@@ -155,7 +157,7 @@ export class RepairPanel {
     if (manifest.repairGuide) fill(this.guide, ...approachDeck('repair-guide-title', '操作のしかた', manifest.repairGuide));
     fill(this.choice, ...(this.record ? recordSection(this.record, this.changes) : this.choiceNodes()));
     const undone = this.record ? `${this.record.noun}を消し` : '使った対策を外し';
-    fill(this.resetNote, `${undone}、データも最初の状態に戻します。スタンプは残ります。`);
+    fill(this.resetNote, `${undone}、データも最初の状態に戻します。「再現・防御・理解」のスタンプは残ります。`);
     fill(
       this.choices,
       ...this.defenses.map((defense) =>
@@ -174,8 +176,10 @@ export class RepairPanel {
     this.showResults(snapshot);
   }
 
-  /** 検証が終わったら結果へ移る */
+  /** 検証が終わったら結果へ移る。検証の間に、教材アプリやほかの欄へ移って操作している人のフォーカスは奪わない（入力の途中の値が確定してしまう） */
   focusResults(): void {
+    const active = document.activeElement;
+    if (active && active !== document.body && !this.element.contains(active)) return;
     this.resultsTitle.focus();
     this.resultsTitle.scrollIntoView({ block: 'start' });
   }
@@ -186,6 +190,7 @@ export class RepairPanel {
       this.choices,
       this.reference,
       h('div', { class: 'actions' }, this.revertButton),
+      this.reproduceNote,
     ];
   }
 
@@ -218,6 +223,7 @@ export class RepairPanel {
     }
     const applied = this.defenses.find((defense) => defense.id === attempt.appliedDefense);
     this.revertButton.hidden = !applied;
+    this.reproduceNote.hidden = !applied || attempt.badges.reproduction.achieved;
     this.appliedId = applied?.id ?? null;
     // 切り替えを待つ間は、選んだ対策の表示を保つ
     if (!this.applying) this.showSelected(this.appliedId);

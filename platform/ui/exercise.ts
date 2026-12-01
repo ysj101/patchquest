@@ -34,7 +34,7 @@ export function actorLabel(actor: ActorKey): string {
 const NOW_DOING = {
   briefed: '依頼を読んで、ミッションを始めます。',
   investigated: '調査で、手がかりを集めます。',
-  reproduced: '同じ操作をして、問題を再現します。',
+  reproduced: '報告されたトラブルを、教材アプリで自分でも起こします。',
   repaired: '対策を選びます。',
   verified: '攻撃とふだんの使い方をテストします。',
 } as const;
@@ -67,6 +67,8 @@ export class ExerciseView {
   private readonly goal = h('dl', { class: 'desk-goal', 'data-anchor': 'story' });
   /** 続きから始めて前回の対策を適用し直したときに、作り直した内容を知らせる */
   private readonly resumeNote = h('p', { class: 'banner banner-ok', hidden: true });
+  /** resumeNote が知らせている対策。対策を替える・外す・最初の状態に戻すと、知らせは合わなくなるので消す */
+  private resumedDefense: string | null = null;
   private readonly stages: StageProgress;
   readonly achievements: AchievementToast;
   private readonly sealSlot = h('div', { class: 'ticket-seals' });
@@ -197,6 +199,7 @@ export class ExerciseView {
   private showResumed({ attempt, pack }: ExerciseSnapshot): void {
     const resumed = pack.manifest.defenses.find((defense) => defense.id === attempt.appliedDefense);
     this.resumeNote.hidden = !resumed;
+    this.resumedDefense = resumed?.id ?? null;
     if (!resumed) return;
     const message = `データを最初の状態に戻し、前回の対策「${resumed.label}」を使い直しました`;
     this.resumeNote.textContent = `${message}。`;
@@ -218,6 +221,7 @@ export class ExerciseView {
   update(snapshot: ExerciseSnapshot): void {
     const { attempt, pack, defenseCurrent } = snapshot;
     this.stages.update(attempt, defenseCurrent, this.now(snapshot));
+    if (attempt.appliedDefense !== this.resumedDefense) this.resumeNote.hidden = true;
     this.title.textContent = pack.manifest.title;
     // 画面には出さない。続きから始めたのか、新しく始めたのかを E2E が見分ける
     this.element.dataset.attempt = attempt.attemptId;

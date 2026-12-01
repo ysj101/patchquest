@@ -96,19 +96,16 @@ export function satisfiesCondition(condition: Condition, value: JsonValue | unde
   return (value !== undefined) === condition.exists;
 }
 
-export function describeCondition(condition: Condition): string {
-  const [[op, operand]] = Object.entries(condition) as [[string, JsonValue]];
-  const labels: Record<string, string> = {
-    equals: '＝',
-    notEquals: '≠',
-    oneOf: 'いずれか',
-    contains: 'を含む',
-    notContains: 'を含まない',
-    minLength: '長さ ≥',
-    maxLength: '長さ ≤',
-    exists: '存在',
-  };
-  return `${labels[op] ?? op} ${JSON.stringify(operand)}`;
+/** 条件を満たさなかったことを、調べた値の名前（subject）を主語にした 1 文で言う */
+export function describeUnmet(subject: string, condition: Condition): string {
+  if ('equals' in condition) return `${subject} が ${JSON.stringify(condition.equals)} ではない`;
+  if ('notEquals' in condition) return `${subject} が ${JSON.stringify(condition.notEquals)} になっている`;
+  if ('oneOf' in condition) return `${subject} が ${condition.oneOf.map((candidate) => JSON.stringify(candidate)).join(' か ')} のどれでもない`;
+  if ('contains' in condition) return `${subject} に ${JSON.stringify(condition.contains)} が含まれていない`;
+  if ('notContains' in condition) return `${subject} に ${JSON.stringify(condition.notContains)} が含まれている`;
+  if ('minLength' in condition) return `${subject} の長さが ${condition.minLength} より短い`;
+  if ('maxLength' in condition) return `${subject} の長さが ${condition.maxLength} より長い`;
+  return condition.exists ? `${subject} がない` : `${subject} がある`;
 }
 
 const preview = (v: unknown) => {
@@ -123,7 +120,7 @@ function checkMatchers(root: JsonValue | undefined, matchers: Matcher[], scope: 
     const condition = expandAs(m.is, scope);
     const { values, wildcard } = select(root, m.path);
     const ok = wildcard ? values.every((v) => satisfiesCondition(condition, v)) : satisfiesCondition(condition, values[0]);
-    if (!ok) failures.push(`${m.path || '(全体)'} が ${describeCondition(condition)} ではない（実際は ${preview(wildcard ? values : values[0])}）`);
+    if (!ok) failures.push(`${describeUnmet(m.path || '全体', condition)}（実際は ${preview(wildcard ? values : values[0])}）`);
   }
   return failures;
 }
@@ -142,8 +139,8 @@ export function checkEvents(events: ObservedEvent[], expectations: EventExpectat
   const failures: string[] = [];
   for (const exp of expectations) {
     const found = events.some((e) => e.type === exp.type && checkMatchers(e.data, exp.where ?? [], scope).length === 0);
-    if ((exp.presence ?? 'present') === 'present' && !found) failures.push(`観測イベント ${exp.type} が条件どおりに発生していない`);
-    if (exp.presence === 'absent' && found) failures.push(`観測イベント ${exp.type} が発生した`);
+    if ((exp.presence ?? 'present') === 'present' && !found) failures.push(`起きるはずの出来事（${exp.type}）が起きていない`);
+    if (exp.presence === 'absent' && found) failures.push(`起きてはいけない出来事（${exp.type}）が起きた`);
   }
   return failures;
 }

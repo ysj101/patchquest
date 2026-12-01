@@ -354,7 +354,7 @@ test('絞りすぎるとふだんの使い方の失敗で合格せず、最初�
   await verifyResults(page).getByText('詳しく見る').click();
   const broken = verifyResults(page).locator('.outcome', { hasText: '運用担当は、日常の運用操作を sudo で実行できる' });
   await expect(broken.locator('dd').first()).toHaveText(/^operator が \$ sudo \S+ → 終了コード 0$/);
-  await expect(broken.locator('dd').last()).toHaveText(/^終了コード 1：exit が ＝ 0 ではない（実際は 1）/);
+  await expect(broken.locator('dd').last()).toHaveText(/^終了コード 1：exit が 0 ではない（実際は 1）/);
   // 選び直す対策はないので、選び直しのボタンは出ない
   await expect(page.getByRole('button', { name: /対策を選び直す/ })).toHaveCount(0);
 
