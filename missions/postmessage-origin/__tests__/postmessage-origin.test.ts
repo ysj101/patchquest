@@ -27,6 +27,8 @@ describe('メッセージの中身の確かめ', () => {
     expect(readStamp({ type: 'stamp' })).toBeNull();
     expect(readStamp(STAMP)).toBeNull();
     expect(readStamp(null)).toBeNull();
+    expect(readStamp({ type: 'stamp', stamp: STAMP, from: 'picker' })).toBe(STAMP);
+    expect(readStamp([{ type: 'stamp', stamp: STAMP }])).toBeNull();
   });
 });
 

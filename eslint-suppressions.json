@@ -1,18 +1,5 @@
 {
-  "apps/board/model.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 4
-    }
-  },
-  "apps/board/server.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "apps/memo/events.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "@typescript-eslint/no-base-to-string": {
       "count": 9
     },
@@ -26,40 +13,16 @@
     }
   },
   "apps/memo/hooks.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
     "id-length": {
       "count": 2
     }
   },
-  "apps/memo/import.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
-  "apps/memo/jwt.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "apps/memo/model.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
     "@typescript-eslint/no-misused-spread": {
       "count": 1
     }
   },
-  "apps/memo/profile-view.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "apps/memo/server.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 10
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
@@ -79,25 +42,7 @@
       "count": 1
     }
   },
-  "apps/memo/stamp-view.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "apps/memo/token-view.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 4
-    }
-  },
-  "apps/memo/token.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
   "apps/memo/view.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 11
-    },
     "@typescript-eslint/no-misused-promises": {
       "count": 3
     },
@@ -111,49 +56,9 @@
       "count": 1
     }
   },
-  "apps/portal/server.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
-    }
-  },
   "apps/shared/random.ts": {
     "id-length": {
       "count": 2
-    }
-  },
-  "apps/shell/edits.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "apps/shell/line-diff.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "apps/shell/linux/provision.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 7
-    }
-  },
-  "apps/shell/linux/server.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
-  "apps/shell/model.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 7
-    }
-  },
-  "apps/shell/screen-view.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
-    }
-  },
-  "apps/shell/view.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 7
     }
   },
   "missions/idor/__tests__/idor.test.ts": {

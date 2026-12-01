@@ -3,34 +3,40 @@
 // 利用者の表示を切り替えて戻ったときは、その利用者の端末（出力・入力の履歴）をそのまま出し直す。
 // 端末の使い方は、最初から出力に並べず、札の横の「端末の使い方」を開いたときだけ見せる。
 // 出力は textContent で表示し、端末のエスケープや HTML を解釈しない。キーボードだけで操作できる
-import type { AppResponse } from '../../platform/contract';
+import * as zod from 'zod/mini';
 import type { AppModule, ViewContext } from '../../runtimes/browser/app-module';
+import { checked } from '../shared/checked';
 import { el, sentenceLines } from '../shared/dom';
+import { errorText } from '../shared/http';
 import { complete, completeName, nameDir, type Completion } from './completion';
 import { editorPanel } from './editor-view';
 import { MAX_EDITS, type LineEdit } from './edits';
 import { diffEdits } from './line-diff';
 import { screenPanel } from './screen-view';
-import { NAMES_PATH, SCREEN_PATH, type EditorFile } from './shell';
+import { EditorFile, NAMES_PATH, SCREEN_PATH } from './shell';
 
-interface Session {
-  user: string;
-  host: string;
-  cwd: string;
+const Session = zod.object({
+  user: zod.string(),
+  host: zod.string(),
+  cwd: zod.string(),
   /** 名前だけで実行できるコマンドの名前（Tab キーでの補完の候補） */
-  commands: string[];
+  commands: zod.array(zod.string()),
   /** 編集画面から、画面を持つエディタ（vim）へ切り替えられる（Linux 端末） */
-  screenEditor?: boolean;
-}
+  screenEditor: zod.optional(zod.boolean()),
+});
+type Session = zod.infer<typeof Session>;
 
-interface CommandResult {
-  stdout: string;
-  stderr: string;
-  exit: number;
-  cwd: string;
+const CommandResult = zod.object({
+  stdout: zod.string(),
+  stderr: zod.string(),
+  exit: zod.number(),
+  cwd: zod.string(),
   /** エディタを開くコマンドのときの、開いたファイル */
-  editor?: EditorFile;
-}
+  editor: zod.optional(EditorFile),
+});
+type CommandResult = zod.infer<typeof CommandResult>;
+
+const Names = zod.object({ names: zod.array(zod.string()) });
 
 const BADGE = '学習用の架空サーバ（ターミナル）';
 /** 端末の画面そのものの使い方（どのアプリでも同じ）。アプリごとの案内のあとに並べる */
@@ -46,11 +52,6 @@ function helpPanel(guide: readonly string[]): HTMLElement[] {
     toggle.ariaExpanded = String(!list.hidden);
   });
   return [toggle, list];
-}
-
-function errorMessage(res: AppResponse): string {
-  const body = res.body as { error?: unknown } | null;
-  return typeof body?.error === 'string' ? body.error : `エラー（${res.status}）`;
 }
 
 /** 入力したコマンド行の履歴。上下の矢印キーでたどる */
@@ -133,8 +134,8 @@ class Terminal {
     if (dir === null) return null;
     try {
       const res = await this.ctx.request({ method: 'POST', path: NAMES_PATH, body: { dir } });
-      if (res.status === 200) return completeName(line, cursor, (res.body as { names: string[] }).names);
-      this.print('term-err', errorMessage(res));
+      if (res.status === 200) return completeName(line, cursor, checked(Names, res.body, `POST ${NAMES_PATH}`).names);
+      this.print('term-err', errorText(res));
     } catch (error) {
       this.print('term-err', `補完の候補を調べられませんでした：${error instanceof Error ? error.message : String(error)}`);
     }
@@ -184,8 +185,8 @@ class Terminal {
   private async send(line: string, edits?: LineEdit[]): Promise<CommandResult | null> {
     try {
       const res = await this.ctx.request({ method: 'POST', path: '/sh', body: { line, cwd: this.cwd, ...(edits && { edits }) } });
-      if (res.status === 200) return res.body as unknown as CommandResult;
-      this.print('term-err', errorMessage(res));
+      if (res.status === 200) return checked(CommandResult, res.body, 'POST /sh');
+      this.print('term-err', errorText(res));
     } catch (error) {
       this.print('term-err', `送れませんでした：${error instanceof Error ? error.message : String(error)}`);
     }
@@ -257,7 +258,7 @@ class Terminal {
   private editOnScreen(line: string, file: EditorFile): void {
     const tool = editorTool(line);
     const panel = screenPanel(tool, file, {
-      request: (body) => this.ctx.request({ method: 'POST', path: SCREEN_PATH, body: body as never }),
+      request: (body) => this.ctx.request({ method: 'POST', path: SCREEN_PATH, body }),
       done: (lines, note) => {
         panel.element.remove();
         this.setMode('prompt');
@@ -305,14 +306,14 @@ export function terminalView(guide: readonly string[]): AppModule['render'] {
     const badge = el('p', { className: 'badge' }, BADGE);
     if (!ctx.viewer) return void root.append(badge, el('p', { className: 'muted' }, ...sentenceLines('ログインしていません。演習画面で利用者を選んでください。')));
     const res = await ctx.request({ method: 'GET', path: '/sh' });
-    if (res.status !== 200) return void root.append(badge, el('p', { className: 'error' }, errorMessage(res)));
+    if (res.status !== 200) return void root.append(badge, el('p', { className: 'error' }, errorText(res)));
     if (opened.dataGeneration !== ctx.dataGeneration) {
       opened.terminals.clear();
       opened.dataGeneration = ctx.dataGeneration;
     }
     const terminal = opened.terminals.get(ctx.viewer);
     if (terminal) return void terminal.reopen(ctx, root);
-    const created = new Terminal(ctx, res.body as unknown as Session, guide);
+    const created = new Terminal(ctx, checked(Session, res.body, 'GET /sh'), guide);
     opened.terminals.set(ctx.viewer, created);
     root.append(created.element);
   };

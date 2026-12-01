@@ -1,7 +1,10 @@
 // メモアプリの教材ロジック（サーバの判断をブラウザ内でモデル化したもの、spec §14）。
 // 主体はセッションから解決し、リクエストの userId・ownerId などは認証済みの情報として扱わない
+import * as zod from 'zod/mini';
 import { errorMessage, isObj, type AppRequest, type AppResponse } from '../../platform/contract';
 import type { ServerContext } from '../../runtimes/browser/app-module';
+import { checked } from '../shared/checked';
+import { CommentRow, MemoTitleRow, PageRow, PageTitleRow, SearchRow } from './api';
 import type { BuildSearchQuery, DecideOwner, ReadMemo, ValidateTitle } from './hooks';
 import { json } from '../shared/http';
 import { importMemos } from './import';
@@ -9,6 +12,7 @@ import { IMPORT_MAX_LENGTH } from './import-xml';
 import {
   BODY_MAX_LENGTH,
   COMMENT_MAX_LENGTH,
+  CreatedRow,
   QUERY_MAX_LENGTH,
   currentUser,
   emitDecision,
@@ -67,45 +71,50 @@ function authorizeWrite(ctx: ServerContext, action: 'update' | 'delete', user: U
 
 const isResponse = (v: object): v is AppResponse => 'status' in v;
 
+const INSERT_MEMO = 'INSERT INTO memos (owner_id, title, body) VALUES (?, ?, ?) RETURNING id';
+const FIND_PAGE = 'SELECT id, title, body FROM pages WHERE id = ?';
+const LIST_PAGES = 'SELECT id, title FROM pages ORDER BY id';
+const LIST_COMMENTS = 'SELECT c.id, c.author_id AS authorId, u.name AS authorName, c.body FROM comments c JOIN users u ON u.id = c.author_id WHERE c.page_id = ? ORDER BY c.id';
+const INSERT_COMMENT = 'INSERT INTO comments (page_id, author_id, body) VALUES (?, ?, ?) RETURNING id';
+const MEMO_OWNER = 'SELECT owner_id FROM memos WHERE id = ?';
+const LIST_OWN_MEMOS = 'SELECT id, owner_id AS ownerId, title FROM memos WHERE owner_id = ? ORDER BY id DESC';
+
 /** メモの作成。持ち主は交換点（memo.create.owner）が決める。基準実装はセッションの利用者にし、リクエストの ownerId は使わない */
 function createMemo(ctx: ServerContext, req: AppRequest, user: User): AppResponse {
   const input = validate(ctx, req.body);
   if (isResponse(input)) return input;
   const owner = ctx.hook<DecideOwner>('memo.create.owner')(ctx, { user, input: isObj(req.body) ? req.body : {} });
   if ('error' in owner) return invalid(ctx, 'ownerId', owner.error);
-  const created = ctx.db.selectObject('INSERT INTO memos (owner_id, title, body) VALUES (?, ?, ?) RETURNING id', [owner.ownerId, input.title, input.body]) as { id: number };
+  const created = checked(CreatedRow, ctx.db.selectObject(INSERT_MEMO, [owner.ownerId, input.title, input.body]), INSERT_MEMO);
   return json(201, { memo: memoJson({ id: created.id, ownerId: owner.ownerId, ...input }) });
 }
 
-function findPage(ctx: ServerContext, idSegment: string): { id: number; title: string; body: string } | undefined {
+function findPage(ctx: ServerContext, idSegment: string): zod.infer<typeof PageRow> | undefined {
   const id = parseId(idSegment);
-  return id === null ? undefined : (ctx.db.selectObject('SELECT id, title, body FROM pages WHERE id = ?', [id]) as never);
+  return id === null ? undefined : checked(zod.optional(PageRow), ctx.db.selectObject(FIND_PAGE, [id]), FIND_PAGE);
 }
 
 const PAGE_NOT_FOUND = json(404, { error: 'ページが見つかりません' });
 
 function listPages(ctx: ServerContext): AppResponse {
-  return json(200, { pages: ctx.db.selectObjects('SELECT id, title FROM pages ORDER BY id') as never });
+  return json(200, { pages: checked(zod.array(PageTitleRow), ctx.db.selectObjects(LIST_PAGES), LIST_PAGES) });
 }
 
 /** 共有教材ページとコメント。ログインした利用者なら誰でも読める */
 function getPage(ctx: ServerContext, idSegment: string): AppResponse {
   const page = findPage(ctx, idSegment);
   if (!page) return PAGE_NOT_FOUND;
-  const comments = ctx.db.selectObjects(
-    'SELECT c.id, c.author_id AS authorId, u.name AS authorName, c.body FROM comments c JOIN users u ON u.id = c.author_id WHERE c.page_id = ? ORDER BY c.id',
-    [page.id],
-  );
-  return json(200, { page, comments: comments as never });
+  const comments = checked(zod.array(CommentRow), ctx.db.selectObjects(LIST_COMMENTS, [page.id]), LIST_COMMENTS);
+  return json(200, { page, comments });
 }
 
 /** コメントの投稿。投稿者は常にセッションの利用者で、リクエストの authorId は使わない */
 function postComment(ctx: ServerContext, req: AppRequest, user: User, idSegment: string): AppResponse {
   const page = findPage(ctx, idSegment);
   if (!page) return PAGE_NOT_FOUND;
-  const body = text(ctx, 'body', (req.body as { body?: unknown } | undefined)?.body, 'コメント', COMMENT_MAX_LENGTH);
+  const body = text(ctx, 'body', isObj(req.body) ? req.body.body : undefined, 'コメント', COMMENT_MAX_LENGTH);
   if (typeof body !== 'string') return body;
-  const created = ctx.db.selectObject('INSERT INTO comments (page_id, author_id, body) VALUES (?, ?, ?) RETURNING id', [page.id, user.id, body]) as { id: number };
+  const created = checked(CreatedRow, ctx.db.selectObject(INSERT_COMMENT, [page.id, user.id, body]), INSERT_COMMENT);
   return json(201, { comment: { id: created.id, authorId: user.id, authorName: user.name, body } });
 }
 
@@ -115,22 +124,22 @@ function search(ctx: ServerContext, query: string, user: User): AppResponse {
   if (typeof q !== 'string') return q;
 
   const { sql, bind } = ctx.hook<BuildSearchQuery>('memo.search.query')({ userId: user.id, q });
-  let rows: { id: number; ownerId: number; title: string }[];
+  let rows: zod.infer<typeof SearchRow>[];
   try {
-    rows = ctx.db.selectObjects(sql, bind) as typeof rows;
+    rows = checked(zod.array(SearchRow), ctx.db.selectObjects(sql, bind), sql);
   } catch (e) {
     ctx.emit('sql.error', { sql, bind, message: errorMessage(e) });
     return json(400, { error: '検索に失敗しました' });
   }
   // 返却行の所有者は、クエリが返した列名に頼らず、実際のメモの所有者から記録する
-  const owners = rows.map((r) => (ctx.db.selectValue('SELECT owner_id FROM memos WHERE id = ?', [r.id]) as number | undefined) ?? null);
+  const owners = rows.map((r) => checked(zod.optional(zod.number()), ctx.db.selectValue(MEMO_OWNER, [r.id]), MEMO_OWNER) ?? null);
   ctx.emit('sql.query', { sql, bind, rows: rows.length, owners: [...new Set(owners)] });
   return json(200, { results: rows.map((r) => ({ id: r.id, ownerId: r.ownerId, title: r.title })) });
 }
 
 /** メモの取り込み。XML は文字列で受け取り、大きさだけをここで確かめる */
 function importRequest(ctx: ServerContext, req: AppRequest, user: User): AppResponse {
-  const xml = text(ctx, 'xml', (req.body as { xml?: unknown } | undefined)?.xml, '取り込む内容', IMPORT_MAX_LENGTH);
+  const xml = text(ctx, 'xml', isObj(req.body) ? req.body.xml : undefined, '取り込む内容', IMPORT_MAX_LENGTH);
   return typeof xml === 'string' ? importMemos(ctx, user, xml) : xml;
 }
 
@@ -160,8 +169,7 @@ export function handle(ctx: ServerContext, req: AppRequest): AppResponse | Promi
   if (idSegment === undefined) {
     if (!user) return UNAUTHENTICATED;
     if (req.method === 'GET') {
-      const memos = ctx.db.selectObjects('SELECT id, owner_id AS ownerId, title FROM memos WHERE owner_id = ? ORDER BY id DESC', [user.id]);
-      return json(200, { memos: memos as never });
+      return json(200, { memos: checked(zod.array(MemoTitleRow), ctx.db.selectObjects(LIST_OWN_MEMOS, [user.id]), LIST_OWN_MEMOS) });
     }
     if (req.method === 'POST') return createMemo(ctx, req, user);
     return json(405, { error: '許可されていない操作です' });

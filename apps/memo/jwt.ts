@@ -1,6 +1,6 @@
 // ログイントークン（JWT、RFC 7519）の組み立てと読み取り、HS256（HMAC-SHA256）の署名と検証。
 // 署名と検証は WebCrypto（crypto.subtle）の本物で行う。教材ロジック（Worker）と画面（隔離 iframe）の両方から使う
-import { isObj, type JsonValue } from '../../platform/contract';
+import { isJsonObject, type JsonValue } from '../../platform/contract';
 
 /** トークンの 3 つの部分。どれも base64url で書いた文字列のまま持つ */
 export interface TokenParts {
@@ -67,7 +67,7 @@ function decodeObject(part: string): Record<string, JsonValue> | null {
   if (text === null) return null;
   try {
     const value: unknown = JSON.parse(text);
-    return isObj(value) ? (value as Record<string, JsonValue>) : null;
+    return isJsonObject(value) ? value : null;
   } catch {
     return null;
   }

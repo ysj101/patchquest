@@ -1,6 +1,7 @@
 // エディタでの編集（行の書き換え・削除・追加）を、開いたときの行番号で当てはめることと、形の検査を確かめる
 import { describe, expect, it } from 'vitest';
 import { applyEdits, effective, lastRow, parseEdits, type LineEdit } from '../../apps/shell/edits';
+import { MAX_LINE_LENGTH } from '../../apps/shell/shell';
 
 const LINES = ['一', '二', '三'];
 
@@ -33,5 +34,25 @@ describe('エディタでの編集', () => {
     const edits = [{ line: 1, text: 'x' }, { line: 2, remove: true }, { after: 0, text: '' }];
     expect(parseEdits(edits)).toEqual({ edits });
     expect(parseEdits(Array.from({ length: 101 }, (_, index) => ({ after: index, text: 'x' })))).toHaveProperty('error');
+  });
+
+  it('3 つの形のどれかに合う編集だけを受け付ける（ほかの項目が付いていてもよい）', () => {
+    const accepted = [{ line: 1, text: 'x', note: 1 }, { line: 3, remove: true }, { after: 0, text: '' }];
+    for (const edit of accepted) expect(parseEdits([edit]), JSON.stringify(edit)).toEqual({ edits: [edit] });
+    const rejected: [string, unknown][] = [
+      ['書き換えの行番号が 0', { line: 0, text: 'x' }],
+      ['行番号が整数でない', { line: 1.5, text: 'x' }],
+      ['行番号が文字列', { line: '1', text: 'x' }],
+      ['改行を含む', { line: 1, text: 'a\nb' }],
+      ['長すぎる', { line: 1, text: 'x'.repeat(MAX_LINE_LENGTH + 1) }],
+      ['削除に内容が付いている', { line: 1, remove: true, text: 'x' }],
+      ['削除の印が true でない', { line: 1, remove: false }],
+      ['追加に行番号も付いている', { after: 0, text: 'x', line: 1 }],
+      ['追加の位置が負', { after: -1, text: 'x' }],
+      ['配列', [1, 'x']],
+      ['null', null],
+      ['文字列', 'x'],
+    ];
+    for (const [label, edit] of rejected) expect(parseEdits([edit]), label).toHaveProperty('error');
   });
 });

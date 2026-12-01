@@ -1,13 +1,13 @@
 // 教材アプリ「Linux 端末」の教材ロジック。擬似シェルと同じ形の要求（POST /sh { line, cwd?, edits? }）を受け、
 // コマンド行を演習用の機械（本物の Linux）の中で、ログインした利用者として実行する。sudo も visudo も sudoedit も本物が動く。
 // 主体はセッションから解決する。機械の状態を変えたかどうかは、実行の前後でファイルを比べて決める
-import type { AppRequest, AppResponse, JsonValue } from '../../../platform/contract';
+import { isOneOf, type AppRequest, type AppResponse } from '../../../platform/contract';
 import type { ServerContext } from '../../../runtimes/browser/app-module';
 import type { Machine } from '../../../runtimes/browser/machine';
 import { json } from '../../shared/http';
 import type { LineEdit } from '../edits';
 import type { Account } from '../model';
-import { sessionResponse, terminalRequest, type Input } from '../server';
+import { sessionBody, terminalRequest, type Input } from '../server';
 import { MAX_LINE_LENGTH, SCREEN_PATH, type EditorFile } from '../shell';
 import { emitChanges, emitExecutions, emitSudoDecisions } from './events';
 import { handleScreen, interruptScreen } from './screen-session';
@@ -23,7 +23,13 @@ const EDITOR_UNCHANGED = /^(?:visudo: .*\.tmp|sudoedit: .*) unchanged\n?/m;
  * エディタ（guest/editor）が残す結果。applied は visudo の作業用の写しを、written は sudoedit の作業用の写しか、vi で開いたファイルを書き換えた。
  * screen・screen-ro は、vi・vim と打って開いた（-ro は、利用者が書き込めないファイル）。refused は、書き込めなかった
  */
-type EditorResult = '' | 'opened' | 'screen' | 'screen-ro' | 'applied' | 'written' | 'same' | 'range' | 'refused';
+const EDITOR_RESULTS = ['', 'opened', 'screen', 'screen-ro', 'applied', 'written', 'same', 'range', 'refused'] as const;
+type EditorResult = (typeof EDITOR_RESULTS)[number];
+
+function editorResultOf(text: string): EditorResult {
+  if (!isOneOf(EDITOR_RESULTS, text)) throw new Error(`機械から分からない編集の結果を受け取りました：${text}`);
+  return text;
+}
 
 interface Ran {
   exit: number;
@@ -98,7 +104,7 @@ async function run(ctx: ServerContext, user: string, input: Input): Promise<Ran>
   emitSudoDecisions(emit, sudoLog);
   emitExecutions(emit, executions);
   emitChanges(emit, changed, user);
-  return { exit, stdout, stderr, cwd: cwd || input.cwd, editorDump, editorResult: editorResult as EditorResult, changed };
+  return { exit, stdout, stderr, cwd: cwd || input.cwd, editorDump, editorResult: editorResultOf(editorResult), changed };
 }
 
 /** シェルに組み込みで、PATH には実行ファイルがないもののうち、この端末で使うもの（help は guest/run が差し替えた案内） */
@@ -141,7 +147,7 @@ export async function handle(ctx: ServerContext, req: AppRequest): Promise<AppRe
   if ('dir' in opened) return json(200, { names: await namesIn(ctx, opened.account, opened.dir) });
   const { account, input } = opened;
   // screenEditor は、編集画面から、画面を持つエディタ（vim）へ切り替えられる印
-  if (!input) return json(200, { ...(sessionResponse(ctx, account, await commandNames(ctx, account)).body as Record<string, JsonValue>), screenEditor: true });
+  if (!input) return json(200, { ...sessionBody(ctx, account, await commandNames(ctx, account)), screenEditor: true });
   if (input.line.length > MAX_LINE_LENGTH) return json(200, { stdout: '', stderr: `sh: 入力が長すぎます（${MAX_LINE_LENGTH} 文字まで）`, exit: 2, cwd: input.cwd, changed: false });
   return respond(await run(ctx, account.name, input), input);
 }
