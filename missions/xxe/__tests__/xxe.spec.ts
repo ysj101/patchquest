@@ -46,6 +46,12 @@ test('外部実体でサーバのファイルがメモに入り、外部実体�
   await expect(app.getByRole('status')).toHaveText('1 件のメモを取り込みました。');
   await expect(app.getByText('段ボールを 10 箱もらう')).toBeVisible();
 
+  // 解析できない XML は、よくある原因の説明を、句点ごとに行を改めて出す。パーサーが出した文も残す
+  await app.getByLabel('取り込む XML').fill('<memos><memo><title>A & B</title><body>本文</body></memo></memos>');
+  await app.getByRole('button', { name: '取り込む', exact: true }).click();
+  await expect(app.locator('p.error')).toHaveText('XML を取り込めませんでした。& をそのまま書いていませんか。文字としての & は &amp; と書きます。実体を使うときは、&名前; のように ; で終えます。（パーサーが出した文：xmlParseEntityRef: no name）');
+  await expect(app.locator('p.error br')).toHaveCount(4);
+
   // 文書の中で決めた実体は、決めた文字に置き換わる。観測ログは、取り込んだ XML を書いたとおりに出す
   const entity = await importedBy(page, async () => {
     await page.getByLabel('登録済みの XML', { exact: true }).selectOption({ label: '実体を使う XML' });
