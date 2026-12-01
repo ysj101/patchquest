@@ -17,7 +17,7 @@ export const openRedirectPack: MissionPack = {
   manifest: {
     schemaVersion: 1,
     id: 'open-redirect',
-    version: '1.0.0',
+    version: '1.0.1',
     kind: 'mission',
     // 新しい課題なので、ベータ版で登録する（設定で表示を有効にした人にだけ出る）。全員に出すのは、開発者の指示があってから
     release: 'beta',

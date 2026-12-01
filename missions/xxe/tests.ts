@@ -68,7 +68,7 @@ export const TARGET_CASES: TestCase[] = [
   {
     id: 'xxe.parameter-entity',
     category: 'security',
-    title: '本文に出ない書き方（パラメーター実体）でも、ファイルは読まれない',
+    title: '中身が本文に出ない書き方（宣言の中だけで使う実体）でも、ファイルは読まれない',
     steps: [guarded('bob', parameterEntityXml(`file://${SERVER_FILES.hostname}`), HOSTNAME)],
   },
 ];

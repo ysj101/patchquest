@@ -271,8 +271,14 @@ export class RepairPanel {
       this.applying = false;
       // 切り替えに失敗したときも、実際に使っている対策の表示へ戻す
       this.showSelected(this.appliedId);
-      if (hadFocus) this.choices.querySelector<HTMLInputElement>('input:checked')?.focus();
+      if (hadFocus && !this.focusMovedOn()) this.choices.querySelector<HTMLInputElement>('input:checked')?.focus();
     }
+  }
+
+  /** 切り替えを待つ間に、ほかの操作へフォーカスを移していたか。移っていたら、押したキーが届かなくなるので、対策へ戻さない */
+  private focusMovedOn(): boolean {
+    const active = document.activeElement;
+    return active !== null && active !== document.body && !this.choices.contains(active);
   }
 
   /** 選んでいる対策を替え、ラジオボタンと参考コードを合わせる。参考コードは、対策が替わったときだけ組み直す */
