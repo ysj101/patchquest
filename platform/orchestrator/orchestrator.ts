@@ -230,7 +230,7 @@ export class Orchestrator {
   /** ヒントを開いたことを記録する。減点はしない */
   openHint(level: 1 | 2 | 3): void {
     const { attempt } = this.require().snapshot;
-    if (!attempt.hintsOpened.includes(level)) attempt.hintsOpened = [...attempt.hintsOpened, level].sort() as (1 | 2 | 3)[];
+    if (!attempt.hintsOpened.includes(level)) attempt.hintsOpened = [...attempt.hintsOpened, level].sort();
     this.emit();
   }
 

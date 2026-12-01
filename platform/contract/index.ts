@@ -12,3 +12,4 @@ export * from './sentences';
 export * from './security-status';
 export * from './attempt-progress';
 export * from './challenge';
+export * from './guards';

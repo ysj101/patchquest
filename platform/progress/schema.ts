@@ -8,11 +8,10 @@ import {
   completeAttempt,
   RESULT_GROUPS,
   TRANSITIONS,
+  keysOf,
+  recordOf,
   type AttemptRecord,
   type Badge,
-  type BadgeKind,
-  type ExerciseState,
-  type JsonValue,
   type ReplayEntry,
   type TestOutcome,
   type VerificationReport,
@@ -41,7 +40,7 @@ const MAX_REPAIR_LOG = 1000;
 /** 進捗 JSON の上限（初期案 1MB、spec §14） */
 export const MAX_PROGRESS_BYTES = 1024 * 1024;
 const MAX_ATTEMPTS = 1000;
-const STATES = Object.keys(TRANSITIONS) as ExerciseState[];
+const STATES = keysOf(TRANSITIONS);
 
 /** 演習をまたぐ記録。XP の合計と実績の解除日時を保存し、Attempt の記録から照合する。
  * 演習内のステージ（spec §9）は Attempt の milestones と達成印から導くので profile には持たない。spec §13 の「ステージ到達」はこの意味で Attempt から再計算する。
@@ -157,7 +156,7 @@ function repairLog(checker: Checker, path: string, value: unknown, version: numb
     const at = `${path}[${start + index}]`;
     const entry = checker.obj(at, raw);
     const request = checker.obj(`${at}.request`, entry.request);
-    const body = request.body as JsonValue | undefined;
+    const body = request.body === undefined ? undefined : checker.json(`${at}.request.body`, request.body);
     if (body !== undefined && JSON.stringify(body).length > MAX_REPLAY_BODY_BYTES) checker.fail(`${at}.request.body`, `${MAX_REPLAY_BODY_BYTES} バイト以内が必要です`);
     return {
       as: checker.str(`${at}.as`, entry.as, MAX_TEXT),
@@ -188,7 +187,7 @@ function attempt(c: Checker, path: string, v: unknown, version: number): Attempt
     milestones: milestones(c, `${path}.milestones`, a.milestones),
     appliedDefense: a.appliedDefense === null ? null : text('appliedDefense'),
     repairLog: repairLog(c, `${path}.repairLog`, a.repairLog, version),
-    badges: Object.fromEntries(BADGE_KINDS.map((k) => [k, badge(c, `${path}.badges.${k}`, badges[k])])) as Record<BadgeKind, Badge>,
+    badges: recordOf(BADGE_KINDS, (k) => badge(c, `${path}.badges.${k}`, badges[k])),
     history: readHistory(c, `${path}.history`, a.history),
     ...verificationFacts(c, path, a, version),
     lastVerification: report(c, `${path}.lastVerification`, a.lastVerification),
@@ -239,6 +238,14 @@ function readReviews(checker: Checker, value: unknown): ReviewEntry[] {
       correct: checker.bool(`${path}.correct`, record.correct),
     };
   });
+}
+
+/** 保存しておいた記録を検証して読む。違反は ProgressFormatError */
+export function checkProfile(value: unknown): ProgressProfile {
+  const checker = new Checker();
+  const profile = readProfile(checker, value);
+  if (checker.errors.length) throw new ProgressFormatError(checker.errors.slice(0, 5).join('\n'));
+  return profile;
 }
 
 /** 進捗 JSON を検証して読み込む。サイズ・形式・版・各項目の違反は ProgressFormatError */

@@ -1,5 +1,6 @@
 // 判定できた検証結果を、表示と改善履歴で共用する件数に集計する。
 import { RESULT_GROUPS, type TestOutcome, type VerificationReport, type VerificationEntry } from './attempt';
+import { recordOf } from './guards';
 
 /** 通らなかったテスト（判定不能を含む） */
 export function failedOutcomes(report: VerificationReport): TestOutcome[] {
@@ -17,7 +18,7 @@ export interface VerificationSummary {
 
 /** 基盤エラーは合否の分子・分母に含めない。実測がなければ割合は null。 */
 export function summarizeVerification(report: VerificationReport): VerificationSummary {
-  const groups = Object.fromEntries(RESULT_GROUPS.map((group) => [group, { passed: 0, total: 0 }])) as VerificationEntry['groups'];
+  const groups = recordOf(RESULT_GROUPS, () => ({ passed: 0, total: 0 }));
   let undetermined = 0;
   for (const outcome of report.outcomes) {
     if (outcome.error !== undefined) {
