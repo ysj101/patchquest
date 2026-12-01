@@ -1,5 +1,5 @@
 // 掲示板が記録する観測イベントと、やり取りの表示（調査パネルで表示する）。計測した値だけを示し、推測で原因を断定しない
-import { isObj, type AppRequest, type AppResponse, type ExchangeDescription, type JsonValue, type ObservedEvent } from '../../platform/contract';
+import { isObj, splitSentences, type AppRequest, type AppResponse, type ExchangeDescription, type JsonValue, type ObservedEvent } from '../../platform/contract';
 import { PAGE_SCRIPT_NOT_RUN } from '../../runtimes/browser/pages/protocol';
 
 /** 観測ログの項目名。表示と、課題パックの文章が名指しできる名前（AppModule.eventLabels）の両方に使う */
@@ -24,7 +24,7 @@ const DIRECTIVE_NOTES: Record<string, string> = {
 
 const noteFor = (notes: Record<string, string>, value: JsonValue | undefined): string[] => {
   const note = typeof value === 'string' ? notes[value] : undefined;
-  return note === undefined ? [] : [note];
+  return note === undefined ? [] : splitSentences(note);
 };
 
 export function describeEvent(event: ObservedEvent): string | null {

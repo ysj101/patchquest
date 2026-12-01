@@ -188,7 +188,8 @@ describe('観測ログの表示', () => {
       [
         'ブラウザが止めたもの：inline（守った指定：script-src-elem）',
         'inline は、ページの中に直接書かれたスクリプトのことです。',
-        'script-src-elem は、<script> タグのスクリプトに効く指定です。値に書いていなければ、script-src（なければ default-src）の値が使われます。',
+        'script-src-elem は、<script> タグのスクリプトに効く指定です。',
+        '値に書いていなければ、script-src（なければ default-src）の値が使われます。',
       ].join('\n'),
     );
     expect(describeEvent({ type: 'csp.violation', data: { directive: 'script-src-attr', blocked: 'inline' } })).toContain('script-src-attr は、タグの属性（onclick など）に書いたスクリプトに効く指定です。');
