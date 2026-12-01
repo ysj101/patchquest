@@ -1,0 +1,27 @@
+# `as` による型の決め付けをやめ、lint で止める（#289）
+
+## 目的
+
+`as` は型を検査せずに決め付けるので、実際の値と型が食い違っても黙って通る。
+型ガードか絞り込みで確かめる書き方にそろえ、新しい `as` は lint で止める。`as const` は対象外。
+
+## 進め方
+
+単独で取り消せる単位で PR を分け、それぞれ CI が通ってからマージする。
+
+1. 規則を入れる：`eslint.config.mjs` に `@typescript-eslint/consistent-type-assertions`（`assertionStyle: 'never'`）を足す。既存の違反は `eslint-suppressions.json` に記録し（`eslint . --suppress-rule @typescript-eslint/consistent-type-assertions`）、新しい `as` だけをすぐに止める。AGENTS.md の TypeScript の節に約束を足す。記録の件数が増えるのは、依頼者と相談して認めた例外。
+2. 層ごとに置き換える：`platform/`・`runtimes/`・`apps/`・`missions/`・`tests/` の順に PR を分ける。置き換えたら `pnpm run lint:prune` で記録を減らす。
+3. 記録から `@typescript-eslint/consistent-type-assertions` がなくなったら、Issue を閉じる。
+
+## 置き換えの方針
+
+- 外から来る値（データベースの行・JSON の本文・`postMessage` の中身）は、形を確かめる型ガードを通す。形が合わなければ、黙って続けずに例外を投げる。
+- 同じ形を確かめる処理は、層ごとに共通の場所にまとめる（契約の型は `platform/contract`、教材アプリは `apps/shared`）。
+- DOM の要素は、`instanceof` で絞り込む。
+- テストの偽物は、型に合う形で作るか、型ガードで取り出す。
+
+## 確かめること
+
+- `pnpm run check` が通り、`eslint-suppressions.json` のほかの規則の件数が変わらない。
+- 形を確かめる型ガードは、正しい値と壊れた値（欠けた項目・型の違い・`null`）の両方でユニットテストする。
+- 置き換えで例外を投げるようになった経路は、正しい値では今までと同じ結果になることを、既存のテストと E2E（マージ後の CI）で確かめる。

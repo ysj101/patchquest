@@ -99,6 +99,9 @@ export default defineConfig(
         { selector: 'TSEnumDeclaration', message: 'enum は使わない。as const のオブジェクトか文字列リテラルのユニオン型にする。' },
       ],
 
+      // 型の決め付けは検査されないまま誤った型を通すので、型ガードか絞り込みで型を確かめる（as const は使ってよい）
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+
       // 依存関係
       'import-x/no-cycle': 'error',
 
