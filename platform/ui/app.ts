@@ -27,6 +27,7 @@ import { PreflightView } from './preflight';
 import { RepairPanel } from './repair';
 import { RequestSender } from './request-sender';
 import type { Route } from './route';
+import { updateNotifier } from './update-notice';
 import { ResultEffects } from './result-effects';
 import { verificationEffect } from './result-effect-model';
 import { serialLatest } from './serial';
@@ -85,14 +86,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
     },
     say,
   );
+  const onStaleBuild = updateNotifier(() => location.reload());
   const exercise = new BrowserRuntimeAdapter({
     container: exerciseView.previewSlot,
+    onStaleBuild,
     onExchange: (exchange) => void observe(exchange),
   });
   orchestrator = new Orchestrator({
     apps: catalog.apps,
     packs: catalog.packs,
-    evaluator: new Evaluator(() => new BrowserRuntimeAdapter(), DEFAULT_EVALUATOR_LIMITS, describersFor(catalog.apps)),
+    evaluator: new Evaluator(() => new BrowserRuntimeAdapter({ onStaleBuild }), DEFAULT_EVALUATOR_LIMITS, describersFor(catalog.apps)),
     exercise,
   });
 

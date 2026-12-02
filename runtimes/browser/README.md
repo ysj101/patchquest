@@ -13,6 +13,7 @@
 | `xml.ts` | XML の解析の形（オプションの定数・結果・読み手）。libxml2 そのものは読み込まないので、教材アプリと課題パックから使える |
 | `regex.ts` | 正規表現エンジン PCRE2（wasm）。処理の上限（match limit）を付けて照合し、一致・不一致・打ち切りと、パターンの項目を試した回数を返す |
 | `protocol.ts` | Host・Worker・プレビューの間で交わすメッセージの型 |
+| `build.ts` | Host と Worker が同じビルドかを確かめる。Host は、ビルドの識別子（`scripts/build.mjs` が埋め込む `PATCHQUEST_BUILD_ID`）を Worker の URL に付け、Worker は自分の識別子と比べる。違えば（配布の更新より前に開いたページ）、Worker はどの呼び出しにも `stale-build` を返し、Host は `onStaleBuild` を呼ぶ。学習UIは、読み込み直しを案内する |
 | `preview/` | 教材アプリの画面を動かす隔離 iframe（`sandbox="allow-scripts"`）。CSP は自身のスクリプトと `pqMarker()` だけをハッシュで許可する。URL に `#` が付いているときは、教材アプリの画面がさらに埋め込んだページとして動く（枠に開けるのは同じ配信元の文書だけ。[PoC](../../docs/poc/postmessage-origin.md)） |
 | `preview-host.ts` | プレビューとのメッセージを送信元ウィンドウ・スキーマ・runId で照合する |
 | `embed.ts` | 教材アプリの画面が埋め込むページ（`AppModule.embeds`）を指す、URL の `#` 以降の組み立てと読み取り |
