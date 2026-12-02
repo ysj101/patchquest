@@ -2,7 +2,7 @@
 // --test を付けると、カタログをテスト専用のもの（tests/support/catalog.ts）に差し替え、
 // E2E用の検証ページ（tests/pages/）を dist/test/ に追加する。配布物には含めない。
 import { build } from 'esbuild';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -61,6 +61,8 @@ async function zodLegalText() {
 const common = {
   alias: { '@catalog': resolve(testMode ? 'tests/support/catalog.ts' : 'catalog/index.ts') },
   bundle: true,
+  // 画面側と Worker が同じビルドかを確かめるための識別子（runtimes/browser/build.ts）。ビルドのたびに変える
+  define: { PATCHQUEST_BUILD_ID: JSON.stringify(randomUUID()) },
   format: 'esm',
   target: 'es2022',
   minify: true,

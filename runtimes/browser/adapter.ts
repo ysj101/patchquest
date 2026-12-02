@@ -18,6 +18,7 @@ import {
   type SessionToken,
 } from '../../platform/contract';
 import type { AppModule } from './app-module';
+import { workerScriptUrl } from './build';
 import { PagesFrame } from './pages/pages-host';
 import { PreviewFrame, type FrameRequestHandler } from './preview-host';
 import type { WorkerEnvelope, WorkerReply, WorkerRequest, WorkerResult } from './protocol';
@@ -47,6 +48,8 @@ export interface BrowserRuntimeOptions {
   limits?: Partial<RuntimeLimits>;
   /** プレビュー内の操作で観測したやり取りの通知 */
   onExchange?: (exchange: Exchange) => void;
+  /** Worker が別のビルドだった（配布の更新より前に開いたページ）ときの通知。ページを読み込み直すまで、どの呼び出しも失敗する */
+  onStaleBuild?: () => void;
 }
 
 interface Pending {
@@ -258,14 +261,18 @@ export class BrowserRuntimeAdapter implements RuntimeAdapter {
     // 呼び出しと attemptId・runId が一致しない応答（古い実行の応答など）は破棄する
     if (!pending || pending.attemptId !== reply.attemptId || pending.runId !== reply.runId) return;
     this.pending.delete(reply.callId);
-    if (reply.ok) pending.resolve(reply.result);
-    else pending.reject(new RuntimeError(reply.error.code, reply.error.message));
+    if (reply.ok) {
+      pending.resolve(reply.result);
+      return;
+    }
+    if (reply.error.code === 'stale-build') this.options.onStaleBuild?.();
+    pending.reject(new RuntimeError(reply.error.code, reply.error.message));
   }
 
   /** 動いている Worker を捨て（前の状態を残さない）、新しい Worker を起動する */
   private startWorker(): Worker {
     this.halt('stopped');
-    const worker = new Worker(new URL('runtime-worker.js', this.assetsBase), { type: 'module', name: 'patchquest-runtime' });
+    const worker = new Worker(workerScriptUrl(this.assetsBase, PATCHQUEST_BUILD_ID), { type: 'module', name: 'patchquest-runtime' });
     worker.addEventListener('message', (e: MessageEvent<WorkerReply>) => this.receive(e.data));
     worker.addEventListener('error', () => this.halt('crashed'));
     return worker;

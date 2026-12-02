@@ -1,5 +1,6 @@
 // 教材ロジックと SQLite を動かす Worker。Host からの呼び出しを AppEngine へ渡す
 import { RuntimeError, errorMessage } from '../../platform/contract';
+import { STALE_BUILD_MESSAGE, isSameBuild } from './build';
 import { AppEngine } from './engine';
 import { lockdown } from './lockdown';
 import type { AssetLoader } from './machine';
@@ -14,7 +15,11 @@ const fetchAsset: AssetLoader = async (name) => {
 
 const engine = new AppEngine(fetchAsset);
 
+/** 配布の更新より前に開いたページは、別のビルドの画面側のまま、この Worker を起動する。カタログややり取りの形が合う保証がないので、何も実行しない */
+const startedBySameBuild = isSameBuild(self.location.href, PATCHQUEST_BUILD_ID);
+
 async function handle(request: WorkerRequest): Promise<WorkerResult> {
+  if (!startedBySameBuild) throw new RuntimeError('stale-build', STALE_BUILD_MESSAGE);
   switch (request.op) {
     case 'prepare': {
       const fixture = await engine.prepare(request.options);

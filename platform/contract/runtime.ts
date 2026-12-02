@@ -174,6 +174,7 @@ export type RuntimeErrorCode =
   | 'unknown-app'
   | 'unknown-implementation'
   | 'input-too-large'
+  | 'stale-build'
   | 'crashed';
 
 /** 基盤側の失敗。学習上の不合格には数えない（spec §13） */
