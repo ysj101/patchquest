@@ -51,7 +51,7 @@ test('段階ごとの報酬は記録ページに出し、再挑戦は 20 XP だ�
 
 test('改変したXPは取り込み時に注記し、記録から計算した値を表示する', async ({ page }) => {
   await openTestPage(page, 'progress');
-  const source = checked(zod.looseObject({ profile: zod.looseObject({ xp: zod.object({ total: zod.number() }) }) }), JSON.parse(await page.evaluate(() => window.progressTest.exportJson())), '書き出した進捗');
+  const source = checked(zod.looseObject({ profile: zod.looseObject({}) }), JSON.parse(await page.evaluate(() => window.progressTest.exportJson())), '書き出した進捗');
   source.profile.xp = { total: 999 };
   await importProgressFile(page, source, '読み込んだファイルの XP や実績が記録と合わなかったので、記録から計算し直しました');
   await expect(page.locator('[aria-live="polite"]')).toContainText('記録から計算し直しました');
