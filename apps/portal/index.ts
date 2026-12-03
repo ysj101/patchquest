@@ -26,7 +26,7 @@ export const portalApp: AppModule = {
   pages: {},
   describeEvent,
   describeExchange,
-  eventLabels: Object.values(EVENT_LABELS),
+  eventLabels: EVENT_LABELS,
   // 操作はページの中のリンクとフォームで行う。ページを通すと、ブラウザが応答に従うところまで見える
   requestEditor: false,
 };

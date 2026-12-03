@@ -30,5 +30,5 @@ export const memoApp: AppModule = {
   embeds: EMBEDS,
   describeEvent,
   describeExchange,
-  eventLabels: Object.values(EVENT_LABELS),
+  eventLabels: EVENT_LABELS,
 };

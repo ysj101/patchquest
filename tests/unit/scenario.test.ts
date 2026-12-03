@@ -77,6 +77,13 @@ describe('checkEvents', () => {
     expect(checkEvents(events, [{ type: 'authz.decision', presence: 'absent' }], scope)).toEqual(['起きてはいけない出来事（authz.decision）が起きた']);
     expect(checkEvents(events, [{ type: 'dom.marker' }], scope)).toEqual(['起きるはずの出来事（dom.marker）が起きていない']);
   });
+
+  it('出来事の名前を渡すと、種類の代わりにその名前で呼び、名前のない種類はそのまま示す', () => {
+    const eventName = (type: string) => (type === 'authz.decision' ? '認可' : null);
+    expect(checkEvents(events, [{ type: 'authz.decision', presence: 'absent' }], scope, eventName)).toEqual(['起きてはいけない出来事（認可）が起きた']);
+    expect(checkEvents(events, [{ type: 'authz.decision', where: [{ path: 'decision', is: { equals: 'allow' } }] }], scope, eventName)).toEqual(['起きるはずの出来事（認可）が起きていない']);
+    expect(checkEvents(events, [{ type: 'dom.marker' }], scope, eventName)).toEqual(['起きるはずの出来事（dom.marker）が起きていない']);
+  });
 });
 
 describe('runSteps', () => {
@@ -125,6 +132,7 @@ describe('runSteps', () => {
       request: (request: { path: string }) => (request.path === '/sh' ? '$ whoami' : null),
       expectation: (expectation: { body?: unknown[] }) => (expectation.body ? '終了コード 0' : null),
       exchange: (_request: unknown, response: { status: number }) => (response.status === 200 ? { mark: { ok: true, text: '終了コード 0' }, blocks: [] } : null),
+      eventName: (type: string) => (type === 'shell.exec' ? 'プログラムの実行' : null),
     };
     const shell = (expect?: Extract<Step, { kind: 'request' }>['expect']): Step[] => [{ kind: 'request', as: 'alice', request: { method: 'POST', path: '/sh' }, ...(expect && { expect }) }];
     const ok = invoker({ 'POST /sh': { status: 200, body: { exit: 0, user: 'alice' } } });
@@ -135,6 +143,9 @@ describe('runSteps', () => {
     // 不合格の実測は、アプリの言葉での結果を先に示す。説明できない応答は、期待との差だけを示す
     expect((await runSteps(shell({ body: [{ path: 'user', is: { equals: 'bob' } }] }), scope, ok, describe)).actual).toBe('終了コード 0：user が "bob" ではない（実際は "alice"）');
     expect((await runSteps(shell({ status: 200 }), scope, invoker({}), describe)).actual).toBe('status が 200 ではない（実際は 404）');
+    // 起きなかった出来事は、アプリが付けた名前で呼ぶ
+    const withEvent: Step[] = [{ kind: 'request', as: 'alice', request: { method: 'POST', path: '/sh' }, events: [{ type: 'shell.exec' }] }];
+    expect((await runSteps(withEvent, scope, ok, describe)).actual).toBe('終了コード 0：起きるはずの出来事（プログラムの実行）が起きていない');
     // 説明しないリクエストは、メソッド・パス・状態コードで示す
     const other: Step[] = [{ kind: 'request', as: 'alice', request: { method: 'GET', path: '/other' }, expect: { status: 404 } }];
     expect(await runSteps(other, scope, invoker({}), describe)).toEqual({ passed: true, expected: 'alice が GET /other → status 404', actual: 'status 404' });

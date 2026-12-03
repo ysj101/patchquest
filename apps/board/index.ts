@@ -24,7 +24,7 @@ export const boardApp: AppModule = {
   handle,
   pages: { enhance },
   describeEvent,
-  eventLabels: Object.values(EVENT_LABELS),
+  eventLabels: EVENT_LABELS,
   describeRequest,
   describeExchange,
   // 操作はページの中のリンクとフォームで行う。リクエストを手で組む欄は出さない

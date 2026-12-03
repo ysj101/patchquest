@@ -158,12 +158,14 @@ export function checkResponse(response: AppResponse, expectation: ResponseExpect
   return [...failures, ...checkMatchers(response.body, expectation.body ?? [], scope), ...headers];
 }
 
-export function checkEvents(events: ObservedEvent[], expectations: EventExpectation[], scope: Scope): string[] {
+/** eventName は、出来事の種類を学習者に見える名前にする。名前がない種類は、種類をそのまま示す */
+export function checkEvents(events: ObservedEvent[], expectations: EventExpectation[], scope: Scope, eventName: StepDescriber['eventName'] = () => null): string[] {
   const failures: string[] = [];
   for (const exp of expectations) {
+    const name = eventName(exp.type) ?? exp.type;
     const found = events.some((e) => e.type === exp.type && checkMatchers(e.data, exp.where ?? [], scope).length === 0);
-    if ((exp.presence ?? 'present') === 'present' && !found) failures.push(`起きるはずの出来事（${exp.type}）が起きていない`);
-    if (exp.presence === 'absent' && found) failures.push(`起きてはいけない出来事（${exp.type}）が起きた`);
+    if ((exp.presence ?? 'present') === 'present' && !found) failures.push(`起きるはずの出来事（${name}）が起きていない`);
+    if (exp.presence === 'absent' && found) failures.push(`起きてはいけない出来事（${name}）が起きた`);
   }
   return failures;
 }
@@ -192,9 +194,11 @@ export interface StepDescriber {
   /** 期待する結果の短い表示（例：終了コード 0）。request が説明したリクエストにだけ使う */
   expectation: (expectation: ResponseExpectation) => string | null;
   exchange: (request: AppRequest, response: AppResponse) => ExchangeDescription | null;
+  /** 観測イベントの種類（例：authz.decision）の、観測ログでの名前（例：認可） */
+  eventName: (type: string) => string | null;
 }
 
-export const DESCRIBES_NOTHING: StepDescriber = { request: () => null, expectation: () => null, exchange: () => null };
+export const DESCRIBES_NOTHING: StepDescriber = { request: () => null, expectation: () => null, exchange: () => null, eventName: () => null };
 
 function describeRequest(step: Extract<Step, { kind: 'request' }>, request: AppRequest, scope: Scope, describe: StepDescriber): string {
   const described = describe.request(request);
@@ -250,7 +254,7 @@ async function runExpanded(steps: Step[], refs: Scope, invoker: ScenarioInvoker,
       const view: ViewTarget = { route: expandText(step.view.route, scope) };
       const expected = `${step.as} が画面 ${view.route} を表示`;
       const { events } = await invoker.render(await sessionFor(step.as), view);
-      const failures = checkEvents(events, step.events ?? [], scope);
+      const failures = checkEvents(events, step.events ?? [], scope, describe.eventName);
       if (failures.length) return { passed: false, expected, actual: failures.join(' / ') };
       last = { passed: true, expected, actual: `観測イベント ${events.length} 件` };
       continue;
@@ -260,7 +264,7 @@ async function runExpanded(steps: Step[], refs: Scope, invoker: ScenarioInvoker,
     const expected = describeRequest(step, request, scope, describe);
     const { response, events } = await invoker.request(await sessionFor(step.as), request);
     const result = describe.exchange(request, response)?.mark.text;
-    const failures = [...checkResponse(response, step.expect ?? {}, scope), ...checkEvents(events, step.events ?? [], scope)];
+    const failures = [...checkResponse(response, step.expect ?? {}, scope), ...checkEvents(events, step.events ?? [], scope, describe.eventName)];
     if (failures.length) return { passed: false, expected, actual: differences(result, failures) };
     for (const [name, path] of Object.entries(step.capture ?? {})) {
       const value = select(response.body, path).values[0];

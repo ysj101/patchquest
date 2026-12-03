@@ -82,6 +82,10 @@ test('広告のページが送ったメッセージでスタンプが書き込�
   await expectSealMatchesVerdict(page);
   await expect(results(page)).toContainText('まだ合格ではありません 攻撃をまだ防げていません。', { timeout: 30_000 });
   await expect(results(page)).toContainText('広告のオリジンも "null" で、広告のメッセージがそのまま通りました。');
+  // 不合格の明細は、出来事を種類（message.received）ではなく、観測ログと同じ名前で呼ぶ
+  await results(page).getByRole('button', { name: '詳しく見る', exact: true }).click();
+  await expect(results(page)).toContainText('出来事（届いたメッセージ）');
+  await expect(results(page)).not.toContainText('message.received');
   app = await reopenStampScreen(page);
   await ad(app).getByRole('button', { name: '応募する' }).click();
   await expect(written(app)).toHaveText(['carol さんの名前で「いいね！」を書き込みました']);

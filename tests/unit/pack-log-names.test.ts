@@ -20,7 +20,7 @@ describe('パックの文章が名指しする観測ログの項目名', () => {
   it.each(catalog.packs)('$manifest.id が名指しする項目名は、対応する教材アプリの観測ログに出る', (pack) => {
     const app = compatibleApp(catalog.apps, pack);
     if (!app) throw new Error(`${pack.manifest.id} に対応する版の教材アプリがありません`);
-    expect(unknownLogNames(pack.manifest, app.eventLabels ?? [])).toEqual([]);
+    expect(unknownLogNames(pack.manifest, Object.values(app.eventLabels ?? {}))).toEqual([]);
   });
 
   it('sudo-misconfig のヒントは、観測ログの「プログラムの実行」を名指しし、擬似シェルはその名前で表示する', () => {
