@@ -5,8 +5,6 @@ import * as zod from 'zod/mini';
 import { checked } from '../../apps/shared/checked';
 import { linuxApp } from '../../apps/shell/linux';
 import { sudoeditSave, visudoSave } from '../../apps/shell/scenario';
-import * as zod from 'zod/mini';
-import { checked } from '../../apps/shared/checked';
 import type { AppRequest, FixtureData, ObservedEvent, PrepareOptions } from '../../platform/contract';
 import { AppEngine } from '../../runtimes/browser/engine';
 import { Machine } from '../../runtimes/browser/machine';
