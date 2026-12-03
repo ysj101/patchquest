@@ -200,16 +200,38 @@ test('再現より先に対策を使うと、対策を外して再現する案�
   await expect(note).toBeHidden();
 });
 
-test('説明の外を押すと、開いていた ⓘ の説明が閉じる', async ({ page }) => {
+test('説明の外を押すと、重ねて出したステージの説明が閉じる', async ({ page }) => {
   await page.getByRole('tab', { name: '対策' }).click();
-  const panel = repairPanel(page);
-  await panel.getByRole('button', { name: '② テストする の説明' }).click();
-  const note = panel.getByRole('note').filter({ hasText: '自動で確かめます' });
+  await page.locator('.stage-now').click();
+  const note = page.getByRole('note').filter({ hasText: '今やること' });
   await expect(note).toBeVisible();
   await note.click();
   await expect(note).toBeVisible();
-  await panel.getByRole('heading', { name: 'やり直す' }).click();
+  await repairPanel(page).getByRole('heading', { name: 'やり直す' }).click();
   await expect(note).toBeHidden();
+});
+
+test('見出しの ⓘ の説明は、下のボタンに重ならず、開いたままボタンを押せる', async ({ page }) => {
+  await page.getByRole('tab', { name: '対策' }).click();
+  const panel = repairPanel(page);
+  const note = panel.getByRole('note').filter({ hasText: '自動で確かめます' });
+  const verify = panel.getByRole('button', { name: '攻撃とふだんの使い方をテストする' });
+
+  await panel.getByRole('button', { name: '② テストする の説明' }).hover();
+  await expect(note).toBeVisible();
+  await panel.getByRole('heading', { name: 'やり直す' }).hover();
+  await expect(note).toBeHidden();
+
+  await page.getByRole('radio', { name: /所有者を照合する/ }).check();
+  await expect(page.getByText('使っている対策：所有者を照合する')).toBeVisible();
+  await panel.getByRole('button', { name: '② テストする の説明' }).click();
+  await expect(note).toBeVisible();
+  const noteBox = await note.boundingBox();
+  const verifyBox = await verify.boundingBox();
+  if (!noteBox || !verifyBox) throw new Error('説明とテストのボタンの配置を測れません');
+  expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(verifyBox.y);
+  await verify.click();
+  await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
 });
 
 test('区画の補足は ⓘ に畳んであり、キーボードで開いて読め、Esc で閉じる', async ({ page }) => {
