@@ -82,21 +82,21 @@ pnpm run check:unused       # knip：使われていないファイル・export�
 pnpm run test:unit          # ユニットテスト（演習用の機械を起動するものを除く）
 ```
 
-演習用の機械（本物の Linux）を起動するユニットテスト（`*.machine.test.ts`）とカバレッジの下限は、手元の負荷と時間を減らすために `check` から外してあります。`pnpm run check:ci` は、上の検査に加えて、カバレッジの下限（`pnpm run test:coverage`）と、機械を起動するパックの出荷前検証（`pnpm run test:machine-packs`）を確かめます。機械のテストは、ほかのテストのあとに 1 ファイルずつ走ります。CI は、同じ検査を 10 分の上限に収めるために、ジョブに分けて並べます。機械や Linux 端末を変えたときは、手元でも `pnpm run check:ci` を走らせます。
+演習用の機械（本物の Linux）を起動するユニットテスト（`*.machine.test.ts`）とカバレッジの下限は、手元の負荷と時間を減らすために `check` から外してあります。`pnpm run check:ci` は、上の検査に加えて、カバレッジの下限（`pnpm run test:coverage`）と、機械を起動するパックの出荷前検証（`pnpm run test:machine-packs`）を確かめます。機械のテストは、ほかのテストのあとに 1 ファイルずつ走ります。CI は、この 2 つを main へのマージ後にだけ走らせます。機械や Linux 端末を変えたときは、PR を出す前に、手元で `pnpm run check:ci` を走らせます。
 
 - 導入時点で残っていた lint 違反は `eslint-suppressions.json` に件数ごと記録してあり、増えたときだけ失敗します。直したら `pnpm run lint:prune` で記録を減らします。
 - `pnpm run audit:duplication` は重複を git blame 付きで一覧し、`report/` に HTML を出します（定期的に眺める用。毎週 CI でも作ります）。
 - ESLint（typescript-eslint）は TypeScript 7 の API にまだ対応していないため、`typescript` は TypeScript 6 の API 互換パッケージ（`@typescript/typescript6`）を指し（pnpm-workspace.yaml の catalog。依存パッケージの分も overrides で揃える）、型検査の `tsc` は `@typescript/native`（TypeScript 7）を使います。
 
 push（main）と PR ごとに、GitHub Actions（`.github/workflows/ci.yml`）が次を実行します。
-- 品質ゲート（`pnpm run check:static` と `pnpm run test:coverage`）とビルド（DOM 安全性・依存の境界・外部参照の検査を含む）
-- 機械を起動するパックの出荷前検証（`pnpm run test:machine-packs`。パックを組に分けて、別のランナーで並べる）
+- 品質ゲート（`pnpm run check` と同じ検査）とビルド（DOM 安全性・依存の境界・外部参照の検査を含む）
 - 配布物の確認
 
 main へのマージ後（push）だけ、次も実行します。
+- 機械を起動するユニットテストとカバレッジの下限（`pnpm run test:coverage`）、機械を起動するパックの出荷前検証（`pnpm run test:machine-packs`。パックを組に分けて、別のランナーで並べる）
 - Chrome の E2E（機械を使わないもの・使うものを別のジョブで。機械を使うものは、組に分けて別のランナーで並べる）、パックの出荷前検証（パックごとに別のジョブ）
 
-E2E と出荷前検証は、マージ後の CI で確かめます（手元で通すのは `pnpm run check`）。落ちると Issue が自動で作られます。公開サイト（GitHub Pages）は、これらが通ったあとに配信します。出荷前検証のジョブはテストの一覧から作るので、パックを足しても ci.yml を直す必要はありません。
+機械を起動するテスト・カバレッジの下限・E2E・出荷前検証は、マージ後の CI で確かめます（手元で通すのは `pnpm run check`）。落ちると Issue が自動で作られます。公開サイト（GitHub Pages）は、これらが通ったあとに配信します。出荷前検証のジョブはテストの一覧から作るので、パックを足しても ci.yml を直す必要はありません。
 
 課題パックの作り方は [docs/pack-authoring.md](docs/pack-authoring.md) を参照してください。
 

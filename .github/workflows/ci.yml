@@ -1,8 +1,8 @@
-# CI。push（main）と PR ごとに、品質ゲート（pnpm run check:ci と同じ検査：型・lint・重複・未使用コード・ユニットテスト全件とカバレッジ。手元の pnpm run check が
-# 走らせない、演習用の機械を起動するテストとカバレッジの下限は、ここで確かめる）と
+# CI。push（main）と PR ごとに、品質ゲート（pnpm run check と同じ検査：型・lint・重複・未使用コード・演習用の機械を起動しないユニットテスト）と
 # ビルド（DOM 安全性・依存の境界・外部参照の検査を含む）、配布物の確認を行う。PR で走るのはこれだけ。
-# 品質ゲートは 10 分の上限に収めるために分ける：機械を起動するパックの出荷前検証（いちばん時間がかかる）は、パックを組に分けて別のランナーで並べる。
-# Chrome の E2E とパックの出荷前検証は時間がかかるので、main へのマージ後（push）にだけ走らせる。本物の Linux を動かす「機械」を使う
+# 演習用の機械を起動するユニットテストとカバレッジの下限（pnpm run test:coverage。下限は、機械のテストを含めて満たす）、機械を起動するパックの出荷前検証
+# （pnpm run test:machine-packs。パックを組に分けて別のランナーで並べる）は、main へのマージ後（push）にだけ走らせる。手元では pnpm run check:ci が同じ検査を走らせる。
+# Chrome の E2E とパックの出荷前検証も時間がかかるので、main へのマージ後にだけ走らせる。本物の Linux を動かす「機械」を使う
 # テストは CPU を使い切るので同じ機械の上では並べられない（Issue #173）。そこで別のランナーに分けて並べる：
 # 通常の E2E・機械を使う E2E（1 件ずつしか走らせられないので、組に分ける）・パックごとの出荷前検証。出荷前検証はテストの一覧（パックごとに 1 件）から matrix を作るので、
 # パックを足しても、このファイルを直さずに済む。
@@ -68,13 +68,36 @@ jobs:
         with:
           sarif_file: report/jscpd-report.sarif
           category: jscpd
-      # pnpm run check:ci のうち、機械を起動するパックの出荷前検証（pnpm run test:machine-packs）は、下の machine-packs のジョブで走らせる
       - run: pnpm run check:static
-      - run: pnpm run test:coverage
+      - run: pnpm run test:unit
       - run: pnpm run build
 
+  machine-coverage:
+    name: 機械を起動するユニットテストとカバレッジの下限
+    if: github.event_name == 'push' # マージ後だけ
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0（版は package.json の packageManager）
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 機械の配布物（鍵と中身は、checks のジョブの同じ段を参照）
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .machine
+          key: machine-${{ hashFiles('scripts/build-machine.mjs', 'scripts/cpio.mjs', 'scripts/machine-sources.mjs', 'apps/shell/linux/guest/**', 'pnpm-lock.yaml') }}
+          restore-keys: machine-
+      - run: pnpm run test:coverage
+
   machine-packs:
-    name: 品質ゲート（機械を使うパックの出荷前検証 ${{ matrix.shard }}）
+    name: 機械を使うパックの出荷前検証（ユニットテスト ${{ matrix.shard }}）
+    if: github.event_name == 'push' # マージ後だけ
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -269,7 +292,7 @@ jobs:
   # 同じ失敗を何個も作らないよう、印（ラベル）の付いた開いている Issue があれば、コメントを足す
   notify-failure:
     name: 失敗の通知（Issue）
-    needs: [e2e, e2e-machine, verify-plan, verify-packs]
+    needs: [machine-coverage, machine-packs, e2e, e2e-machine, verify-plan, verify-packs]
     if: ${{ always() && github.event_name == 'push' && contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -298,7 +321,7 @@ jobs:
           pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty')
           if [ -n "$pr" ]; then commit_line="コミット: $SHA（PR #$pr）"; else commit_line="コミット: $SHA"; fi
           {
-            echo "main へのマージ後の検査（E2E・出荷前検証）が失敗した。"
+            echo "main へのマージ後の検査（機械を起動するテスト・カバレッジの下限・E2E・出荷前検証）が失敗した。"
             echo
             echo "失敗したジョブ:"
             echo "$failed"

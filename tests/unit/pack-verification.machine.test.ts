@@ -1,5 +1,5 @@
 // 同梱するパックのうち、機械（本物の Linux）を起動するものの出荷前検証を、Node でも確かめる（spec §15）。確かめる内容は pack-verification.test.ts と同じ。
-// 機械を起動するので、コミット時のフックと pnpm run check では走らせない（pnpm run test:machine-packs。pnpm run check:ci と PR の CI が走らせる）。
+// 機械を起動するので、コミット時のフックと pnpm run check では走らせない（pnpm run test:machine-packs。pnpm run check:ci と、マージ後の CI が走らせる）。
 // CI は、パックを PACK_VERIFICATION_SHARD（「何番目/全体」）で組に分けて、別のランナーで並べる
 import { describe, expect, it } from 'vitest';
 import { failedChecks, seedsFor, verificationPacks, VERIFICATION_TIMEOUT_MS } from '../support/pack-verification-suite';
