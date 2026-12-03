@@ -43,7 +43,7 @@ export const linuxApp: AppModule = {
   machine: { provision, reset },
   describeEvent,
   // 観測イベントの種類と項目名は擬似シェルと同じ（ファイルの変更だけ、行番号を持たない説明にしている）
-  eventLabels: Object.values(EVENT_LABELS),
+  eventLabels: EVENT_LABELS,
   describeRequest,
   describeExpectation,
   describeExchange,

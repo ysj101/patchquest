@@ -36,7 +36,7 @@ async function setup() {
   const orchestrator = new Orchestrator({
     apps: [shellApp], packs: [nodePack], exercise,
     // 学習UIと同じく、期待と実測を擬似シェルの言葉で示す
-    evaluator: new Evaluator(() => new EngineRuntime(), DEFAULT_EVALUATOR_LIMITS, () => ({ request: describeRequest, expectation: describeExpectation, exchange: describeExchange })),
+    evaluator: new Evaluator(() => new EngineRuntime(), DEFAULT_EVALUATOR_LIMITS, () => ({ request: describeRequest, expectation: describeExpectation, exchange: describeExchange, eventName: () => null })),
     randomSeed: () => 4242, newId: () => 'attempt-1', now: () => new Date('2026-10-12T00:00:00Z'),
   });
   const snapshot = await orchestrator.start('shell-test-pack');

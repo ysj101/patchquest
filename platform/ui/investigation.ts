@@ -5,6 +5,7 @@ import { expandRequest, type Scope, type StepDescriber } from '../evaluator/scen
 import { approachDeck } from './approach-deck';
 import { status } from './components';
 import { fill, h } from './dom';
+import { eventNameOf } from './event-names';
 import { headingWithInfo, infoPopover } from './info-popover';
 
 /** 操作履歴の上限（初期案 1000 件、spec §14） */
@@ -33,6 +34,7 @@ export interface AppDescribers extends StepDescriber {
 /** 教材アプリのうち、観測ログと調査タブの見せ方を決める部分（どれも任意） */
 export interface DescribingApp {
   describeEvent?: EventDescriber;
+  eventLabels?: Readonly<Record<string, string>>;
   describeRequest?: AppDescribers['request'];
   describeExpectation?: AppDescribers['expectation'];
   describeExchange?: AppDescribers['exchange'];
@@ -40,7 +42,7 @@ export interface DescribingApp {
   requestEditor?: false;
 }
 
-const DESCRIBES_NOTHING: AppDescribers = { event: () => null, request: () => null, expectation: () => null, exchange: () => null, background: () => false, requestEditor: true };
+const DESCRIBES_NOTHING: AppDescribers = { event: () => null, request: () => null, expectation: () => null, exchange: () => null, eventName: () => null, background: () => false, requestEditor: true };
 
 /** 教材アプリが持つ説明を、説明しないものは null を返す形にそろえる */
 export function describersOf(app: DescribingApp): AppDescribers {
@@ -49,6 +51,7 @@ export function describersOf(app: DescribingApp): AppDescribers {
     request: (request) => app.describeRequest?.(request) ?? null,
     expectation: (expectation) => app.describeExpectation?.(expectation) ?? null,
     exchange: (request, response) => app.describeExchange?.(request, response) ?? null,
+    eventName: eventNameOf(app.eventLabels),
     background: (request) => app.isBackground?.(request) ?? false,
     requestEditor: app.requestEditor ?? true,
   };

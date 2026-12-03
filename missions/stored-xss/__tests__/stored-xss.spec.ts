@@ -40,6 +40,9 @@ test('保存した攻撃コメントが別の利用者の画面で実行され�
   await verifyWith(page, 'script タグだけを削除する');
   await expectSealMatchesVerdict(page);
   await expect(results(page)).toContainText('まだ合格ではありません 攻撃をまだ防げていません。', { timeout: 20_000 });
+  // 不合格の明細は、出来事を種類（dom.marker）ではなく、読める名前で呼ぶ
+  await results(page).getByRole('button', { name: '詳しく見る', exact: true }).click();
+  await expect(results(page)).toContainText('起きてはいけない出来事（画面でのスクリプトの実行）が起きた');
   await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await app.getByRole('button', { name: '共有ページ', exact: true }).click();
   await app.getByRole('button', { name: '共有ページ：今週の学習メモ' }).click();

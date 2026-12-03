@@ -25,7 +25,7 @@ export const shellApp: AppModule = {
   handle,
   render: terminalView(['help と入力すると、使えるコマンドを表示します。']),
   describeEvent,
-  eventLabels: Object.values(EVENT_LABELS),
+  eventLabels: EVENT_LABELS,
   describeRequest,
   describeExpectation,
   describeExchange,
