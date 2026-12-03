@@ -28,7 +28,7 @@ export const sudoMisconfigPack: MissionPack = {
     ],
     estimatedMinutes: 15,
     vulnerability: { name: '過剰な sudo 権限', plain: '運用担当が、管理者だけのはずの操作まで、root の権限でできてしまう問題', fullName: '不適切な権限管理', cwe: 'CWE-269', category: 'misconfiguration' },
-    difficulty: 'beginner',
+    difficulty: 'advanced',
     story: {
       workedExample: WORKED_EXAMPLE,
       requester: { name: '森さん', role: 'サーバの管理者' },

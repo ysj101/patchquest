@@ -3,7 +3,8 @@
 // 縮める・打ち切りを通す・変更を止める、は合格しない。合否は経過時間ではなく、エンジンが上限に達したかどうかで決まる
 import type { Page } from '@playwright/test';
 import { changeDisplayName as changeName, sendDisplayName } from '../../../tests/e2e/display-name';
-import { answerTransferCheck, expect, expectSealMatchesVerdict, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith, openHome } from '../../../tests/e2e/fixtures';
+import { answerTransferCheck, expect, expectSealMatchesVerdict, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith, openHome } from '../../../tests/e2e/fixtures';
+import { showBetaMissions } from '../../../tests/e2e/mission-settings';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {

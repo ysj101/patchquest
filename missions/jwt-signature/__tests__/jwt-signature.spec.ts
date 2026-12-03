@@ -2,7 +2,8 @@
 // 中身の名前を書き換えて送ると他人のメモが返って再現になる。署名が付いているかを見るだけでは不合格、
 // すべて断ると正常系が壊れ、鍵で署名を計算し直して比べると合格する。通信・保存の API を塞いだ Worker の中で、WebCrypto の署名と検証が動くことも兼ねて確かめる
 import type { Page } from '@playwright/test';
-import { answerTransferCheck, expect, expectDefended, expectSealMatchesVerdict, openHome, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { answerTransferCheck, expect, expectDefended, expectSealMatchesVerdict, openHome, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { showBetaMissions } from '../../../tests/e2e/mission-settings';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {

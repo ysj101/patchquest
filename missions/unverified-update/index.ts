@@ -39,7 +39,7 @@ export const unverifiedUpdatePack: MissionPack = {
     ],
     estimatedMinutes: 20,
     vulnerability: { name: '確かめない更新', plain: '受け取った更新の中身を確かめずに、root の権限で動かしてしまう問題', fullName: '完全性を確かめないコードの取り込み', cwe: 'CWE-494', category: 'misconfiguration' },
-    difficulty: 'beginner',
+    difficulty: 'advanced',
     story: {
       workedExample: WORKED_EXAMPLE,
       requester: { name: '関さん', role: 'サーバの管理者' },

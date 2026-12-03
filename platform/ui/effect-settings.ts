@@ -1,16 +1,20 @@
-// 端末ごとの設定（演出と、ベータ版の課題の表示）を検証・保存する。DOM とブラウザのグローバルには依存しない。
+// 端末ごとの設定（演出と、ベータ版・応用の課題の表示）を検証・保存する。DOM とブラウザのグローバルには依存しない。
 import { Checker, errorMessage } from '../contract';
 
-/** 保存する好み。system は OS の動きの設定に従う。音量は 0〜1。showBeta は、ベータ版の課題を一覧に出すか。 */
+/** 保存する好み。system は OS の動きの設定に従う。音量は 0〜1。showBeta は、ベータ版の課題を一覧に出すか。showAdvanced は、応用の課題を一覧に出すか。 */
 export interface EffectSettings {
   motion: 'system' | 'on' | 'off';
   sound: boolean;
   volume: number;
   showBeta: boolean;
+  showAdvanced: boolean;
 }
 
+/** 一覧に出す課題を絞る設定 */
+export type MissionFilter = Pick<EffectSettings, 'showBeta' | 'showAdvanced'>;
+
 const MOTIONS = ['system', 'on', 'off'] as const;
-const DEFAULTS: EffectSettings = { motion: 'system', sound: false, volume: 0.5, showBeta: false };
+const DEFAULTS: EffectSettings = { motion: 'system', sound: false, volume: 0.5, showBeta: false, showAdvanced: false };
 const STORAGE_KEY = 'patchquest.effect-settings.v1';
 type SettingsStorage = {
   getItem(key: string): string | null;
@@ -23,9 +27,9 @@ function checkSettings(check: Checker, value: unknown): EffectSettings {
   const raw = check.obj('演出設定', value);
   const volume = check.num('volume', raw.volume);
   if (volume < 0 || volume > 1) check.fail('volume', '0 以上 1 以下が必要です');
-  // showBeta を足す前に保存した設定には項目がない。ほかの設定を既定値に戻さないよう、ない場合は表示しない（既定）として読む
-  const showBeta = raw.showBeta === undefined ? DEFAULTS.showBeta : check.bool('showBeta', raw.showBeta);
-  return { motion: check.oneOf('motion', raw.motion, MOTIONS), sound: check.bool('sound', raw.sound), volume, showBeta };
+  // 課題の表示の項目を足す前に保存した設定には、その項目がない。ほかの設定を既定値に戻さないよう、ない場合は表示しない（既定）として読む
+  const shown = (key: keyof MissionFilter) => (raw[key] === undefined ? DEFAULTS[key] : check.bool(key, raw[key]));
+  return { motion: check.oneOf('motion', raw.motion, MOTIONS), sound: check.bool('sound', raw.sound), volume, showBeta: shown('showBeta'), showAdvanced: shown('showAdvanced') };
 }
 
 /** 未保存なら既定値、不正な保存文字列なら既定値と復旧理由を返す。 */
@@ -92,13 +96,13 @@ export class EffectSettingsStore {
   }
 }
 
-/** ベータ版の課題の表示が切り替わったときだけ listener を呼ぶ（演出だけの変更では呼ばない）。戻り値を呼ぶと購読を解除する */
-export function onShowBetaChange(store: EffectSettingsStore, listener: () => void): () => void {
-  let shown = store.effectSettings().showBeta;
+/** 一覧に出す課題を絞る設定が切り替わったときだけ listener を呼ぶ（演出だけの変更では呼ばない）。戻り値を呼ぶと購読を解除する */
+export function onMissionFilterChange(store: EffectSettingsStore, listener: () => void): () => void {
+  let shown = store.effectSettings();
   return store.onChange(() => {
-    const { showBeta } = store.effectSettings();
-    if (showBeta === shown) return;
-    shown = showBeta;
+    const next = store.effectSettings();
+    if (next.showBeta === shown.showBeta && next.showAdvanced === shown.showAdvanced) return;
+    shown = next;
     listener();
   });
 }

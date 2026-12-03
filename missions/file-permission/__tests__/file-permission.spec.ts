@@ -2,7 +2,8 @@
 // ターミナルで、ほかの利用者として設定ファイルを読んで再現する。書けなくするだけ（444）では不合格、持ち主も読めなくする（000）と正常系の失敗で不合格（A05）、
 // 持ち主だけが読めるようにする（600）と合格し（A04）、演習中の機械でも、ほかの利用者は断られる
 import type { Page } from '@playwright/test';
-import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectReproduced, expectStillVulnerableThenReset, guideCodes, loginToTerminal, openHome, repairPanel, showBetaMissions, terminalOutput, test, testRepair, typeCommand } from '../../../tests/e2e/fixtures';
+import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectReproduced, expectStillVulnerableThenReset, guideCodes, loginToTerminal, openHome, repairPanel, terminalOutput, test, testRepair, typeCommand } from '../../../tests/e2e/fixtures';
+import { showBetaMissions, showAdvancedMissions } from '../../../tests/e2e/mission-settings';
 
 const CORRECT_CHOICES: Record<string, string> = {
   'env-group-readable': 'chmod 600 .env を実行して、グループとその他の利用者の権限をなくす',
@@ -24,6 +25,7 @@ test('ほかの利用者として設定ファイルを読んで再現し、444�
   await openHome(page);
   // ベータ版の課題なので、設定で表示を有効にしてから始める
   await showBetaMissions(page);
+  await showAdvancedMissions(page);
   const card = page.locator('[data-mission="file-permission"]');
   await expect(card.getByRole('heading', { name: 'パスワードのファイルを、自分だけが読めるようにする' })).toBeVisible();
   await expect(card).toContainText('ゆるいファイル権限');

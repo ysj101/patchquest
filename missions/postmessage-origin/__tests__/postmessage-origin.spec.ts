@@ -3,7 +3,8 @@
 // 広告のメッセージでスタンプが書き込まれることを再現し、オリジンが "null" かの確かめでは不合格、すべて捨てると正常系が壊れ、
 // 送り主の窓の確かめで合格する。埋め込んだページは、画面・学習UI・となりの枠に届かない（docs/poc/postmessage-origin.md）
 import type { FrameLocator, Page } from '@playwright/test';
-import { answerTransferCheck, enterWorkbench, expect, expectSealMatchesVerdict, openHome, openMission, preview, showBetaMissions, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { answerTransferCheck, enterWorkbench, expect, expectSealMatchesVerdict, openHome, openMission, preview, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { showBetaMissions } from '../../../tests/e2e/mission-settings';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {

@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { changeDisplayName, sendDisplayName } from '../../../tests/e2e/display-name';
 import * as e2e from '../../../tests/e2e/fixtures';
+import { showBetaMissions } from '../../../tests/e2e/mission-settings';
 
 const { expect, test } = e2e;
 
@@ -24,7 +25,7 @@ test('表示名の保存の失敗で内部の情報が応答に出て、決ま�
   await e2e.openHome(page);
   // ベータ版の課題なので、設定で表示を有効にするまで一覧に出ない
   await expect(page.locator('[data-mission="error-leak"]')).toHaveCount(0);
-  await e2e.showBetaMissions(page);
+  await showBetaMissions(page);
   await expect(page.locator('[data-mission="error-leak"]').getByRole('heading', { name: 'エラーの文から、中の作りがもれるのを防ぐ' })).toBeVisible();
   await e2e.startMission(page, 'error-leak');
   const app = e2e.preview(page);

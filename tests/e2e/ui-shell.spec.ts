@@ -1,6 +1,7 @@
 // 学習UI：アプリシェル・ミッション一覧・開始前チェック（Issue #11）
 import type { Page } from '@playwright/test';
 import { backToList, blockIndexedDb, enterAndReproduce, enterWorkbench, expect, launchButton, preflightHeading, settingsButton, tabTo, test, openHome, openMissions } from './fixtures';
+import { showAdvancedMissions } from './mission-settings';
 
 const card = (page: Page, id: string) => page.locator(`[data-mission="${id}"]`);
 
@@ -91,6 +92,7 @@ test('ⓘ はクリックとキーボード（Enter・Space・Esc）で開閉し
 });
 
 test('表の最後の行でも、ⓘ の説明は表の枠で切れずに下まで見える', async ({ page }) => {
+  await showAdvancedMissions(page);
   const sqli = card(page, 'sqli');
   await sqli.getByRole('button', { name: 'SQL インジェクション の説明' }).click();
   const panel = sqli.locator('.info-panel');
@@ -107,16 +109,15 @@ test('表の最後の行でも、ⓘ の説明は表の枠で切れずに下ま�
 test('課題は練習を先頭に難易度順に並び、難易度と進捗を文字で示し、どの課題もロックされない', async ({ page }) => {
   const table = page.getByRole('list', { name: '課題の一覧' });
   const rows = table.locator('.mission-row');
-  await expect(rows).toHaveCount(9);
-  // 練習 → 入門（idor, sudo-misconfig, unverified-update, test-pack, shell-test-pack, test-broken はカタログ順）→ 基本（stored-xss）→ 応用（sqli）
-  expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute('data-mission')))).toEqual(['onboarding', 'idor', 'sudo-misconfig', 'unverified-update', 'test-pack', 'shell-test-pack', 'test-broken', 'stored-xss', 'sqli']);
+  await expect(rows).toHaveCount(6);
+  // 練習 → 入門（idor, test-pack, shell-test-pack, test-broken はカタログ順）→ 基本（stored-xss）。応用は、設定で表示を有効にするまで出さない
+  expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute('data-mission')))).toEqual(['onboarding', 'idor', 'test-pack', 'shell-test-pack', 'test-broken', 'stored-xss']);
   await expect(card(page, 'onboarding').locator('.difficulty-label')).toHaveText('練習');
   await expect(card(page, 'idor').locator('.difficulty-label')).toHaveText('入門');
   await expect(card(page, 'stored-xss').locator('.difficulty-label')).toHaveText('基本');
-  await expect(card(page, 'sqli').locator('.difficulty-label')).toHaveText('応用');
   // 順路の飾り（START・番号・GOAL・次の行の強調）は置かない
   await expect(page.locator('.map-marker, .map-goal, [data-next]')).toHaveCount(0);
-  for (const id of ['onboarding', 'idor', 'stored-xss', 'sqli']) {
+  for (const id of ['onboarding', 'idor', 'stored-xss']) {
     // 進捗は達成印だけで示す。未着手の行にも「未」の印が並び、「未着手」などの札は出さない
     await expect(card(page, id).locator('.mission-progress .status')).toHaveCount(0);
     await expect(card(page, id).getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');

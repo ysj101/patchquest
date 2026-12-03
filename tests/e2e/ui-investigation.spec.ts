@@ -1,6 +1,7 @@
 // 学習UI：演習画面と調査パネル（Issue #12）
 import type { Page } from '@playwright/test';
-import { expect, openRawRequest, preview, startMission, test } from './fixtures';
+import { expect, openRawRequest, preview, startMission, test, openHome } from './fixtures';
+import { showAdvancedMissions } from './mission-settings';
 import { checked } from '../../apps/shared/checked';
 import { NotesBody } from '../support/test-app';
 
@@ -104,6 +105,8 @@ test('操作の説明と入力欄の補足は ⓘ に畳んであり、マウス
 });
 
 test('どの課題の調査タブでも、生の編集欄は畳まれたまま操作が見える', async ({ page }) => {
+  await openHome(page);
+  await showAdvancedMissions(page);
   for (const missionId of ['test-pack', 'idor', 'onboarding', 'sqli', 'stored-xss']) {
     await startMission(page, missionId);
     await page.getByRole('tab', { name: '調査' }).click();

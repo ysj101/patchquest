@@ -1,7 +1,8 @@
 // CSP の課題を、学習者と同じ操作（表示する利用者の切り替え・ページの中のリンクとフォーム）で確かめる。
 // ページは Service Worker が本物の HTTP 応答として配り、スクリプトを動かすか止めるかは Chrome が決める
 import type { Page } from '@playwright/test';
-import { expect, expectBrokenNormalThenReset, expectDefended, openHome, preview, showBetaMissions, startMission, test, testRepair, ticketSeals, verifyResults } from '../../../tests/e2e/fixtures';
+import { expect, expectBrokenNormalThenReset, expectDefended, openHome, preview, startMission, test, testRepair, ticketSeals, verifyResults } from '../../../tests/e2e/fixtures';
+import { showBetaMissions } from '../../../tests/e2e/mission-settings';
 import { clickInPages } from '../../../tests/e2e/pages-frame';
 
 /** コメントに書きこまれたスクリプトが動いたときに、ページの上に出る知らせ */

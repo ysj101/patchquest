@@ -89,6 +89,9 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   advanced: '応用',
 };
 
+/** 応用の課題が何かの説明。設定の切り替えに添える */
+export const ADVANCED_NOTE = '応用は、SQL や Linux などの知識が要る課題です。一覧では「応用」の札が付きます。';
+
 /** ベータ版の課題に付ける札。一覧の題名の後に出す */
 export const BETA_LABEL = 'ベータ版';
 /** ベータ版が何かの説明。設定の切り替えに添える */

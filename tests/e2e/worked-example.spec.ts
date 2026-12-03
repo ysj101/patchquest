@@ -1,6 +1,7 @@
 // 調査タブの「仕組みの例」（Issue #87）。3 ミッションで閉じた状態で表示され、開くと手順が読め、正解の対策は書かれていない
 import type { Page } from '@playwright/test';
-import { expect, startMission, test } from './fixtures';
+import { expect, startMission, test, openHome } from './fixtures';
+import { showAdvancedMissions } from './mission-settings';
 
 const example = (page: Page) => page.getByRole('tabpanel', { name: '調査' }).locator('.worked-example');
 
@@ -13,6 +14,8 @@ const SOLUTION_WORDS: Record<string, RegExp[]> = {
 
 for (const [missionId, forbidden] of Object.entries(SOLUTION_WORDS)) {
   test(`${missionId}：調査タブの仕組みの例は閉じた状態で出て、開くと手順が読め、対策の正解を含まない`, async ({ page }) => {
+    await openHome(page);
+    await showAdvancedMissions(page);
     await startMission(page, missionId);
     const details = example(page);
     await expect(details).toBeVisible();
