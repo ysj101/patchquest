@@ -4,12 +4,19 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { linuxApp } from '../../apps/shell/linux';
 import { diffEdits } from '../../apps/shell/line-diff';
-import { SCREEN_PATH, type EditorFile } from '../../apps/shell/shell';
+import { EditorFile, SCREEN_PATH } from '../../apps/shell/shell';
 import { TerminalScreen } from '../../apps/shell/terminal-screen';
-import type { AppRequest, PrepareOptions } from '../../platform/contract';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
+import type { AppRequest, JsonValue, PrepareOptions } from '../../platform/contract';
 import { AppEngine } from '../../runtimes/browser/engine';
 import { readMachineAsset } from '../support/machine-assets';
-import type { Result } from '../support/shell-terminal';
+import { Result } from '../support/shell-terminal';
+
+const Body = zod.record(zod.string(), zod.unknown());
+const Opened = zod.object({ id: zod.string() });
+const Reply = zod.object({ output: zod.string(), ended: zod.boolean() });
+const Closed = zod.object({ lines: zod.nullable(zod.array(zod.string())), error: zod.optional(zod.string()) });
 
 const SLOW = 600_000;
 const ROWS = 24;
@@ -21,26 +28,34 @@ const options: PrepareOptions = { attemptId: 'linux-screen', app: { id: 'linux',
 describe('本物の vim での編集', { timeout: SLOW }, () => {
   const engine = new AppEngine(readMachineAsset);
 
-  async function send<T>(actor: string, request: AppRequest): Promise<T & { status: number }> {
+  async function send<S extends zod.ZodMiniType>(schema: S, actor: string, request: AppRequest): Promise<zod.output<S>> {
     const { session } = await engine.invoke({ kind: 'session', actor });
     const { response } = await engine.invoke({ kind: 'request', session: session ?? null, request });
     if (!response) throw new Error('応答がない');
-    return { ...(response.body as unknown as T), status: response.status };
+    return checked(schema, response.body, `${request.method} ${request.path}`);
   }
-  const sh = (actor: string, line: string, edits?: unknown) => send<Result>(actor, { method: 'POST', path: '/sh', body: edits === undefined ? { line } : { line, edits: edits as never } });
-  const screen = <T>(actor: string, body: Record<string, unknown>) => send<T>(actor, { method: 'POST', path: SCREEN_PATH, body: body as never });
+  /** 形を決めずに受け取る（断られた要求の状態コードと理由を確かめる） */
+  async function answer(actor: string, request: AppRequest): Promise<Record<string, unknown> & { status: number }> {
+    const { session } = await engine.invoke({ kind: 'session', actor });
+    const { response } = await engine.invoke({ kind: 'request', session: session ?? null, request });
+    if (!response) throw new Error('応答がない');
+    return { ...checked(Body, response.body, `${request.method} ${request.path}`), status: response.status };
+  }
+  const screenAnswer = (actor: string, body: { [key: string]: JsonValue }) => answer(actor, { method: 'POST', path: SCREEN_PATH, body });
+  const sh = (actor: string, line: string, edits?: JsonValue) => send(Result, actor, { method: 'POST', path: '/sh', body: edits === undefined ? { line } : { line, edits } });
+  const screen = <S extends zod.ZodMiniType>(schema: S, actor: string, body: { [key: string]: JsonValue }) => send(schema, actor, { method: 'POST', path: SCREEN_PATH, body });
 
   /** vim を開き、キー入力を送って画面を追う */
   async function openVim(actor: string, file: EditorFile, rows = ROWS, cols = COLS) {
     const name = file.path.split('/').at(-1) ?? '';
-    const { id } = await screen<{ id: string }>(actor, { open: { name, lines: file.lines, rows, cols, readonly: file.screen?.readonly ?? false } });
+    const { id } = await screen(Opened, actor, { open: { name, lines: file.lines, rows, cols, readonly: file.screen?.readonly ?? false } });
     const view = new TerminalScreen(rows, cols);
     let ended = false;
     /** キー入力を送り、出力が途切れるまで受け取る。vim が終わっていたら true */
     const type = async (keys: string): Promise<boolean> => {
       let sent = keys;
       for (;;) {
-        const reply = await screen<{ output: string; ended: boolean }>(actor, { id, keys: sent });
+        const reply = await screen(Reply, actor, { id, keys: sent });
         view.write(reply.output);
         ended = reply.ended;
         if (ended || (reply.output === '' && sent === '')) return ended;
@@ -54,7 +69,7 @@ describe('本物の vim での編集', { timeout: SLOW }, () => {
       if (!ended) throw new Error('vim が終わらない');
     };
     await type('');
-    return { id, view, type, finish, close: () => screen<{ lines: string[] | null; error?: string }>(actor, { id, close: true }) };
+    return { id, view, type, finish, close: () => screen(Closed, actor, { id, close: true }) };
   }
 
   beforeAll(async () => {
@@ -66,7 +81,7 @@ describe('本物の vim での編集', { timeout: SLOW }, () => {
     await sh('operator', "printf '# 運用メモ\\nline2\\n' > memo.txt");
     const opened = await sh('operator', 'vi memo.txt');
     expect(opened).toMatchObject({ exit: 0, changed: false, editor: { lines: ['# 運用メモ', 'line2'], screen: { readonly: false } } });
-    const file = opened.editor as EditorFile;
+    const file = checked(EditorFile, opened.editor, 'vi で開いたファイル');
     expect(file.path).toMatch(/\/memo\.txt$/);
 
     const vim = await openVim('operator', file);
@@ -98,7 +113,7 @@ describe('本物の vim での編集', { timeout: SLOW }, () => {
   it(':q! で終えると写しは開いたときのままで、まだないファイルは空で開いて作れる', async () => {
     const opened = await sh('operator', 'vim new.txt');
     expect(opened).toMatchObject({ exit: 0, editor: { lines: [], screen: { readonly: false } } });
-    const file = opened.editor as EditorFile;
+    const file = checked(EditorFile, opened.editor, 'vi で開いたファイル');
     const vim = await openVim('operator', file);
     await vim.finish(`ihello${ESC}:q!\r`);
     expect((await vim.close()).lines).toEqual([]);
@@ -112,7 +127,7 @@ describe('本物の vim での編集', { timeout: SLOW }, () => {
   it('書き込めないファイルは読み取り専用で開き、保存しようとすると断られる', async () => {
     const opened = await sh('operator', 'vi /etc/hostname');
     expect(opened).toMatchObject({ exit: 0, editor: { path: '/etc/hostname', screen: { readonly: true } } });
-    const file = opened.editor as EditorFile;
+    const file = checked(EditorFile, opened.editor, 'vi で開いたファイル');
     const vim = await openVim('operator', file);
     expect(vim.view.text().at(-1)).toContain('[readonly]');
     await vim.finish(':q\r');
@@ -141,7 +156,7 @@ describe('本物の vim での編集', { timeout: SLOW }, () => {
 
   it('途中でコマンドを実行すると vim は止まり、写しの中身は返さない。別の利用者は、開いている vim に触れない', async () => {
     const vim = await openVim('operator', { path: '/srv/y.txt', lines: ['y'] });
-    expect(await screen('admin', { id: vim.id, keys: 'dd' })).toMatchObject({ output: '', ended: true });
+    expect(await screenAnswer('admin', { id: vim.id, keys: 'dd' })).toMatchObject({ output: '', ended: true });
     await vim.type('ix');
     expect(vim.view.text()[0]).toBe('xy');
     await sh('admin', 'whoami');
@@ -166,14 +181,14 @@ describe('本物の vim での編集', { timeout: SLOW }, () => {
   });
 
   it('未ログインと形の違う要求は断る', async () => {
-    expect((await send('anonymous', { method: 'POST', path: SCREEN_PATH, body: { keys: '' } })).status).toBe(401);
-    expect((await screen('operator', { open: { name: '../x', lines: [], rows: ROWS, cols: COLS } })).status).toBe(400);
-    expect((await screen('operator', { open: { name: 'x', lines: ['a\nb'], rows: ROWS, cols: COLS } })).status).toBe(400);
-    expect((await screen('operator', { open: { name: 'x', lines: [], rows: 1, cols: COLS } })).status).toBe(400);
-    expect((await screen('operator', { id: 'x' })).status).toBe(400);
-    expect((await send('operator', { method: 'GET', path: SCREEN_PATH })).status).toBe(400);
-    expect(await screen('operator', { open: { name: 'x', lines: ['あ'.repeat(11000)], rows: ROWS, cols: COLS } })).toMatchObject({ status: 200, error: 'vi で開けるのは 32768 バイトまでです' });
-    expect(await screen('operator', { id: 'none', close: true })).toMatchObject({ lines: null });
+    expect((await answer('anonymous', { method: 'POST', path: SCREEN_PATH, body: { keys: '' } })).status).toBe(401);
+    expect((await screenAnswer('operator', { open: { name: '../x', lines: [], rows: ROWS, cols: COLS } })).status).toBe(400);
+    expect((await screenAnswer('operator', { open: { name: 'x', lines: ['a\nb'], rows: ROWS, cols: COLS } })).status).toBe(400);
+    expect((await screenAnswer('operator', { open: { name: 'x', lines: [], rows: 1, cols: COLS } })).status).toBe(400);
+    expect((await screenAnswer('operator', { id: 'x' })).status).toBe(400);
+    expect((await answer('operator', { method: 'GET', path: SCREEN_PATH })).status).toBe(400);
+    expect(await screenAnswer('operator', { open: { name: 'x', lines: ['あ'.repeat(11000)], rows: ROWS, cols: COLS } })).toMatchObject({ status: 200, error: 'vi で開けるのは 32768 バイトまでです' });
+    expect(await screenAnswer('operator', { id: 'none', close: true })).toMatchObject({ lines: null });
   });
 
   it('初期状態へ戻すと、開いていた vim は止まり、機械は使い続けられる', async () => {

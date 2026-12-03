@@ -1,6 +1,8 @@
 // PoC（Issue #236）：教材アプリの画面側（隔離 iframe）とサーバ役（Worker）が、Chrome の DevTools と同じ経路（CDP）からどう見えるかを確かめる。
 // 記録は docs/poc/client-secret-devtools.md
 import type { CDPSession, Page } from '@playwright/test';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 import { expect, preview, startMission, test } from './fixtures';
 
 /** 課題「非公開メモを守る」を始め、bob に切り替える。alice の非公開メモは、bob の画面には届いていない */
@@ -24,29 +26,33 @@ function first<T>(items: readonly T[], what: string): T {
   return item;
 }
 
-type Reply = { id?: number; method?: string; result?: unknown; params?: unknown };
-type Scope = { type: string; object: { objectId: string } };
-type Paused = { callFrames: { scopeChain: Scope[] }[] };
-type Properties = { result: { name: string; value?: { type: string; objectId?: string } }[] };
+const Reply = zod.object({ id: zod.optional(zod.number()), method: zod.optional(zod.string()), result: zod.optional(zod.unknown()), params: zod.optional(zod.unknown()) });
+const Scope = zod.object({ type: zod.string(), object: zod.object({ objectId: zod.string() }) });
+const Paused = zod.object({ callFrames: zod.array(zod.object({ scopeChain: zod.array(Scope) })) });
+const Properties = zod.object({ result: zod.array(zod.object({ name: zod.string(), value: zod.optional(zod.object({ type: zod.string(), objectId: zod.optional(zod.string()) })) })) });
+const CalledValue = zod.object({ result: zod.object({ value: zod.optional(zod.nullable(zod.string())) }) });
+const SourceMap = zod.object({ sources: zod.array(zod.string()), sourcesContent: zod.array(zod.string()) });
+const ReadMemos = zod.array(zod.object({ owner: zod.string(), body: zod.string() }));
 
 /** ページの下の Worker（サーバ役）へ、CDP の命令を送る手段。DevTools が Worker を調べるときと同じ経路 */
 async function workerDebugger(page: Page) {
   const client = await page.context().newCDPSession(page);
   const workers: string[] = [];
   const waiting = new Map<number, (result: unknown) => void>();
-  const paused: { worker: string; at: Paused }[] = [];
+  const paused: { worker: string; at: zod.infer<typeof Paused> }[] = [];
   let nextId = 1;
   client.on('Target.attachedToTarget', ({ sessionId, targetInfo }) => void (targetInfo.type === 'worker' && workers.push(sessionId)));
   client.on('Target.receivedMessageFromTarget', ({ sessionId, message }) => {
-    const reply = JSON.parse(message) as Reply;
-    if (reply.method === 'Debugger.paused') paused.push({ worker: sessionId, at: reply.params as Paused });
+    const reply = checked(Reply, JSON.parse(message), 'CDP の知らせ');
+    if (reply.method === 'Debugger.paused') paused.push({ worker: sessionId, at: checked(Paused, reply.params, 'Debugger.paused') });
     if (reply.id !== undefined) waiting.get(reply.id)?.(reply.result);
   });
   await client.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: false });
-  const send = <T>(worker: string, method: string, params: object = {}): Promise<T> => {
+  const send = async <S extends zod.ZodMiniType>(schema: S, worker: string, method: string, params: object = {}): Promise<zod.output<S>> => {
     const id = nextId++;
-    const result = new Promise<T>((resolve) => waiting.set(id, resolve as (result: unknown) => void));
-    return client.send('Target.sendMessageToTarget', { sessionId: worker, message: JSON.stringify({ id, method, params }) }).then(() => result);
+    const result = new Promise<unknown>((resolve) => waiting.set(id, resolve));
+    await client.send('Target.sendMessageToTarget', { sessionId: worker, message: JSON.stringify({ id, method, params }) });
+    return checked(schema, await result, method);
   };
   return { workers, paused, send };
 }
@@ -89,7 +95,7 @@ test('枠のスクリプトは、ビルド時に決まる 1 本で、サーバ�
   expect(scriptSource).toContain('sudoers');
 
   // Worker のスクリプトには対応表（ソースマップ）が付き、元のソース（課題の解法の文を含む）を読める
-  const map = (await (await page.request.get('/assets/runtime-worker.js.map')).json()) as { sources: string[]; sourcesContent: string[] };
+  const map = checked(SourceMap, await (await page.request.get('/assets/runtime-worker.js.map')).json(), 'runtime-worker.js.map');
   const original = (file: string) => map.sourcesContent[map.sources.findIndex((source) => source.endsWith(file))];
   expect(original('apps/memo/server.ts')).toContain('export function handle');
   expect(original('missions/idor/learning.ts')).toContain('defenseRationale');
@@ -100,8 +106,8 @@ test('サーバ役の Worker にしかない値（別の利用者の非公開メ
   const { workers, paused, send } = await workerDebugger(page);
   await expect.poll(() => workers.length).toBeGreaterThan(0);
   for (const worker of workers) {
-    await send(worker, 'Debugger.enable');
-    await send(worker, 'Debugger.pause');
+    await send(zod.unknown(), worker, 'Debugger.enable');
+    await send(zod.unknown(), worker, 'Debugger.pause');
   }
 
   // 画面を操作すると、演習用の Worker が、次に動かす文で止まる
@@ -110,19 +116,19 @@ test('サーバ役の Worker にしかない値（別の利用者の非公開メ
   const { worker, at } = first(paused, '止まった Worker');
   const found: string[] = [];
   for (const scope of first(at.callFrames, '止まった場所').scopeChain.filter((candidate) => candidate.type === 'module')) {
-    const { result } = await send<Properties>(worker, 'Runtime.getProperties', { objectId: scope.object.objectId });
+    const { result } = await send(Properties, worker, 'Runtime.getProperties', { objectId: scope.object.objectId });
     for (const { value } of result) {
       if (value?.type !== 'object' || value.objectId === undefined) continue;
-      const read = await send<{ result: { value?: string | null } }>(worker, 'Runtime.callFunctionOn', { objectId: value.objectId, functionDeclaration: READ_PRIVATE_MEMOS, returnByValue: true });
+      const read = await send(CalledValue, worker, 'Runtime.callFunctionOn', { objectId: value.objectId, functionDeclaration: READ_PRIVATE_MEMOS, returnByValue: true });
       if (typeof read.result.value === 'string') found.push(read.result.value);
     }
   }
-  await send(worker, 'Debugger.resume');
+  await send(zod.unknown(), worker, 'Debugger.resume');
 
   // bob の画面には bob のメモだけが出るが、Worker のメモリからは alice と carol の非公開メモの本文も読める
   await expect(preview(page).getByText('（bob）')).toBeVisible();
   expect(found).toHaveLength(1);
-  expect((JSON.parse(first(found, '読めた値')) as { owner: string; body: string }[]).map((memo) => [memo.owner, memo.body.endsWith(`（${memo.owner}）`)])).toEqual([
+  expect(checked(ReadMemos, JSON.parse(first(found, '読めた値')), '読めた値').map((memo) => [memo.owner, memo.body.endsWith(`（${memo.owner}）`)])).toEqual([
     ['alice', true],
     ['bob', true],
     ['carol', true],

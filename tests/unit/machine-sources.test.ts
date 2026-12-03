@@ -10,14 +10,17 @@ const BODY = Buffer.from('取得物の中身');
 const SOURCE = { file: 'sample-1.0.apk', upstream: 'https://upstream.example/sample-1.0.apk', sha256: createHash('sha256').update(BODY).digest('hex') };
 const MIRROR_URL = `${MIRROR}/${SOURCE.file}`;
 
+const urlOf = (input: URL | Request): string => (input instanceof URL ? input.href : input.url);
+
 /** URL ごとに決めた応答を返す fetch。応答を決めていない URL は 404。呼ばれた URL を calls に残す */
 function fakeFetch(responses: Record<string, Buffer>) {
   const calls: string[] = [];
-  const fetcher = ((url: string) => {
+  const fetcher: typeof fetch = (input) => {
+    const url = typeof input === 'string' ? input : urlOf(input);
     calls.push(url);
     const body = responses[url];
     return Promise.resolve(body ? new Response(new Uint8Array(body)) : new Response('not found', { status: 404 }));
-  }) as typeof fetch;
+  };
   return { calls, fetcher };
 }
 

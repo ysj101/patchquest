@@ -53,7 +53,12 @@ test('不十分な対策・全面停止・正しい対策の結論と、改善�
   await expect(page.locator('.debrief .security-status')).toHaveCount(0);
   // 道具パネルが広くても、原因・覚えておくこと・理由は横に並べず、読む順に縦に並べる
   await page.setViewportSize({ width: 1800, height: 900 });
-  const boxes = await page.locator('.debrief').locator('.debrief-cause, .debrief-takeaway, .debrief-reason').evaluateAll((sections) => sections.map((section) => section.getBoundingClientRect().toJSON() as { top: number; bottom: number; left: number }));
+  const boxes = await page.locator('.debrief').locator('.debrief-cause, .debrief-takeaway, .debrief-reason').evaluateAll((sections) =>
+    sections.map((section) => {
+      const { top, bottom, left } = section.getBoundingClientRect();
+      return { top, bottom, left };
+    }),
+  );
   expect(boxes).toHaveLength(3);
   for (const [index, box] of boxes.entries()) {
     expect(box.left).toBe(boxes[0]?.left);

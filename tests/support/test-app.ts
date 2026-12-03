@@ -1,11 +1,17 @@
 // RuntimeAdapter と基盤の検証専用の小さな教材アプリ。配布物には含めない
-import { Hook, type AppRequest, type AppResponse } from '../../platform/contract';
+import * as zod from 'zod/mini';
+import { Hook, isObj, type AppRequest, type AppResponse } from '../../platform/contract';
+import { checked } from '../../apps/shared/checked';
 import { el } from '../../apps/shared/dom';
 import { json } from '../../apps/shared/http';
 import { random } from '../../apps/shared/random';
 import type { AppModule, ServerContext, ViewContext } from '../../runtimes/browser/app-module';
 
-type Note = { id: number; owner: string; body: string };
+const Note = zod.object({ id: zod.number(), owner: zod.string(), body: zod.string() });
+type Note = zod.infer<typeof Note>;
+export const NotesBody = zod.object({ notes: zod.optional(zod.array(Note)) });
+const LAST_ID = 'SELECT last_insert_rowid()';
+const FIND_NOTE = 'SELECT id, owner, body FROM notes WHERE id = ?';
 export type ReadNote = (ctx: ServerContext, note: Note | null) => Note | 'forbidden' | null;
 export type RenderNote = (el: HTMLElement, body: string) => void;
 /** 配備時の公開範囲を決める処理。初期データ生成器が呼び、注入された実装なら初期データに問題が仕込まれる */
@@ -20,19 +26,19 @@ function handle(ctx: ServerContext, req: AppRequest): AppResponse {
   if (req.method === 'GET' && req.path === '/notes') {
     if (!ctx.principal) return json(401, { error: 'login required' });
     const sql = 'SELECT id, owner, body FROM notes WHERE owner = ? ORDER BY id';
-    const rows = ctx.db.selectObjects(sql, [ctx.principal]) as Note[];
+    const rows = checked(zod.array(Note), ctx.db.selectObjects(sql, [ctx.principal]), sql);
     ctx.emit('sql.query', { sql, bind: [ctx.principal], owners: [...new Set(rows.map((r) => r.owner))] });
     return json(200, { notes: rows });
   }
   if (req.method === 'POST' && req.path === '/notes') {
     if (!ctx.principal) return json(401, { error: 'login required' });
-    const body = (req.body as { body?: unknown } | undefined)?.body;
+    const body = isObj(req.body) ? req.body.body : undefined;
     if (typeof body !== 'string') return json(400, { error: 'body required' });
     ctx.db.exec({ sql: 'INSERT INTO notes (owner, body) VALUES (?, ?)', bind: [ctx.principal, body] });
-    return json(201, { id: ctx.db.selectValue('SELECT last_insert_rowid()') as number });
+    return json(201, { id: checked(zod.number(), ctx.db.selectValue(LAST_ID), LAST_ID) });
   }
   if (req.method === 'GET' && resource === 'notes' && id) {
-    const note = (ctx.db.selectObject('SELECT id, owner, body FROM notes WHERE id = ?', [Number(id)]) as Note | undefined) ?? null;
+    const note = checked(zod.optional(Note), ctx.db.selectObject(FIND_NOTE, [Number(id)]), FIND_NOTE) ?? null;
     const result = ctx.hook(READ_NOTE)(ctx, note);
     if (result === 'forbidden') return json(403, { error: 'forbidden' });
     return result ? json(200, { note: result }) : json(404, { error: 'not found' });
@@ -61,7 +67,7 @@ async function render(root: HTMLElement, route: string, ctx: ViewContext): Promi
   root.append(el('h1', {}, `ノート（${ctx.viewer ?? '未ログイン'}）`));
   if (route !== '/notes') return;
   const res = await ctx.request({ method: 'GET', path: '/notes' });
-  const items = ((res.body as { notes?: Note[] }).notes ?? []).map((note) => {
+  const items = (checked(NotesBody, res.body, 'GET /notes').notes ?? []).map((note) => {
     const li = el('li');
     ctx.hook(RENDER_NOTE)(li, note.body);
     return li;

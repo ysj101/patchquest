@@ -3,7 +3,7 @@
 // Node では画面を描画しないため、描画を含まないテストで確かめる
 import { describe, expect, it } from 'vitest';
 import { memoApp } from '../../../apps/memo';
-import type { PickNeighbors } from '../../../apps/memo/hooks';
+import { PICK_NEIGHBORS } from '../../../apps/memo/hook-points';
 import { idorPack } from '..';
 import type { Exchange } from '../../../platform/contract';
 import { detectReproduction } from '../../../platform/evaluator/evaluator';
@@ -72,7 +72,7 @@ describe('再現の判定', () => {
 
 describe('注入する前後のメモの移動先', () => {
   it('番号の隣を選ぶ（他人のメモも含む）', () => {
-    const pick = idorPack.implementations['idor/neighbors-by-number']?.run as PickNeighbors;
+    const pick = PICK_NEIGHBORS.run(idorPack.implementations['idor/neighbors-by-number']);
     expect(pick({ id: 20, ownIds: [20] })).toEqual({ prev: 19, next: 21 });
   });
 });

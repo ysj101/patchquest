@@ -71,7 +71,7 @@ test('v1 の既存 DB を v2 へ更新し、達成印を持つ記録を保つ', 
   }), legacy);
   await open(page);
   expect(await page.evaluate(() => window.progressTest.reason())).toBeNull();
-  const exported = JSON.parse(await page.evaluate(() => window.progressTest.exportJson())) as unknown;
+  const exported: unknown = JSON.parse(await page.evaluate(() => window.progressTest.exportJson()));
   expect(exported).toMatchObject({ schemaVersion: 10, profile: {}, attempts: [{ ...legacy, milestones: emptyMilestones(), history: [], firstPass: null, verifications: 0, normalBroken: false }] });
   await page.reload();
   await testPageReady(page);

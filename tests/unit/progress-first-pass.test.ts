@@ -13,13 +13,11 @@ const entry = (passed: boolean, broken = false) => ({
 });
 const source = (record: unknown, schemaVersion = PROGRESS_SCHEMA_VERSION) => progressJson({ schemaVersion, exportedAt: at, attempts: [record] });
 type Facts = 'firstPass' | 'verifications' | 'normalBroken';
-function legacy() {
-  const record: Omit<AttemptRecord, Facts> & Partial<Pick<AttemptRecord, Facts>> = makeAttempt('旧記録', {
-    history: [entry(false, true), entry(true), entry(false)], hintsOpened: [1],
-  });
-  delete record.firstPass;
-  delete record.verifications;
-  delete record.normalBroken;
+const FACTS: Facts[] = ['firstPass', 'verifications', 'normalBroken'];
+/** 旧形式の記録（初回合格の事実を持たない）。型は今の記録のままにして、項目だけを消す */
+function legacy(): AttemptRecord {
+  const record = makeAttempt('旧記録', { history: [entry(false, true), entry(true), entry(false)], hintsOpened: [1] });
+  for (const fact of FACTS) Reflect.deleteProperty(record, fact);
   return record;
 }
 
@@ -34,7 +32,7 @@ it.each([1, 2, 3, 4, 5, 6])('v%sは最初の合格までの事実を履歴から
 
 it('旧IndexedDBとJSONは同じ補完を使い、補完後の現在の版を往復しても初回合格を保つ', async () => {
   const record = legacy();
-  vi.spyOn(MemoryBackend.prototype, 'getAll').mockResolvedValue([record as ReturnType<typeof makeAttempt>]);
+  vi.spyOn(MemoryBackend.prototype, 'getAll').mockResolvedValue([record]);
   const store = ProgressStore.inMemory();
   const [restored] = await store.list();
   expect(restored).toEqual(parseProgress(source(record, 6)).attempts[0]);

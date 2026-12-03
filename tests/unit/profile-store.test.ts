@@ -4,6 +4,8 @@ import { parseProgress, ProgressFormatError } from '../../platform/progress/sche
 import { MemoryBackend, ProgressStore } from '../../platform/progress/store';
 import { makeAttempt } from '../support/attempt';
 import { progressJson } from '../support/progress-json';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -74,7 +76,7 @@ it('実績の集合を取り込み元だけで照合し、日時の違いは通�
   record.badges.reproduction = { achieved: true, at: '2026-10-12T01:00:00Z' };
   await store.save(record);
   await store.profile(await store.list());
-  const source = JSON.parse(await store.exportJson()) as { profile: { achievements: Record<string, string> } };
+  const source = checked(zod.looseObject({ profile: zod.looseObject({ achievements: zod.record(zod.string(), zod.string()) }) }), JSON.parse(await store.exportJson()), '書き出した進捗');
   source.profile.achievements['first-reproduction'] = '改変した日時';
   expect(await store.importJson(JSON.stringify(source))).toMatchObject({ profileRecomputed: false });
   expect(parseProgress(await store.exportJson()).profile.achievements).toEqual({ 'first-reproduction': record.badges.reproduction.at });

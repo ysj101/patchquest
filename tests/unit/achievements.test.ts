@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { achievementsFromAttempts, titleFor } from '../../platform/progress/achievements';
 import { makeAttempt } from '../support/attempt';
+import type { AttemptRecord } from '../../platform/contract';
 
 const options = { missionIds: ['課題A', '課題B'] };
 const early = '2026-10-12T01:00:00Z';
@@ -25,7 +26,7 @@ it('再現・防御と条件付き防御の解除時刻を達成印から導く'
   });
 });
 
-it.each([{ hintsOpened: [1] as [1] }, { solutionViewed: true }])('ヒントまたは解法の閲覧がある演習にはヒントなしの実績を付けない（%s）', (override) => {
+it.each<Partial<AttemptRecord>>([{ hintsOpened: [1] }, { solutionViewed: true }])('ヒントまたは解法の閲覧がある演習にはヒントなしの実績を付けない（%s）', (override) => {
   expect(achievementsFromAttempts([{ ...complete(), ...override, firstPass: { at: late, verifications: 1, normalBroken: false, hintsUsed: true } }], options)).not.toHaveProperty('no-hint-defense');
 });
 

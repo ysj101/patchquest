@@ -1,9 +1,14 @@
 // PoC（Issue #233）：別サイトから届いたリクエストで、Service Worker に何が見えるかを返す。E2E（poc-origins.spec.ts）が登録する
 // 製品の Service Worker（runtimes/browser/pages/）はリクエストのヘッダを教材アプリへ渡さないので、Cookie が見えるかはこれで確かめる
 
-const sw = self as unknown as {
+interface FetchScope {
   addEventListener(type: 'fetch', listener: (event: { request: Request; respondWith(response: Promise<Response>): void }) => void): void;
-};
+}
+const isFetchScope = (scope: object): scope is FetchScope => 'addEventListener' in scope && 'registration' in scope;
+
+const scope: object = self;
+if (!isFetchScope(scope)) throw new Error('poc-origins-sw.ts は Service Worker として読み込む');
+const sw = scope;
 
 /** 受け取ったリクエスト（方法と本文）を body の data-note に入れた文書 */
 const received = (note: string) =>

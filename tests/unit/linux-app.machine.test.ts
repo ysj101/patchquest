@@ -10,7 +10,11 @@ import { AppEngine } from '../../runtimes/browser/engine';
 import { Machine } from '../../runtimes/browser/machine';
 import { machineEvaluator } from '../support/engine-runtime';
 import { readMachineAsset } from '../support/machine-assets';
-import { OPERATORS, type Result } from '../support/shell-terminal';
+import { OPERATORS, Result } from '../support/shell-terminal';
+import { arrayContaining, stringContaining } from '../support/matchers';
+
+const Body = zod.record(zod.string(), zod.unknown());
+const Names = zod.array(zod.string());
 
 /** 機械を起動し直すテストは時間がかかる */
 const SLOW = 600_000;
@@ -73,13 +77,16 @@ describe('本物の Linux の端末', { timeout: SLOW }, () => {
   const engine = new AppEngine(readMachineAsset);
   let refs: FixtureData['refs'];
 
-  async function send(actor: string, request: AppRequest): Promise<Result & { events: ObservedEvent[]; status: number }> {
+  async function send(actor: string, request: AppRequest): Promise<Record<string, unknown> & { events: ObservedEvent[]; status: number }> {
     const { session } = await engine.invoke({ kind: 'session', actor });
     const { response, events } = await engine.invoke({ kind: 'request', session: session ?? null, request });
     if (!response) throw new Error('応答がない');
-    return { ...(response.body as unknown as Result), events, status: response.status };
+    return { ...checked(Body, response.body, `${request.method} ${request.path}`), events, status: response.status };
   }
-  const sh = (actor: string, line: string, cwd?: string) => send(actor, { method: 'POST', path: '/sh', body: cwd === undefined ? { line } : { line, cwd } });
+  async function sh(actor: string, line: string, cwd?: string): Promise<Result & { events: ObservedEvent[]; status: number }> {
+    const { events, status, ...body } = await send(actor, { method: 'POST', path: '/sh', body: cwd === undefined ? { line } : { line, cwd } });
+    return { ...checked(Result, body, 'POST /sh'), events, status };
+  }
 
   beforeAll(async () => {
     ({ refs } = await engine.prepare(options(7)));
@@ -131,9 +138,9 @@ describe('本物の Linux の端末', { timeout: SLOW }, () => {
     const rejected = await send('admin', visudoSave(OPERATORS, [{ line: 2, text: 'これは設定ではない' }]));
     expect(rejected).toMatchObject({ exit: 1, changed: false, stdout: '' });
     expect(rejected.stderr).toContain('syntax error');
-    expect(await send('admin', visudoSave(OPERATORS, [{ line: 9, text: '# x' }]))).toMatchObject({ exit: 2, changed: false, stderr: expect.stringContaining('行番号は 1〜2 で指定してください（指定：9）') as unknown });
+    expect(await send('admin', visudoSave(OPERATORS, [{ line: 9, text: '# x' }]))).toMatchObject({ exit: 2, changed: false, stderr: stringContaining('行番号は 1〜2 で指定してください（指定：9）') });
     expect(await send('operator', visudoSave(OPERATORS, [{ line: 1, text: '# x' }]))).toMatchObject({ exit: 1, changed: false });
-    expect(await send('admin', { method: 'POST', path: '/sh', body: { line: 'true', edits: [{ line: 1, text: '# x' }] } })).toMatchObject({ exit: 1, stderr: expect.stringContaining('エディタが開かれなかった') as unknown });
+    expect(await send('admin', { method: 'POST', path: '/sh', body: { line: 'true', edits: [{ line: 1, text: '# x' }] } })).toMatchObject({ exit: 1, stderr: stringContaining('エディタが開かれなかった') });
 
     const saved = await send('admin', visudoSave(OPERATORS, [{ line: 1, text: '# 点検済み' }]));
     expect(saved).toMatchObject({ exit: 0, changed: true });
@@ -150,7 +157,7 @@ describe('本物の Linux の端末', { timeout: SLOW }, () => {
     const rejected = await send('admin', visudoSave(OPERATORS, [{ after: 2, text: 'これは設定ではない' }]));
     expect(rejected).toMatchObject({ exit: 1, changed: false });
     expect(rejected.stderr).toContain('syntax error');
-    expect(await send('admin', visudoSave(OPERATORS, [{ after: 3, text: '# x' }]))).toMatchObject({ exit: 2, changed: false, stderr: expect.stringContaining('行番号は 1〜2 で指定してください（指定：3）') as unknown });
+    expect(await send('admin', visudoSave(OPERATORS, [{ after: 3, text: '# x' }]))).toMatchObject({ exit: 2, changed: false, stderr: stringContaining('行番号は 1〜2 で指定してください（指定：3）') });
 
     const saved = await send('admin', visudoSave(OPERATORS, [{ line: 1, remove: true }, { after: 0, text: '# 先頭に足した' }, { after: 2, text: '# 末尾 A' }, { after: 2, text: '# 末尾\tB' }]));
     expect(saved).toMatchObject({ exit: 0, changed: true });
@@ -165,9 +172,9 @@ describe('本物の Linux の端末', { timeout: SLOW }, () => {
     // 相対パスで開いても、編集するファイルの絶対パスが分かる
     const opened = await sh('admin', 'sudoedit hostname', '/etc');
     expect(opened).toMatchObject({ exit: 0, changed: false, stderr: '', editor: { path: '/etc/hostname', lines: [host] } });
-    expect(await sh('operator', 'sudoedit /etc/hostname')).toMatchObject({ exit: 1, changed: false, stderr: expect.stringContaining('is not allowed to execute') as unknown });
-    expect(await send('operator', sudoeditSave('/etc/hostname', [{ line: 1, text: 'x' }]))).toMatchObject({ exit: 1, changed: false, stderr: expect.stringContaining('エディタが開かれなかった') as unknown });
-    expect(await send('admin', sudoeditSave('/etc/hostname', [{ line: 2, text: 'x' }]))).toMatchObject({ exit: 2, changed: false, stderr: expect.stringContaining('sudoedit: 行番号は 1〜1 で指定してください（指定：2）') as unknown });
+    expect(await sh('operator', 'sudoedit /etc/hostname')).toMatchObject({ exit: 1, changed: false, stderr: stringContaining('is not allowed to execute') });
+    expect(await send('operator', sudoeditSave('/etc/hostname', [{ line: 1, text: 'x' }]))).toMatchObject({ exit: 1, changed: false, stderr: stringContaining('エディタが開かれなかった') });
+    expect(await send('admin', sudoeditSave('/etc/hostname', [{ line: 2, text: 'x' }]))).toMatchObject({ exit: 2, changed: false, stderr: stringContaining('sudoedit: 行番号は 1〜1 で指定してください（指定：2）') });
 
     const saved = await send('admin', sudoeditSave('/etc/hostname', [{ line: 1, text: `${host} # 点検済み` }, { after: 1, text: '足した行' }]));
     expect(saved).toMatchObject({ exit: 0, changed: true, stderr: '' });
@@ -184,8 +191,8 @@ describe('本物の Linux の端末', { timeout: SLOW }, () => {
 
   it('終わらないコマンドは止め、入っていないエディタ（nano）は、使えないことと代わりの方法を伝える', async () => {
     const stopped = await sh('operator', 'sleep 60');
-    expect(stopped).toMatchObject({ exit: 124, stderr: expect.stringContaining('止めました') as unknown });
-    expect(await sh('operator', 'nano note.txt')).toMatchObject({ exit: 1, stdout: '', stderr: expect.stringContaining('nano: この端末では使えません。ファイルを直すには vi 名前') as unknown });
+    expect(stopped).toMatchObject({ exit: 124, stderr: stringContaining('止めました') });
+    expect(await sh('operator', 'nano note.txt')).toMatchObject({ exit: 1, stdout: '', stderr: stringContaining('nano: この端末では使えません。ファイルを直すには vi 名前') });
     expect(await sh('operator', 'whoami')).toMatchObject({ exit: 0 });
   });
 
@@ -200,7 +207,7 @@ describe('本物の Linux の端末', { timeout: SLOW }, () => {
   it('端末を開くと、利用者・ホスト名と、機械の PATH にあるコマンド名（補完に使う）が分かる。観測イベントは残さない', async () => {
     const opened = await send('operator', { method: 'GET', path: '/sh' });
     expect(opened).toMatchObject({ user: refs['accounts.operator.name'], host: refs['host.name'], events: [] });
-    const { commands } = opened as unknown as { commands: string[] };
+    const commands = checked(Names, opened.commands, 'GET /sh');
     const maintenance = String(refs['programs.maintenance.path']).split('/').at(-1);
     expect(commands).toEqual(expect.arrayContaining(['cat', 'cd', 'grep', 'help', 'ls', 'sudo', 'visudo', 'whoami', maintenance]));
     expect(commands).toEqual([...new Set(commands)].sort());
@@ -209,8 +216,8 @@ describe('本物の Linux の端末', { timeout: SLOW }, () => {
   it('補完のために、ディレクトリにある名前を機械に聞いて答える（ディレクトリは末尾に /）。ない場所・入れない場所は空で、観測イベントは残さない', async () => {
     const names = (actor: string, dir: string) => send(actor, { method: 'POST', path: '/sh/names', body: { dir } });
     const home = `/home/${String(refs['accounts.operator.name'])}`;
-    expect(await names('operator', home)).toMatchObject({ names: expect.arrayContaining(['runbook.txt']) as unknown, events: [] });
-    expect(((await names('operator', `${home}/../../etc/`)) as unknown as { names: string[] }).names).toEqual(expect.arrayContaining(['hostname', 'sudoers', 'sudoers.d/']));
+    expect(await names('operator', home)).toMatchObject({ names: arrayContaining(['runbook.txt']), events: [] });
+    expect(checked(Names, (await names('operator', `${home}/../../etc/`)).names, 'POST /sh/names')).toEqual(arrayContaining(['hostname', 'sudoers', 'sudoers.d/']));
     expect(await names('operator', '/etc/sudoers.d/')).toMatchObject({ names: ['operators'], events: [] });
     // 運用担当は /root に入れない
     expect(await names('operator', '/root/')).toMatchObject({ names: [] });

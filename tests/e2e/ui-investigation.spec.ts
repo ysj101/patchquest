@@ -1,6 +1,8 @@
 // 学習UI：演習画面と調査パネル（Issue #12）
 import type { Page } from '@playwright/test';
 import { expect, openRawRequest, preview, startMission, test } from './fixtures';
+import { checked } from '../../apps/shared/checked';
+import { NotesBody } from '../support/test-app';
 
 async function startExercise(page: Page): Promise<void> {
   await startMission(page, 'test-pack');
@@ -12,7 +14,9 @@ async function aliceNoteId(page: Page): Promise<number> {
   const entry = page.locator('.log-entry').filter({ hasText: /alice → GET \/notes(?!\/)/ }).first();
   await entry.locator('summary').click();
   const body = await entry.locator('.log-block').nth(1).locator('pre').textContent();
-  return (JSON.parse(body!) as { notes: { id: number }[] }).notes[0]!.id;
+  const note = checked(NotesBody, JSON.parse(body ?? ''), 'GET /notes').notes?.[0];
+  if (!note) throw new Error('alice のノートがありません');
+  return note.id;
 }
 
 test.beforeEach(async ({ page }) => {

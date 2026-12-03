@@ -14,7 +14,7 @@ export type NameCheck = { status: 'ok' } | { status: 'invalid'; message: string 
  * 表示名（空でなく、上限の文字数までの文字列）の入力チェック。型・未入力・文字数の検査は教材ロジックが先に行う。
  * 正規表現で確かめるときは matchName を使う（照合の記録が観測ログに残る）。契約 1
  */
-export type ValidateName = (ctx: ServerContext, name: string) => NameCheck;
+export type ValidateName = (ctx: Pick<ServerContext, 'regex' | 'emit'>, name: string) => NameCheck;
 
 /**
  * 表示名の決まり：半角の英小文字と数字。記号（. _ -）は、文字と文字の間に 1 つずつ。
@@ -53,7 +53,7 @@ export const respondWithFixedMessage: RespondToNameFailure = (ctx, failure) => {
 const UPDATE_NAME = 'UPDATE users SET name = ? WHERE id = ?';
 
 /** 表示名を正規表現と照合し、照合の記録（パターン・入力・試した回数・結果）を観測イベントに残す */
-export function matchName(ctx: ServerContext, pattern: string, name: string): 'match' | 'no-match' | 'limit' {
+export function matchName(ctx: Pick<ServerContext, 'regex' | 'emit'>, pattern: string, name: string): 'match' | 'no-match' | 'limit' {
   if (!ctx.regex) throw new Error('正規表現エンジンが用意されていません');
   const { outcome, steps } = ctx.regex.match(pattern, name);
   // 版は「10.49 2026-09-28」の形で返るので、番号だけを出す

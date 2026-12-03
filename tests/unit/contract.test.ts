@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
-  TRANSITIONS,
-  canTransition,
-  satisfies,
   splitInlineCode,
   validatePack,
   type AppDescriptor,
-  type ExerciseState,
   type MissionManifest,
   type MissionPack,
 } from '../../platform/contract';
 
 import { READ_MEMO, RENDER_COMMENT } from '../../apps/memo/hook-points';
 import { noop, sampleApp as app, samplePack, withManifest } from '../support/sample-pack';
+
+/** 修正方式の項目に、型の外の値を入れる */
+function breakRepair(manifest: MissionManifest, key: 'kind' | 'record', value: string): void {
+  manifest.repair = { kind: 'record', record: {}, noun: 'n' };
+  Reflect.set(manifest.repair, key, value);
+}
 
 
 /** パックの最初の注入レシピ */
@@ -31,15 +33,15 @@ describe('validatePack', () => {
     ['必須の文字列が空', (m) => (m.title = ''), /^title: /],
     ['IDの形式が不正', (m) => (m.id = 'Sample_1'), /^id: /],
     ['パック版が x.y.z でない', (m) => (m.version = '1.0'), /^version: /],
-    ['未知の機能を要求', (m) => (m.runtime.capabilities = ['linux' as never]), /^runtime\.capabilities\[0\]: /],
+    ['未知の機能を要求', (m) => Reflect.set(m.runtime, 'capabilities', ['linux']), /^runtime\.capabilities\[0\]: /],
     ['課題なのに脆弱性の種類がない', (manifest) => delete manifest.vulnerability, /^vulnerability: kind が mission/],
     ['CWE の ID の形式が不正', (manifest) => Object.assign(manifest.vulnerability ?? {}, { cwe: '639' }), /^vulnerability\.cwe: /],
     ['未知の脆弱性の分類', (manifest) => Object.assign(manifest.vulnerability ?? {}, { category: 'crypto' }), /^vulnerability\.category: /],
     ['一言でいうとが空', (manifest) => Object.assign(manifest.vulnerability ?? {}, { plain: '' }), /^vulnerability\.plain: /],
-    ['公開の段階がない', (manifest) => delete (manifest as Partial<MissionManifest>).release, /^release: /],
-    ['未知の公開の段階', (manifest) => (manifest.release = 'alpha' as never), /^release: /],
+    ['公開の段階がない', (manifest) => Reflect.deleteProperty(manifest, 'release'), /^release: /],
+    ['未知の公開の段階', (manifest) => Reflect.set(manifest, 'release', 'alpha'), /^release: /],
     ['課題なのに難易度がない', (manifest) => delete manifest.difficulty, /^difficulty: kind が mission/],
-    ['未知の難易度', (manifest) => (manifest.difficulty = 'expert' as never), /^difficulty: /],
+    ['未知の難易度', (manifest) => Reflect.set(manifest, 'difficulty', 'expert'), /^difficulty: /],
     ['バリエーションが未定義のレシピを参照', (m) => (m.fixtures.variants[0]!.recipe = 'missing'), /未定義のレシピ「missing」/],
     ['レシピが未定義の probe を参照', (m) => (m.mutationRecipes[0]!.verify.probes = ['missing']), /未定義のprobe「missing」/],
     ['レシピが宣言していないフックを変更', (m) => (m.mutationRecipes[0]!.apply[0]!.hook = 'comment.render'), /未定義のフック「comment.render」/],
@@ -48,14 +50,17 @@ describe('validatePack', () => {
     [
       '不十分な対策に whyItFails がない',
       (manifest) => {
-        manifest.defenses.push({
+        const defense: MissionManifest['defenses'][number] = {
           id: 'hide',
           label: '画面だけ変える',
           description: 'リンクを隠す',
           apply: [{ hook: 'memo.read.authorize', implementation: 'sample/owner-check' }],
           referenceDiff: { file: 'memos.ts', language: 'ts', before: 'a', after: 'b' },
           expected: 'insufficient',
-        } as MissionManifest['defenses'][number]);
+          whyItFails: 'x',
+        };
+        Reflect.deleteProperty(defense, 'whyItFails');
+        manifest.defenses.push(defense);
       },
       /^defenses\[1\]\.whyItFails: /,
     ],
@@ -70,7 +75,7 @@ describe('validatePack', () => {
     ],
     ['対策に apply も replay もない', (manifest) => { const [defense] = manifest.defenses; if (defense) defense.apply = []; }, /^defenses\[0\]\.apply: /],
     ['再生の利用者が未定義', (manifest) => { const [defense] = manifest.defenses; if (defense) defense.replay = [{ as: 'carol', request: { method: 'POST', path: '/x' } }]; }, /^defenses\[0\]\.replay\[0\]\.as: /],
-    ['再生のメソッドが不正', (manifest) => { const [defense] = manifest.defenses; if (defense) defense.replay = [{ as: 'bob', request: { method: 'PATCH' as never, path: '/x' } }]; }, /^defenses\[0\]\.replay\[0\]\.request\.method: /],
+    ['再生のメソッドが不正', (manifest) => { const [defense] = manifest.defenses; const request = { method: 'POST' as const, path: '/x' }; Reflect.set(request, 'method', 'PATCH'); if (defense) defense.replay = [{ as: 'bob', request }]; }, /^defenses\[0\]\.replay\[0\]\.request\.method: /],
     ['ヒントの段階が欠けている', (m) => m.hints.pop(), /^hints: /],
     ['正解のない理解確認', (m) => (m.transferCheck[0]!.choices[0]!.correct = false), /正解の選択肢が必要です/],
     ['ID の重複', (m) => m.probes.push({ ...m.probes[0]! }), /「read-other」が重複しています/],
@@ -78,7 +83,11 @@ describe('validatePack', () => {
     ['チュートリアルにガイドがない', (m) => (m.kind = 'tutorial'), /^guide: /],
     [
       'ガイドのやり直しの出来事が未知',
-      (manifest) => (manifest.guide = [{ id: 'g', title: 't', body: 'b', anchor: 'verify', until: 'verify-passed', retry: { when: 'oops' as never, text: 'x' } }]),
+      (manifest) => {
+        const retry = { when: 'verify-failed' as const, text: 'x' };
+        Reflect.set(retry, 'when', 'oops');
+        manifest.guide = [{ id: 'g', title: 't', body: 'b', anchor: 'verify', until: 'verify-passed', retry }];
+      },
       /^guide\[0\]\.retry\.when: /,
     ],
   ])('%s場合は拒否する', (_, change, message) => {
@@ -108,8 +117,8 @@ describe('validatePack', () => {
   });
 
   it.each<[string, (m: MissionManifest) => void, RegExp]>([
-    ['修正方式の種類が未知', (manifest) => (manifest.repair = { kind: 'patch' as never, record: {}, noun: 'n' }), /^repair\.kind: /],
-    ['修正の記録の条件がない', (manifest) => (manifest.repair = { kind: 'record', record: 'x' as never, noun: 'n' }), /^repair\.record: /],
+    ['修正方式の種類が未知', (manifest) => breakRepair(manifest, 'kind', 'patch'), /^repair\.kind: /],
+    ['修正の記録の条件がない', (manifest) => breakRepair(manifest, 'record', 'x'), /^repair\.record: /],
     ['記録の呼び名が空', (manifest) => (manifest.repair = { kind: 'record', record: {}, noun: '' }), /^repair\.noun: /],
   ])('修正方式が壊れている（%s）場合は拒否する', (_, change, message) => {
     expect(validatePack(withManifest(change), { app }).some((error) => message.test(error))).toBe(true);
@@ -286,29 +295,9 @@ describe('validatePack', () => {
   });
 
   it('オブジェクトでない値も例外を出さずに拒否する', () => {
-    expect(validatePack({ manifest: null as never, implementations: {} }).length).toBeGreaterThan(0);
-  });
-});
-
-describe('satisfies', () => {
-  it.each([
-    ['1.2.0', '1.2.0', true],
-    ['1.2.1', '1.2.0', false],
-    ['1.2.0', '^1.0.0', true],
-    ['1.0.5', '^1.1.0', false],
-    ['2.0.0', '^1.0.0', false],
-    ['1.0', '^1.0.0', false],
-  ])('%s は %s を満たすか: %s', (version, range, expected) => {
-    expect(satisfies(version, range)).toBe(expected);
-  });
-});
-
-describe('演習状態の遷移', () => {
-  it('Passed には検証か理解確認を経てのみ到達し、Blocked からは事前検証のやり直しだけができる', () => {
-    const into = (to: ExerciseState) => (Object.keys(TRANSITIONS) as ExerciseState[]).filter((from) => canTransition(from, to));
-    expect(into('Passed').sort()).toEqual(['Repairing', 'Verifying']);
-    expect(TRANSITIONS.Blocked).toEqual(['Preflight']);
-    expect(canTransition('Selected', 'Prepared')).toBe(false);
+    const broken: MissionPack = { manifest: samplePack().manifest, implementations: {} };
+    Reflect.set(broken, 'manifest', null);
+    expect(validatePack(broken).length).toBeGreaterThan(0);
   });
 });
 

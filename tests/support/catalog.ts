@@ -53,7 +53,7 @@ export const answerTerms = (packId: string): string[] | undefined => verificatio
 /** 実装の登録簿はカタログから作られるため、検証専用の実装は対応するパックの実装に加える */
 const withVerification = (pack: MissionPack): MissionPack => {
   const extra = verifications.filter((data) => data.packId === pack.manifest.id).map((data) => data.implementations);
-  return { ...pack, implementations: Object.assign({}, pack.implementations, ...extra) as MissionPack['implementations'] };
+  return { ...pack, implementations: extra.reduce((all, more) => ({ ...all, ...more }), pack.implementations) };
 };
 
 export const catalog: Catalog = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Condition, Exchange, ObservedEvent, Step } from '../../platform/contract';
+import type { AppResponse, Condition, Exchange, ObservedEvent, Step } from '../../platform/contract';
 import { checkEvents, checkResponse, expand, expandRequest, matchesExchange, runSteps, select, type ScenarioInvoker } from '../../platform/evaluator/scenario';
 
 const scope = { 'users.alice.id': 101, 'memos.alice.private.body': '合言葉' };
@@ -80,14 +80,14 @@ describe('checkEvents', () => {
 });
 
 describe('runSteps', () => {
-  function invoker(responses: Record<string, { status: number; body: unknown }>): ScenarioInvoker & { calls: string[] } {
+  function invoker(responses: Record<string, AppResponse>): ScenarioInvoker & { calls: string[] } {
     const calls: string[] = [];
     return {
       calls,
       session: async (actor) => (actor === 'anonymous' ? null : `token-${actor}`),
       request: async (session, req) => {
         calls.push(`${session} ${req.method} ${req.path} ${JSON.stringify(req.body ?? null)}`);
-        return { response: (responses[`${req.method} ${req.path}`] ?? { status: 404, body: null }) as never, events: [] };
+        return { response: responses[`${req.method} ${req.path}`] ?? { status: 404, body: null }, events: [] };
       },
       render: async (_session, view) => {
         calls.push(`RENDER ${view.route}`);

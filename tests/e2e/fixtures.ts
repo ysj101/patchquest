@@ -1,9 +1,15 @@
 // E2E の通信制限と、演習の共通操作を提供する
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { MACHINE_TAG } from '../../playwright.config';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
+import { NotesBody } from '../support/test-app';
 
 /** 演習用の機械（本物の Linux）を起動するテストに付ける印。付けたテストは、ほかのテストと並べずに 1 件ずつ走る（playwright.config.ts） */
 export const MACHINE = { tag: MACHINE_TAG };
+
+/** 準備した初期データ（FixtureData）の形 */
+export const FixtureBody = zod.object({ refs: zod.record(zod.string(), zod.union([zod.string(), zod.number(), zod.boolean(), zod.null()])), hash: zod.string() });
 /** 機械を起動するときに読み込まれる配布物 */
 const MACHINE_STATE = /\/linux\.state\.zst$/;
 
@@ -393,8 +399,7 @@ export async function reproduceNoteLeak(page: Page): Promise<void> {
   await entry.locator('summary').click();
   const text = await entry.locator('.log-block').nth(1).locator('pre').textContent();
   if (!text) throw new Error('調査ログがありません');
-  const response = JSON.parse(text) as { notes: { id: number }[] };
-  const note = response.notes[0];
+  const note = checked(NotesBody, JSON.parse(text), 'GET /notes').notes?.[0];
   if (!note) throw new Error('ノートがありません');
   const id = note.id;
   await page.getByRole('radio', { name: 'bob' }).check();
