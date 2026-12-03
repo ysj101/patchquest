@@ -1,5 +1,7 @@
 // キーボードだけで導入のスキップ・設定変更・再現・対策・理解確認まで完走できることを確かめる。
 import { expect, expectSealMatchesVerdict, expectWorkbench, launchButton, preview, settingsButton, tabTo, test, ticketSeals, turnMotionOffWithKeyboard, openHome } from './fixtures';
+import { checked } from '../../apps/shared/checked';
+import { NotesBody } from '../support/test-app';
 
 test('キーボードだけで導入を飛ばし、動きをオフにして演習を完了できる', async ({ page }) => {
   await openHome(page);
@@ -22,8 +24,7 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await page.keyboard.press('Enter');
   const response = await entry.locator('.log-block').nth(1).locator('pre').evaluate((element) => element.textContent);
   if (!response) throw new Error('alice の一覧応答がありません');
-  const body = JSON.parse(response) as { notes: { id: number }[] };
-  const note = body.notes[0];
+  const note = checked(NotesBody, JSON.parse(response), 'GET /notes').notes?.[0];
   if (!note) throw new Error('alice のノートがありません');
   await tabTo(page, page.getByRole('radio', { name: 'alice', exact: true }));
   await page.keyboard.press('ArrowDown');

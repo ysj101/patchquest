@@ -15,8 +15,15 @@ type Name = keyof typeof adapters;
 const runtimeTest = {
   /** アダプターのメソッドを呼び、例外も含めて結果を返す（RuntimeError の code を E2E から確かめるため） */
   call(name: Name, method: string, ...args: unknown[]): Promise<Settled<unknown>> {
-    const adapter = adapters[name] as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
-    return settle((async () => adapter[method]!.apply(adapters[name], args))());
+    const adapter = adapters[name];
+    return settle(
+      (async (): Promise<unknown> => {
+        const run: unknown = Reflect.get(adapter, method);
+        if (typeof run !== 'function') throw new Error(`アダプターに ${method} はありません`);
+        const result: unknown = Reflect.apply(run, adapter, args);
+        return await Promise.resolve(result);
+      })(),
+    );
   },
   exchanges: () => exchanges,
   rejected: (name: Name) => adapters[name].rejectedFrameMessages,

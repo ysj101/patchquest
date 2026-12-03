@@ -20,7 +20,9 @@ export type ReadMemo = (ctx: ServerContext, request: { id: number; user: User | 
 export type BuildSearchQuery = (input: { userId: number; q: string }) => { sql: string; bind: (string | number)[] };
 
 /** 共有ページのコメント 1 件を描画する処理（画面側）。契約 1 */
-export type RenderComment = (el: HTMLElement, comment: { body: string }) => void;
+export type RenderComment = (el: CommentSlot, comment: { body: string }) => void;
+/** コメントを描く場所。中身を HTML として入れるか、文字として入れるかだけを選ぶ */
+export type CommentSlot = Pick<HTMLElement, 'innerHTML' | 'textContent'>;
 
 /**
  * 保存するメモのタイトル（空でない文字列）を検証する処理。問題があれば利用者に示す説明を返す。
@@ -62,7 +64,10 @@ export type StampMessage = zod.infer<typeof StampMessage>;
  * 「スタンプを送る」画面に届いたメッセージ（本物の MessageEvent）を、スタンプとして受け入れるかを決める処理（画面側）。
  * 受け入れるならスタンプの文字、捨てるなら null を返す。picker は、画面がスタンプの部品を開いた iframe。契約 1
  */
-export type AcceptStamp = (event: MessageEvent, picker: HTMLIFrameElement) => string | null;
+export type AcceptStamp = (event: StampEvent, picker: StampPicker) => string | null;
+/** 届いたメッセージのうち、受け入れるかを決めるのに使う部分。送り主の窓は、同じ窓かどうかだけを比べる */
+export type StampEvent = Pick<MessageEvent, 'origin' | 'data'> & { source: unknown };
+export type StampPicker = { contentWindow: unknown };
 
 /** メッセージの中身が、選べるスタンプを 1 つ指す形（StampMessage）なら、そのスタンプを返す。課題パックの実装もこれで中身を確かめる */
 export function readStamp(data: unknown): string | null {

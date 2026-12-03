@@ -24,7 +24,11 @@ test('一覧の行は通称だけで、一言の説明・正式名・CWE・分�
   await expect(page.getByText('入門から順に並んでいます')).toHaveCount(0);
   // 通称と題名は 1 行の見出しにまとめる
   await expect(idor.getByRole('heading', { level: 3 })).toHaveText('IDOR - 非公開メモを守る');
-  const rectOf = (selector: string) => idor.locator(selector).evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect);
+  const rectOf = (selector: string) =>
+    idor.locator(selector).evaluate((node) => {
+      const { top, bottom, left, right } = node.getBoundingClientRect();
+      return { top, bottom, left, right };
+    });
   expect((await rectOf('.mission-title')).top).toBeLessThan((await rectOf('.vulnerability-name')).bottom);
   expect((await rectOf('.mission-title')).left).toBeGreaterThan((await rectOf('.vulnerability-name')).right);
   await expect(idor.getByText('15 分', { exact: true })).toBeVisible();

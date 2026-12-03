@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COMPONENTS, apkPackage, machineLegalText, rootfsPackages } from '../../scripts/machine-licenses.mjs';
 import { SOURCES, fetchSource } from '../../scripts/machine-sources.mjs';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 
 const CACHE_DIR = '.machine/cache';
 /** ソースコードの提供を条件にしているライセンス。対応するソースコードを保管場所に置く */
@@ -43,7 +45,7 @@ describe('演習用の機械に同梱するソフトウェアの一覧', () => {
   });
 
   it('エミュレータの版が、依存に固定した版と同じ', () => {
-    const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: { v86: string } };
+    const { dependencies } = checked(zod.object({ dependencies: zod.object({ v86: zod.string() }) }), JSON.parse(readFileSync('package.json', 'utf8')), 'package.json');
     expect(COMPONENTS.map((component) => component.name)).toContain(`v86 ${dependencies.v86}（x86 のエミュレータ）`);
   });
 

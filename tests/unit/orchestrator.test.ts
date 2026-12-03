@@ -9,7 +9,7 @@ import { testApp } from '../support/test-app';
 import { testPack } from '../support/test-pack';
 
 function withManifest(change: (m: MissionPack['manifest']) => void): MissionPack {
-  const copy = structuredClone({ ...nodePack, implementations: {} }) as MissionPack;
+  const copy: MissionPack = structuredClone({ ...nodePack, implementations: {} });
   change(copy.manifest);
   return { ...copy, implementations: nodePack.implementations };
 }

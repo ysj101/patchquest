@@ -6,7 +6,7 @@ import { approachDeck } from './approach-deck';
 import { status } from './components';
 import { fill, h } from './dom';
 import { eventNameOf } from './event-names';
-import { headingWithInfo, infoPopover } from './info-popover';
+import { headingWithInfo, inlineInfo } from './info-popover';
 
 /** 操作履歴の上限（初期案 1000 件、spec §14） */
 const MAX_LOG_ENTRIES = 1000;
@@ -115,7 +115,7 @@ function fieldControl(field: FieldDef, id: string): HTMLInputElement | HTMLSelec
 /** 入力欄 1 つ。補足は、ラベルの横の ⓘ に畳む（読まなくても入力できる内容） */
 function fieldRow(field: FieldDef, control: HTMLElement): HTMLElement {
   const label = h('label', { for: control.id }, field.label);
-  return h('div', { class: 'field' }, field.help ? h('div', { class: 'heading-info' }, label, infoPopover(`${field.label} の説明`, h('p', {}, field.help))) : label, control);
+  return h('div', { class: 'field' }, field.help ? h('div', { class: 'heading-info' }, label, inlineInfo(`${field.label} の説明`, h('p', {}, field.help))) : label, control);
 }
 
 const BODY_NOT_JSON = '本文は JSON で書いてください（例：{ "title": "メモ" }）';

@@ -184,7 +184,10 @@ test('Service Worker は別サイトからの POST を受け取れるが、Cooki
   expect(await origins.response('/echo')).toMatchObject({ status: 200, viaServiceWorker: true });
   const seen = await page.evaluate(async () => ({
     received: decodeURIComponent(document.body.dataset.note ?? ''),
-    cookieInServiceWorker: ((await (await fetch('api')).json()) as { cookie: string | null }).cookie,
+    cookieInServiceWorker: await (async () => {
+      const answer: unknown = await (await fetch('api')).json();
+      return typeof answer === 'object' && answer !== null && 'cookie' in answer ? answer.cookie : undefined;
+    })(),
     cookieInDocument: document.cookie,
   }));
   expect(seen).toEqual({ received: 'POST memo=changed', cookieInServiceWorker: null, cookieInDocument: ALL_COOKIES });

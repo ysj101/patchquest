@@ -133,7 +133,7 @@ describe('Evaluator', () => {
 
 describe('判定の補助', () => {
   it('target に含まれるテストは攻撃阻止、それ以外のセキュリティテストは回帰に分類する', () => {
-    const security = { id: 's', category: 'security', title: '', steps: [] } as TestCase;
+    const security: TestCase = { id: 's', category: 'security', title: '', steps: [] };
     expect(groupOf(security, ['s'])).toBe('attack');
     expect(groupOf(security, [])).toBe('regression');
     expect(groupOf({ ...security, category: 'normal' }, [])).toBe('normal');

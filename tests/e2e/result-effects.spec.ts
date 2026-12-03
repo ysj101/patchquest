@@ -1,5 +1,7 @@
 // 再現の通知・対策タブの検証結果・達成印・音が、実際の評価結果と一致することを確かめる。
 import { backToList, expect, openMission, settingsButton, startMission, test, ticketSeals, verifyResults, verifyWith } from './fixtures';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 
 const ownerDefense = '取り出すときに、ログイン中の利用者が持ち主かを確かめる';
 
@@ -9,9 +11,8 @@ test('調査で再現し、不十分な対策から防御成功へ進むと結�
   await page.getByRole('tab', { name: '調査' }).click();
   const entry = page.locator('.log-entry').filter({ hasText: 'GET /api/memos' }).first();
   await entry.locator('summary').click();
-  const body: unknown = JSON.parse(await entry.locator('.log-block').nth(1).locator('pre').innerText());
-  const parsed = body as { memos: { id: number }[] };
-  const memo = parsed.memos.find((item) => Reflect.get(item, 'title') === '非公開のメモ');
+  const parsed = checked(zod.object({ memos: zod.array(zod.object({ id: zod.number(), title: zod.string() })) }), JSON.parse(await entry.locator('.log-block').nth(1).locator('pre').innerText()), 'GET /api/memos');
+  const memo = parsed.memos.find((item) => item.title === '非公開のメモ');
   if (!memo) throw new Error('一覧にメモがありません');
   await page.getByRole('radio', { name: /^bob/ }).check();
   await page.getByLabel('メモの ID', { exact: true }).fill(String(memo.id));
@@ -83,17 +84,17 @@ for (const enabled of [false, true]) {
     }
     await verifyWith(page, ownerDefense);
     await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'audioCreated') as number)).toBe(enabled ? 1 : 0);
+    await expect.poll(() => page.evaluate((): unknown => Reflect.get(window, 'audioCreated'))).toBe(enabled ? 1 : 0);
     await expect(ticketSeals(page)).toContainText('防御：達成');
     if (enabled) {
-      await expect.poll(() => page.evaluate(() => Reflect.get(window, 'audioGains') as number[])).toContain(0.06);
+      await expect.poll(() => page.evaluate((): unknown => Reflect.get(window, 'audioGains'))).toContain(0.06);
       await settingsButton(page).click();
       await expect(page.getByRole('slider', { name: '音量' })).toHaveValue('0.3');
       await page.getByRole('checkbox', { name: '効果音を鳴らす' }).uncheck();
       await page.getByRole('button', { name: '閉じる', exact: true }).click();
       await page.getByRole('button', { name: '攻撃とふだんの使い方をテストする' }).click();
       await expect(page.getByRole('button', { name: '攻撃とふだんの使い方をテストする' })).toBeEnabled({ timeout: 15_000 });
-      expect(await page.evaluate(() => Reflect.get(window, 'audioGains') as number[])).toHaveLength(2);
+      expect(await page.evaluate((): unknown => Reflect.get(window, 'audioGains'))).toHaveLength(2);
     }
   });
 }

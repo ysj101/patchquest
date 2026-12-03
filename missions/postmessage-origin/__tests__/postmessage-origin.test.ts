@@ -2,7 +2,8 @@
 // Node では iframe を開かないため、受け取る処理の切り替えと再現の判定をここで確かめ、本物のメッセージでの確認は E2E で行う
 import { describe, expect, it } from 'vitest';
 import { describeEvent } from '../../../apps/memo/events';
-import { BASELINE, STAMPS, readStamp, type AcceptStamp } from '../../../apps/memo/hooks';
+import { ACCEPT_STAMP } from '../../../apps/memo/hook-points';
+import { BASELINE, STAMPS, readStamp, type StampEvent, type StampPicker } from '../../../apps/memo/hooks';
 import type { Exchange } from '../../../platform/contract';
 import { detectReproduction } from '../../../platform/evaluator/evaluator';
 import { postmessageOriginPack } from '..';
@@ -11,13 +12,13 @@ const { manifest, implementations } = postmessageOriginPack;
 const STAMP = STAMPS[0];
 
 /** 窓の代わり。受け取る処理は、同じ窓かどうかだけを見る */
-const pickerWindow = {} as Window;
-const adWindow = {} as Window;
-const picker = { contentWindow: pickerWindow } as HTMLIFrameElement;
+const pickerWindow = {};
+const adWindow = {};
+const picker: StampPicker = { contentWindow: pickerWindow };
 /** sandbox の中のページから届いたメッセージ（オリジンは "null"） */
-const message = (source: Window, origin = 'null', data: unknown = { type: 'stamp', stamp: STAMP }) => ({ source, origin, data }) as MessageEvent;
+const message = (source: object, origin = 'null', data: unknown = { type: 'stamp', stamp: STAMP }): StampEvent => ({ source, origin, data });
 
-const accept = (id: string) => ({ ...BASELINE, ...implementations })[id]?.run as AcceptStamp;
+const accept = (id: string) => ACCEPT_STAMP.run({ ...BASELINE, ...implementations }[id]);
 
 describe('メッセージの中身の確かめ', () => {
   it('選べるスタンプを指す形のメッセージだけを、スタンプとして読む', () => {

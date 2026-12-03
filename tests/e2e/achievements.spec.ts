@@ -2,6 +2,8 @@
 import type { Page } from '@playwright/test';
 import { makeAttempt } from '../support/attempt';
 import { TEST_PACK_ANSWERS, answerTransferCheck, backToList, expect, importProgressFile, openMission, openRecords, openTestPage, reproduceNoteLeak, startMission, startWithMotionOff, test, ticketSeals, verifyWith } from './fixtures';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 
 const section = (page: Page) => page.getByRole('region', { name: '実績', exact: true });
 const item = (page: Page, id: string) => section(page).locator(`[data-achievement="${id}"]`);
@@ -77,7 +79,7 @@ test('ヒント閲覧後はヒントなし実績を付けず、動きオフで�
 
 test('存在しない解除を取り込むと注記し、記録から再判定した実績を表示する', async ({ page }) => {
   await openTestPage(page, 'progress');
-  const source = JSON.parse(await page.evaluate(() => window.progressTest.exportJson())) as { profile: { achievements: Record<string, string> } };
+  const source = checked(zod.looseObject({ profile: zod.looseObject({}) }), JSON.parse(await page.evaluate(() => window.progressTest.exportJson())), '書き出した進捗');
   source.profile.achievements = { 'first-defense': '2026-10-12T00:00:00Z' };
   await importProgressFile(page, source, '記録から計算し直しました');
   await openRecords(page);

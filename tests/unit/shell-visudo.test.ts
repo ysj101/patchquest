@@ -2,9 +2,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { describeEvent, describeExchange, describeExpectation, describeRequest, isBackground } from '../../apps/shell/events';
 import { visudoSave } from '../../apps/shell/scenario';
-import type { FixtureData } from '../../platform/contract';
+import { errorText } from '../../apps/shared/http';
+import type { FixtureData, JsonValue } from '../../platform/contract';
 import { AppEngine } from '../../runtimes/browser/engine';
 import { OPERATORS, save, send, sh, shellOptions } from '../support/shell-terminal';
+import { stringContaining } from '../support/matchers';
 
 describe('sudo の設定の編集（visudo）', () => {
   const engine = new AppEngine();
@@ -72,7 +74,7 @@ describe('sudo の設定の編集（visudo）', () => {
     expect((await sh(engine, 'admin', `sudo cat ${OPERATORS}`)).stdout).toContain(String(refs['programs.operation.path']));
   });
 
-  it.each([
+  it.each<[string, JsonValue, string]>([
     ['visudo 以外のコマンド行', { line: 'sudo -l', edits: [{ line: 1, text: 'x' }] }, 'visudo のコマンド行にだけ付けられます'],
     ['空の並び', { line: 'sudo visudo', edits: [] }, '1 件以上入れてください'],
     ['行番号が 0', { line: 'sudo visudo', edits: [{ line: 0, text: 'x' }] }, '1 件以上入れてください'],
@@ -88,11 +90,11 @@ describe('sudo の設定の編集（visudo）', () => {
   ])('編集の形が違う要求（%s）は、実行せずに断る', async (_name, body, message) => {
     const { response } = await send(engine, 'admin', { method: 'POST', path: '/sh', body });
     expect(response.status).toBe(400);
-    expect((response.body as { error: string }).error).toContain(message);
+    expect(errorText(response)).toContain(message);
   });
 
   it('利用者の切り替えは端末ではできないので、切り替える場所を案内する', async () => {
-    expect(await sh(engine, 'operator', 'su admin')).toMatchObject({ exit: 1, stderr: expect.stringContaining('「表示する利用者」で切り替えてください') as unknown });
+    expect(await sh(engine, 'operator', 'su admin')).toMatchObject({ exit: 1, stderr: stringContaining('「表示する利用者」で切り替えてください') });
   });
 });
 describe('観測イベントとやり取りの説明', () => {

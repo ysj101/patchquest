@@ -11,6 +11,8 @@ import { EngineRuntime } from '../support/engine-runtime';
 import { shellTestPack } from '../support/shell-pack';
 import { visudoSave } from '../../apps/shell/scenario';
 import { describeExchange, describeExpectation, describeRequest } from '../../apps/shell/events';
+import * as zod from 'zod/mini';
+import { checked } from '../../apps/shared/checked';
 
 const OPERATORS = '/etc/sudoers.d/operators';
 
@@ -53,7 +55,7 @@ async function setup() {
     const { session } = await exercise.invoke({ kind: 'session', actor });
     const { response, events } = await exercise.invoke({ kind: 'request', session: session ?? null, request });
     const reproduced = await orchestrator.onExchange({ runId, actor, kind: 'request', request, response, events });
-    return { reproduced, body: response?.body as { exit: number; stderr: string; cwd: string } };
+    return { reproduced, body: checked(zod.object({ exit: zod.number(), stderr: zod.string(), cwd: zod.string() }), response?.body, 'POST /sh') };
   }
   /** visudo の編集画面で、運用担当向けの設定の 1 行をコメントに書き換えて保存する */
   const commentOut = (actor: string, line: number, file = OPERATORS, cwd?: string) => send(actor, visudoSave(file, [{ line, text: '# 外した' }], cwd));

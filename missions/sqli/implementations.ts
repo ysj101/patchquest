@@ -12,11 +12,11 @@ import { BUILD_SEARCH_QUERY } from '../../apps/memo/hook-points';
 const soften = (term: string) => term.replace(/(\p{L})'(\p{L})/gu, "$1''$2");
 
 /** 検索語を SQL の文字列へつなぐ。所有者の条件も、つなぎ込まれた検索語の中で書き換えられる */
-const concatenated = (userId: number, term: string) => {
+const concatenated = (userId: number, term: string): ReturnType<BuildSearchQuery> => {
   const softened = soften(term);
   return {
     sql: `SELECT id, owner_id AS ownerId, title FROM memos WHERE owner_id = ${userId} AND (title LIKE '%${softened}%' OR body LIKE '%${softened}%') ORDER BY id`,
-    bind: [] as (string | number)[],
+    bind: [],
   };
 };
 

@@ -1,14 +1,19 @@
 // 演習の状態遷移表（EXERCISE_MACHINE）と、進行役が処理の途中（検証中・初期化中・対策の切り替え中）でも表から外れないことを確かめる。
 // 操作で直す課題（record）の処理の途中は orchestrator-repair.test.ts で確かめる。
 import { describe, expect, it } from 'vitest';
-import { EXERCISE_MACHINE, isInExercise, nextExerciseState, type ExerciseEvent, type ExerciseState } from '../../platform/contract';
+import { EXERCISE_MACHINE, isInExercise, keysOf, nextExerciseState, type ExerciseState } from '../../platform/contract';
 import { Orchestrator } from '../../platform/orchestrator/orchestrator';
 import { EngineRuntime, nodeEvaluator } from '../support/engine-runtime';
 import { nodePack } from '../support/node-pack';
 import { testApp } from '../support/test-app';
 
-const STATES = Object.keys(EXERCISE_MACHINE) as ExerciseState[];
-const arrows = STATES.flatMap((from) => Object.entries(EXERCISE_MACHINE[from]).map(([event, to]) => ({ from, event: event as ExerciseEvent, to })));
+const STATES = keysOf(EXERCISE_MACHINE);
+const arrows = STATES.flatMap((from) =>
+  keysOf(EXERCISE_MACHINE[from]).flatMap((event) => {
+    const to = EXERCISE_MACHINE[from][event];
+    return to === undefined ? [] : [{ from, event, to }];
+  }),
+);
 
 /** start から出来事をたどって着ける状態をすべて集める */
 function reachable(start: ExerciseState): Set<ExerciseState> {

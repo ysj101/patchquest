@@ -6,6 +6,8 @@ import { composeToken, decodeText, decodeToken, encodeText, fromBase64Url, signT
 import type { AppRequest, ImplementationSelection, InvokeResult, JsonValue } from '../../platform/contract';
 import { AppEngine } from '../../runtimes/browser/engine';
 import { readMachineAsset } from '../support/machine-assets';
+import { checked } from '../../apps/shared/checked';
+import { TokenBody } from '../../apps/memo/api';
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
@@ -80,8 +82,8 @@ async function prepared(seed: number, implementations: ImplementationSelection =
     const session = (await engine.invoke({ kind: 'session', actor })).session ?? null;
     return engine.invoke({ kind: 'request', session, request });
   };
-  const issue = async (actor: string): Promise<string> => ((await send(actor, { method: 'POST', path: '/api/token' })).response?.body as { token: string }).token;
-  const memos = (actor: string, token: unknown) => send(actor, { method: 'POST', path: '/api/token/memos', body: { token: token as string } });
+  const issue = async (actor: string): Promise<string> => checked(TokenBody, (await send(actor, { method: 'POST', path: '/api/token' })).response?.body, 'POST /api/token').token;
+  const memos = (actor: string, token: JsonValue | undefined) => send(actor, { method: 'POST', path: '/api/token/memos', body: token === undefined ? {} : { token } });
   return { refs, send, issue, memos };
 }
 
@@ -133,7 +135,8 @@ describe('ログイントークンの発行と取り出し', () => {
     const unreadable = await memos('bob', 'a.b.c');
     expect(unreadable.response?.body).toEqual({ error: 'トークンを受け付けられません（トークンとして読めない）' });
     expect(describeEvent(only(unreadable.events))).toBe('トークン：断った（トークンとして読めない）・トークンに書かれた利用者 読めない・署名 鍵で計算した値と合わない');
-    for (const payload of [{}, { sub: 7 }, { sub: '' }] satisfies JsonValue[] as JsonValue[]) {
+    const payloads: JsonValue[] = [{}, { sub: 7 }, { sub: '' }];
+    for (const payload of payloads) {
       const { response } = await memos('bob', composeToken({ alg: 'HS256', typ: 'JWT' }, payload, 'x'));
       expect(response?.body).toEqual({ error: 'トークンを受け付けられません（利用者（sub）が書かれていない）' });
     }

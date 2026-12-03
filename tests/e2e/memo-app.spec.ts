@@ -2,7 +2,9 @@
 import type { Page } from '@playwright/test';
 import { memoApp } from '../../apps/memo';
 import type { FixtureData } from '../../platform/contract';
-import { expect, openTestPage, test } from './fixtures';
+import { FixtureBody, expect, openTestPage, test } from './fixtures';
+import { checked } from '../../apps/shared/checked';
+
 
 async function prepare(page: Page, seed: number): Promise<FixtureData> {
   const result = await page.evaluate(
@@ -17,7 +19,7 @@ async function prepare(page: Page, seed: number): Promise<FixtureData> {
   );
   if (!result.ok) throw new Error(result.message);
   await page.evaluate(() => window.runtimeTest.call('exercise', 'start'));
-  return result.value as FixtureData;
+  return checked(FixtureBody, result.value, '準備した初期データ');
 }
 
 const show = (page: Page, actor: string, route: string, runId: string) =>

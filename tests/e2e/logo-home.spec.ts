@@ -43,7 +43,10 @@ async function expectListKept(page: Page): Promise<void> {
 
 /** キーボードの Tab だけでロゴへフォーカスを移す */
 async function tabToLogo(page: Page): Promise<void> {
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const { activeElement } = document;
+    if (activeElement instanceof HTMLElement) activeElement.blur();
+  });
   await tabTo(page, logo(page));
   await expect(logo(page)).toBeFocused();
 }
