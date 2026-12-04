@@ -17,6 +17,7 @@ import { postmessageOriginPack } from '../missions/postmessage-origin';
 import { redosPack } from '../missions/redos';
 import { storedXssPack } from '../missions/stored-xss';
 import { sqliPack } from '../missions/sqli';
+import { sqlWherePack } from '../missions/sql-where';
 import { sudoMisconfigPack } from '../missions/sudo-misconfig';
 import { unverifiedUpdatePack } from '../missions/unverified-update';
 import { xxePack } from '../missions/xxe';
@@ -47,5 +48,6 @@ export const catalog: Catalog = {
     openRedirectPack,
     massAssignmentPack,
     filePermissionPack,
+    sqlWherePack,
   ],
 };
