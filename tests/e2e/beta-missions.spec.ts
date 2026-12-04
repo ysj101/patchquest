@@ -2,9 +2,9 @@
 // 同梱するベータ版の課題が増えても数え直さないよう、件数は、表示を有効にする前の行数と「ベータ版」の札の数から求める（ベータ版のテスト専用パックは test-beta）
 import type { Page } from '@playwright/test';
 import { expect, openHome, preflightHeading, settingsButton, test } from './fixtures';
+import { missionRows as rows, openSettingsFromList } from './mission-settings';
 
 const betaRow = (page: Page) => page.locator('[data-mission="test-beta"]');
-const rows = (page: Page) => page.getByRole('list', { name: '課題の一覧' }).locator('.mission-row');
 const toggle = (page: Page) => page.getByRole('dialog', { name: '設定' }).getByRole('checkbox', { name: 'ベータ版の課題を表示する' });
 const notFound = 'URL の課題「test-beta」は見つかりませんでした。課題一覧から選んでください。';
 
@@ -25,10 +25,7 @@ test('設定を変えなければ、ベータ版の課題は一覧に出ず、UR
 });
 
 test('設定で表示を有効にすると、すぐ一覧に「ベータ版」の札つきで出て、無効に戻すと消える', async ({ page }) => {
-  await openHome(page);
-  await expect(rows(page).first()).toBeVisible();
-  const hidden = await rows(page).count();
-  await settingsButton(page).click();
+  const hidden = await openSettingsFromList(page);
   await toggle(page).check();
   // 設定を開いたまま、後ろの一覧が描き直される。増えた行は、「ベータ版」の札が付いた行と同じ数
   await expect(betaRow(page)).toBeVisible();

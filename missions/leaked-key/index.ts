@@ -27,7 +27,7 @@ export const leakedKeyPack: MissionPack = {
     ],
     estimatedMinutes: 20,
     vulnerability: { name: '履歴に残った鍵', plain: '消したはずの秘密の鍵が、git の履歴から取り出せて、まだ使える問題', fullName: 'ソースコードに含まれた秘密の情報', cwe: 'CWE-540', category: 'misconfiguration' },
-    difficulty: 'intermediate',
+    difficulty: 'advanced',
     story: {
       workedExample: WORKED_EXAMPLE,
       requester: { name: '堀さん', role: 'アプリの開発者' },

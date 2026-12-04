@@ -3,6 +3,7 @@
 // ターミナルにコマンドを打って行う（visudo の編集画面で行をコメントにする）
 import type { Page } from '@playwright/test';
 import { MACHINE, answerTransferCheck, beginMachineMission, commentOutWithVisudo, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, loginToTerminal, openHome, openTerminalHelp, readApproachCards, repairPanel, startMission, terminalInput, terminalOutput, test, testRepair as verify, ticketSeals as seals, typeCommand, verifyResults as results } from '../../../tests/e2e/fixtures';
+import { showAdvancedMissions } from '../../../tests/e2e/mission-settings';
 
 const CORRECT_CHOICES: Record<string, string> = {
   'backup-cause': 'バックアップに必要な分をこえて、すべてのコマンドが許可されている',
@@ -17,6 +18,7 @@ test('ターミナルで過剰な許可を見つけて再現し、絞りすぎ�
   // 本物の Linux を起動し、検証のたびに機械の中でコマンドを実行するので、擬似シェルより時間がかかる
   test.setTimeout(240_000);
   await openHome(page);
+  await showAdvancedMissions(page);
   const card = page.locator('[data-mission="sudo-misconfig"]');
   await expect(card.getByRole('heading', { name: '広すぎる sudo の許可を絞る' })).toBeVisible();
   await expect(card).toContainText('過剰な sudo 権限');
@@ -98,6 +100,8 @@ test('ターミナルで過剰な許可を見つけて再現し、絞りすぎ�
 test('調査タブの先頭に、sudo の仕組みと最初に打つコマンドを示す調べ方が出て、対策タブでは設定ファイルの探し方が分かり、直し方のヒントをすぐ開ける', MACHINE, async ({ page }) => {
   // 開始前チェックで本物の Linux を起動するので、既定の上限（30 秒）では足りないことがある
   test.setTimeout(120_000);
+  await openHome(page);
+  await showAdvancedMissions(page);
   await startMission(page, 'sudo-misconfig');
   await page.getByRole('tab', { name: '調査' }).click();
   const approach = page.getByRole('region', { name: '調べ方' });
@@ -154,6 +158,7 @@ test('機械の配布物を一度読めなくても、止まった理由が示�
   // 最初の 1 回だけ、機械の状態の取得を失敗させる（配信の入れ替え中や、通信が一瞬切れたとき）
   await page.route('**/linux.state.zst', (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
   await openHome(page);
+  await showAdvancedMissions(page);
   await page.locator('[data-mission="sudo-misconfig"]').getByRole('button', { name: /^(始める|最初から始める)$/ }).click();
   const preflight = page.locator('[data-anchor="preflight"]');
   await expect(preflight.getByRole('alert')).toContainText('安全な基準状態のテストを実行できませんでした: 配布物 linux.state.zst を読めません（404）', { timeout: 60_000 });

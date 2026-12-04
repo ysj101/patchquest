@@ -3,6 +3,7 @@
 // UNION という語だけを止めても不合格、検索を止めると正常系が壊れる
 import type { Page } from '@playwright/test';
 import { answerTransferCheck, expect, expectSealMatchesVerdict, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith, openHome } from '../../../tests/e2e/fixtures';
+import { showAdvancedMissions } from '../../../tests/e2e/mission-settings';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */
 const CORRECT_CHOICES: Record<string, string> = {
@@ -29,6 +30,8 @@ async function leakedPrivates(page: Page): Promise<void> {
 test('登録済みの検索語で他人のメモが返り、値としてのバインドだけが合格する', async ({ page }) => {
   test.setTimeout(120_000);
   await openHome(page);
+  await expect(page.locator('[data-mission="sqli"]')).toHaveCount(0);
+  await showAdvancedMissions(page);
   await expect(page.locator('[data-mission="sqli"]').getByRole('heading', { name: '検索から他人のメモがもれるのを防ぐ' })).toBeVisible();
   await expect(page.locator('[data-mission="sqli"] .mission-time')).toHaveText('15 分');
   await startMission(page, 'sqli');

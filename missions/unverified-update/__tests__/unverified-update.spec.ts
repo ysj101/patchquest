@@ -3,6 +3,7 @@
 // 取り込みそのものを止めると正常系の失敗で不合格（A05）、動かす前に sha256sum -c で確かめてやめる行を入れると合格する（A04）
 import type { Page } from '@playwright/test';
 import { MACHINE, answerTransferCheck, beginMachineMission, commentOutWithVisudo, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, loginToTerminal, openHome, readApproachCards, repairPanel, resetToInitial, rewriteWithSudoedit, terminalEditor, terminalInput, terminalOutput, test, testRepair, ticketSeals as seals, typeCommand, verifyResults } from '../../../tests/e2e/fixtures';
+import { showAdvancedMissions } from '../../../tests/e2e/mission-settings';
 
 const CORRECT_CHOICES: Record<string, string> = {
   'install-script-cause': '途中で書き換えられたスクリプトでも、気づかないまま root の権限で動かしてしまう',
@@ -31,6 +32,7 @@ test('ハッシュを計算して見くらべ、書き換えた更新を再現�
   // 本物の Linux を起動し、検証のたびに機械の中でコマンドを実行するので、時間がかかる
   test.setTimeout(300_000);
   await openHome(page);
+  await showAdvancedMissions(page);
   const card = page.locator('[data-mission="unverified-update"]');
   await expect(card.getByRole('heading', { name: '更新を、確かめてから取り込む' })).toBeVisible();
   await expect(card).toContainText('確かめない更新');

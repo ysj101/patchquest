@@ -26,7 +26,7 @@ export const filePermissionPack: MissionPack = {
     ],
     estimatedMinutes: 5,
     vulnerability: { name: 'ゆるいファイル権限', plain: 'パスワードを書いたファイルが、同じサーバのほかの利用者にも読めてしまう問題', fullName: '重要な資源への誤った権限の割り当て', cwe: 'CWE-732', category: 'misconfiguration' },
-    difficulty: 'beginner',
+    difficulty: 'advanced',
     story: {
       workedExample: WORKED_EXAMPLE,
       requester: { name: '原さん', role: 'サーバの管理者' },

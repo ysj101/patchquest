@@ -2,7 +2,8 @@
 // 外のサイトへの移動を再現し、文字の並びだけを見る対策は不合格、URL として読む対策だけが合格することを確かめる。
 // ページは Service Worker が本物の HTTP 応答として配り、302 の Location に従って移動するのは Chrome
 import type { Page } from '@playwright/test';
-import { START_BUTTON, answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, showBetaMissions, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { START_BUTTON, answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { showBetaMissions } from '../../../tests/e2e/mission-settings';
 import { clickInPages } from '../../../tests/e2e/pages-frame';
 
 /** 理解確認の正解の選択肢（設問 ID → ラベル） */

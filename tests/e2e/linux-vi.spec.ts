@@ -3,6 +3,7 @@
 // vi での保存も、編集画面での保存と同じ形で修正の記録に残り、検証の前に再生される
 import type { Page } from '@playwright/test';
 import { MACHINE, beginMachineMission, enterWorkbench, expect, expectDefended, loginToTerminal, openHome, preview, repairPanel, terminalEditor, terminalInput, terminalOutput, test, testRepair, typeCommand } from './fixtures';
+import { showAdvancedMissions } from './mission-settings';
 
 const APPLY = '/usr/local/bin/apply-update';
 const UPDATE = '/var/cache/updates/update.sh';
@@ -19,6 +20,7 @@ const lastNote = (page: Page) => terminalOutput(page).locator('.term-note').last
 test('vi でファイルを編集して保存でき、編集画面から vi で開き直して直した操作も、修正の記録として再生される', MACHINE, async ({ page }) => {
   test.setTimeout(300_000);
   await openHome(page);
+  await showAdvancedMissions(page);
   await beginMachineMission(page, 'unverified-update');
   await enterWorkbench(page);
   await expect(terminalInput(page)).toBeVisible();

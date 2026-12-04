@@ -1,6 +1,7 @@
 // ミッション導入の表示・読み直しと、続きから始めるときのスキップを確かめる
 import type { Page } from '@playwright/test';
 import { backToList, expect, expectWorkbench, launchButton, openMission, reopenBriefing, reproduceNoteLeak, test, ticketSeals, openHome } from './fixtures';
+import { showAdvancedMissions } from './mission-settings';
 
 const briefing = (page: Page) => page.locator('[data-anchor="briefing"]');
 
@@ -59,7 +60,7 @@ test('同じ課題の再挑戦では導入を再び表示し、続きからは�
   await openMission(page, 'test-pack', { resume: true });
   await expectWorkbench(page);
   await backToList(page).click();
-  await openMission(page, 'sqli');
+  await openMission(page, 'stored-xss');
   await expect(briefing(page)).toBeVisible();
 });
 
@@ -67,6 +68,7 @@ for (const missionId of ['idor', 'sqli', 'stored-xss', 'onboarding']) {
   test(`${missionId}の導入は動きを減らしてもすぐ読めてスキップできる`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHome(page);
+    await showAdvancedMissions(page);
     await openMission(page, missionId);
     await expect(briefing(page).locator('.incident')).not.toBeEmpty();
     await expect(briefing(page).locator('.briefing-goal')).not.toBeEmpty();
