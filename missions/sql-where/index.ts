@@ -33,10 +33,10 @@ export const sqlWherePack: MissionPack = {
     kind: 'mission',
     release: 'beta',
     title: '検索の結果に、関係ないメモが混ざるのを直す',
-    summary: '「何で検索しても、同じメモが全部出る」という問い合わせを調べます。5 分ほどの短い課題です。検索で実行された SQL を読み、返る行を決める `WHERE` の条件を見つけて、直します。',
+    summary: '「何で検索しても、同じメモが全部出る」という問い合わせを調べます。5 分ほどの短い課題です。検索で実行された SQL を読み、返る行を決める WHERE の条件を見つけて、直します。',
     learningObjectives: [
       '「週報」と「見つからない言葉」で検索し、検索の言葉が結果に効いていないことを再現できる',
-      '観測ログの SQL を `SELECT`・`FROM`・`WHERE` に分けて読み、条件から、どの行が返るかを言える',
+      '観測ログの SQL を SELECT・FROM・WHERE に分けて読み、条件から、どの行が返るかを言える',
       '直したあとの SQL と返る行を見て、条件が足されたことを確かめられる',
     ],
     estimatedMinutes: 5,
@@ -91,8 +91,8 @@ export const sqlWherePack: MissionPack = {
     defenses: [
       {
         id: 'add-word-condition',
-        label: '検索の言葉の条件を `AND` で足す',
-        description: '`WHERE` に、タイトルか本文に言葉を含む、という条件を足します。持ち主の条件は残します。',
+        label: '検索の言葉の条件を AND で足す',
+        description: 'WHERE に、タイトルか本文に言葉を含む、という条件を足します。持ち主の条件は残します。',
         apply: [{ hook: SEARCH.id, implementation: 'memo/search-parameterized' }],
         referenceDiff: {
           file: HOOK_FILE,
@@ -105,7 +105,7 @@ export const sqlWherePack: MissionPack = {
       {
         id: 'limit-rows',
         label: '返す行を、先頭の 3 件までにする',
-        description: '文の最後に `LIMIT 3` を付けて、返る行の数を減らします。',
+        description: '文の最後に LIMIT 3 を付けて、返る行の数を減らします。',
         apply: [{ hook: SEARCH.id, implementation: 'sql-where/search-limit' }],
         referenceDiff: {
           file: HOOK_FILE,
@@ -118,8 +118,8 @@ export const sqlWherePack: MissionPack = {
       },
       {
         id: 'title-only',
-        label: 'タイトルに言葉を含むという条件だけを、`AND` で足す',
-        description: '`WHERE` に、タイトルに言葉を含む、という条件を足します。本文は調べません。',
+        label: 'タイトルに言葉を含むという条件だけを、AND で足す',
+        description: 'WHERE に、タイトルに言葉を含む、という条件を足します。本文は調べません。',
         apply: [{ hook: SEARCH.id, implementation: 'sql-where/search-title-only' }],
         referenceDiff: {
           file: HOOK_FILE,
