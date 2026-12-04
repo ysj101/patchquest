@@ -599,9 +599,6 @@
     }
   },
   "tests/unit/progress.test.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 9
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
