@@ -7,6 +7,9 @@ export const SUCCEEDED: ResponseExpectation = { status: 200, body: [{ path: 'exi
 /** コマンドが失敗し、機械の状態も変えなかった */
 export const FAILED: ResponseExpectation = { status: 200, body: [{ path: 'exit', is: { notEquals: 0 } }, { path: 'changed', is: { equals: false } }] };
 
+/** コマンドが成功し、端末の出力に text が出た */
+export const outputContains = (text: string): ResponseExpectation => ({ status: 200, body: [{ path: 'exit', is: { equals: 0 } }, { path: 'stdout', is: { contains: text } }] });
+
 /** コマンド行を 1 つ送る手順。line の {{キー}} は fixture の値に置き換わる */
 export const sh = (as: string, line: string, expect: ResponseExpectation, events?: EventExpectation[]): Step => ({
   kind: 'request',

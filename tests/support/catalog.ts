@@ -5,6 +5,7 @@ import { catalog as bundled } from '../../catalog';
 import { cspVerification } from '../../missions/csp/__tests__/verification';
 import { errorLeakVerification } from '../../missions/error-leak/__tests__/verification';
 import { filePermissionVerification } from '../../missions/file-permission/__tests__/verification';
+import { leftoverBackupVerification } from '../../missions/leftover-backup/__tests__/verification';
 import { idorVerification } from '../../missions/idor/__tests__/verification';
 import { leakedKeyVerification } from '../../missions/leaked-key/__tests__/verification';
 import { massAssignmentVerification } from '../../missions/mass-assignment/__tests__/verification';
@@ -41,6 +42,7 @@ const verifications: PackVerificationData[] = [
   openRedirectVerification,
   massAssignmentVerification,
   filePermissionVerification,
+  leftoverBackupVerification,
   shellTestVerification,
 ];
 

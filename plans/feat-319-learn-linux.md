@@ -1,6 +1,6 @@
 # 学ぶ課題：Linux の端末で、場所を移ってファイルを見て片づける（#319）
 
-状態：設計。依頼者が確かめるまで実装しない。
+状態：設計は依頼者が確かめた。決まったこと：公開フォルダは `/var/www/html`（`TRACKED` に足して配布物を作り直す）、見せられない出来事は運用メモと振り返りで補う、`chmod` は足りない直し方として扱う、パック ID は `leftover-backup`。
 
 ## 方針
 
@@ -34,7 +34,7 @@ Web サーバは、公開フォルダの中にあるファイルを、ファイ�
 
 | 課題に出てくるもの | 実物 | 確かめた度合い |
 | - | - | - |
-| `/var/www/html` | Debian・Ubuntu で Apache や nginx を入れたときの、公開フォルダの既定の置き場所 | 記憶。リポジトリ内では確かめていない（機械に Web サーバは入っていない）。実装の前に、公式の手引きで確かめる |
+| `/var/www/html` | Debian・Ubuntu で Apache や nginx を入れたときの、公開フォルダの既定の置き場所 | Ubuntu の手引き「Install and configure Apache」（ubuntu.com/tutorials/install-and-configure-apache）が、既定のサイトの中身を `/var/www/html` で変えられると書いている。Apache については確かめた。nginx（Debian）は確かめられなかったので、振り返りには「場所は設定で決まる」と書く |
 | `index.html`・`style.css` | 公開しているページ。実物と同じ名前と役割 | 作りもの（中身は教材用） |
 | `config.json.bak` | 設定ファイルを直す前に、手で `cp` して作った控え。実際の事故で多い名前の形（`.bak`・`.old`・`~`） | 名前は実物の慣習。中身（パスワード）は教材用で、どこの機械にも使っていない |
 | ファイルとアドレスの対応 | 公開フォルダからの相対パス＝アドレスの末尾 | 機械に Web サーバも通信もないので、学習者は `curl` で確かめられない。案内文と振り返りで書くだけになる（下の「見えない出来事」） |
@@ -126,7 +126,7 @@ Web サーバは、公開フォルダの中にあるファイルを、ファイ�
 
 ### 機械の配布物（イメージ）の作り直し
 
-**要る。** `guest/agent` は機械の配布物に焼き込まれる（`scripts/build-machine.mjs`）。`TRACKED` の変更で、全部の Linux 端末のパックが同じ配布物を使うので、`check:ci` で全件（`file-permission`・`sudo-misconfig`・`leaked-key`・`unverified-update`）を通して、変化の数え方が変わっていないことを確かめる。`help` の文（`guest/help`）は変えない（変えると配布物を作り直すが、`TRACKED` で作り直すので、足すこと自体はできる）。`mv`・`rm`・`cd` は `help` に載らないので、調べ方のカードに書く。配布物のソフトウェアの一覧（`docs/machine-sources.md`・`scripts/machine-licenses.mjs`）は変えない（パッケージを足さない）。
+**要る。ただし、公開の操作は要らない。** 配布物は、ビルドとテストの前に、機械の中のスクリプト（`guest/`）のハッシュが変わっていれば自動で作り直す（`scripts/build-machine.mjs` の `ensureMachine`）。取得物の保管場所（リリース `machine-sources-1`）は、パッケージを足したときだけ変える。`guest/agent` は機械の配布物に焼き込まれる（`scripts/build-machine.mjs`）。`TRACKED` の変更で、全部の Linux 端末のパックが同じ配布物を使うので、`check:ci` で全件（`file-permission`・`sudo-misconfig`・`leaked-key`・`unverified-update`）を通して、変化の数え方が変わっていないことを確かめる。`help` の文（`guest/help`）は変えない（変えると配布物を作り直すが、`TRACKED` で作り直すので、足すこと自体はできる）。`mv`・`rm`・`cd` は `help` に載らないので、調べ方のカードに書く。配布物のソフトウェアの一覧（`docs/machine-sources.md`・`scripts/machine-licenses.mjs`）は変えない（パッケージを足さない）。
 
 `TRACKED` を変えずに済ませる代案は、公開フォルダを `/srv/www/html` に置くこと（`/srv` はもう `TRACKED` に入っている）。配布物は作り直さずに済むが、実物の既定の場所（`/var/www/html`）とずれる。決めてほしい点に入れた。
 
@@ -150,4 +150,4 @@ Web サーバは、公開フォルダの中にあるファイルを、ファイ�
 2. 「ファイルがそのままアドレスで返る」を、見せられない（通信がない）まま、案内文で補うか。通信の装置を足す案は、5 分の課題には重いので推さない。
 3. `chmod` で読めなくする直し方を、足りない直し方として扱うか（推す。権限は `file-permission` の範囲で、ここでは公開フォルダから外すことを教える）。
 4. パック ID と題（仮：`leftover-backup`「公開フォルダに置きっぱなしの控えを片づける」）。
-5. CWE：`CWE-530`（バックアップファイルの露出）を使う予定。実装の前に番号と名前を確かめる（記憶で書いたので、未確認）。
+5. CWE：`CWE-530`（Exposure of Backup File to an Unauthorized Control Sphere）。MITRE の定義で番号と名前を確かめた。

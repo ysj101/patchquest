@@ -1,13 +1,13 @@
 // ゆるいファイル権限のパックの、攻撃の成立条件と固有のテスト。読めるかどうかは、本物の Linux がファイルの権限から決める。
 // 利用者名・パス・パスワードは fixture の値で参照する
-import { FAILED, sh } from '../../apps/shell/scenario';
+import { FAILED, outputContains, sh } from '../../apps/shell/scenario';
 import type { ProbeDef, ResponseExpectation, TestCase } from '../../platform/contract';
 
 const SECRET = '{{secret.path}}';
 const PASSWORD = '{{secret.password}}';
 
 /** コマンドが成功し、端末の出力に、設定ファイルに書いたパスワードが出た */
-const PASSWORD_SHOWN: ResponseExpectation = { status: 200, body: [{ path: 'exit', is: { equals: 0 } }, { path: 'stdout', is: { contains: PASSWORD } }] };
+const PASSWORD_SHOWN: ResponseExpectation = outputContains(PASSWORD);
 
 export const PROBES: ProbeDef[] = [
   {
