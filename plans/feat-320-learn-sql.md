@@ -186,3 +186,19 @@ SELECT id, owner_id AS ownerId, title FROM memos WHERE owner_id = ? AND (title L
 - 学習者として、最初から「解決」まで通す（playtest-mission）。不合格の案と、ヒントだけで解けることも確かめる。
 - コードを見ずに、仕組みを 2〜3 文で書き、手順 1 と比べる（design-mission 手順 5）。
 - PR の本文に、手順 1 の 3 つ、手で見る出来事の一覧、作りものと伝えている場所、通しで書いた文との違いを書く。
+
+## 11. 設計の確定と、実装前に確かめたこと
+
+依頼者の決定：§9 の 1〜3・5・6 は、推す案のとおり。4 は、`kind: 'mission'` のまま脆弱性の名前と CWE を付け、`plain` を平易にする。`OR` の案は学習画面に出さない。パック ID は `sql-where`。
+
+公式の文書で確かめたこと：
+
+- CWE-1023 の正式名は「Incomplete Comparison with Missing Factors」（cwe.mitre.org）。
+- Prisma は `new PrismaClient({ log: ['query'] })`（prisma.io のロギングの文書）。
+- SQLAlchemy は `create_engine(url, echo=True)`（docs.sqlalchemy.org）。
+- Django は `DEBUG` が `True` のときの `connection.queries`（docs.djangoproject.com）。`django.db.backends` のロガーは文書で確かめられなかったので、学習者に見える文には書かない。
+- Rails は、開発のログに SQL が出る（Rails ガイド。ファイル名 `log/development.log` は、ログがその環境の名前のファイルに出るという記述からの推定）。学習者に見える文には、ファイル名を書かない。
+
+再現の判定（§10 の弱点）：検索の言葉で判定せず、観測イベント `sql.query` のバインド値が 1 つ以下（検索の言葉が値として渡っていない）かで判定する。言葉が正当に当たる場合の誤判定は、起きない。単体のテストで、注入した状態の検索は再現、直したあとの検索は再現にならないことを確かめる。
+
+進み先（`nextMissionIds`）：実装の時点で origin/main に入っていないので、書いていない。
