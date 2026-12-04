@@ -147,8 +147,8 @@ async function page(root: HTMLElement, ctx: ViewContext, id: string): Promise<vo
   const commentItem = (c: { authorName: string; body: string }) => {
     const body = el('span', { className: 'comment-body' });
     renderComment(body, { body: c.body });
-    // 交換点が何を描いたかは、描画後の文字列で確かめる（非表示や HTML 解釈を API の保存内容と区別する）
-    ctx.emit('comment.rendered', { text: body.textContent });
+    // 交換点が何を描いたかは、描画後の文字列（text）と、ブラウザが要素から書き戻した HTML（html）で確かめる
+    ctx.emit('comment.rendered', { text: body.textContent, html: body.innerHTML });
     return el('li', { className: 'comment' }, el('strong', {}, c.authorName), body);
   };
   const count = el('h3', {}, `コメント（${comments.length} 件）`);
