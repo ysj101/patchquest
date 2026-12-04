@@ -1,4 +1,5 @@
 // 進捗ファイルの互換性・検証・保存と復元を確かめる。
+import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyMilestones, type AttemptRecord } from '../../platform/contract';
 import { MAX_PROGRESS_BYTES, PROGRESS_FORMAT, ProgressFormatError, parseProgress } from '../../platform/progress/schema';
@@ -133,68 +134,86 @@ describe('ProgressStore', () => {
   });
 });
 
-/** 更新通知を発火させ、作成する store と版を観察する。 */
-async function openDatabase(oldVersion: number, blocked = false) {
-  const createObjectStore = vi.fn<(name: string, options?: IDBObjectStoreParameters) => void>();
-  const close = vi.fn<() => void>();
-  const database = { createObjectStore, close } as unknown as IDBDatabase;
-  const request = { result: database } as IDBOpenDBRequest;
-  const open = vi.fn(() => {
-    queueMicrotask(() => {
-      if (blocked) {
-        request.onblocked?.call(request, { oldVersion } as IDBVersionChangeEvent);
-        return;
-      }
-      request.onupgradeneeded?.call(request, { oldVersion } as IDBVersionChangeEvent);
-      request.onsuccess?.call(request, new Event('success'));
-    });
-    return request;
+const DB_NAME = 'patchquest';
+
+/** 開いた接続を返す。ほかの接続が閉じずに待たされたら、待ち続けずに失敗させる */
+function opened(request: IDBOpenDBRequest): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('保存領域を開けません'));
+    request.onblocked = () => reject(new Error('ほかの接続が閉じないため、版を上げられません'));
   });
-  const backend = await IndexedDbBackend.open({ open } as unknown as IDBFactory);
-  return { backend, open, createObjectStore, database, close };
 }
 
-afterEach(() => vi.restoreAllMocks());
+/** 版 1 の DB（attempts だけを持つ）を作り、記録を入れて、接続を開いたまま返す */
+function openVersion1(factory: IDBFactory, records: AttemptRecord[] = []): Promise<IDBDatabase> {
+  const request = factory.open(DB_NAME, 1);
+  request.onupgradeneeded = () => {
+    const attempts = request.result.createObjectStore('attempts', { keyPath: 'attemptId' });
+    for (const record of records) attempts.put(record);
+  };
+  return opened(request);
+}
+
+/** 別のタブが版を上げる。開いている接続が閉じなければ失敗する */
+async function upgradeFromOtherTab(factory: IDBFactory): Promise<void> {
+  (await opened(factory.open(DB_NAME, 3))).close();
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('進捗の保存先', () => {
-  it.each([
-    [0, ['attempts', 'profile']],
-    [1, ['profile']],
-  ] as const)('DB の旧版 %s に応じて必要な store を追加する', async (oldVersion, expected) => {
-    const database = await openDatabase(oldVersion);
-    expect(database.open).toHaveBeenCalledWith('patchquest', 2);
-    expect(database.createObjectStore.mock.calls.map(([name]) => name)).toEqual(expected);
+  it('DB がまだなければ、版 2 で attempts と profile の store を作る', async () => {
+    const factory = new IDBFactory();
+    await IndexedDbBackend.open(factory);
+    const database = await opened(factory.open(DB_NAME));
+    expect(database.version).toBe(2);
+    expect([...database.objectStoreNames]).toEqual(['attempts', 'profile']);
+  });
+
+  it('DB が版 1 なら、profile の store だけを足し、保存済みの記録を残す', async () => {
+    const factory = new IDBFactory();
+    (await openVersion1(factory, [attempt('版1の記録')])).close();
+    const backend = await IndexedDbBackend.open(factory);
+    const database = await opened(factory.open(DB_NAME));
+    expect(database.version).toBe(2);
+    expect([...database.objectStoreNames]).toEqual(['attempts', 'profile']);
+    expect(await backend.getAll()).toEqual([attempt('版1の記録')]);
+    expect(await backend.getProfile()).toEqual({});
   });
 
   it('別タブが DB 更新を妨げる場合は理由付きで拒否し、メモリで続ける', async () => {
-    const failure: unknown = await openDatabase(1, true).catch((error: unknown) => error);
+    const factory = new IDBFactory();
+    vi.stubGlobal('indexedDB', factory);
+    const otherTab = await openVersion1(factory);
     const message = 'ほかのタブで PatchQuest が開いているため、保存領域を更新できません。ほかのタブを閉じてから再読み込みしてください';
-    expect(failure).toEqual(new Error(message));
-    vi.spyOn(IndexedDbBackend, 'open').mockRejectedValue(failure);
     const store = await ProgressStore.open();
     expect(store.unavailableReason).toBe(`ブラウザに保存できません（${message}）`);
     await store.save(attempt('メモリ継続'));
     expect(await store.list()).toEqual([attempt('メモリ継続')]);
+    // 妨げがなくなってから開いた接続を持ち続けると、次に版を上げるタブを妨げる
+    otherTab.close();
+    await upgradeFromOtherTab(factory);
   });
 
   it('開いた DB は別タブから版変更を求められたら接続を閉じる', async () => {
-    const { database, close } = await openDatabase(1);
-    expect(database.onversionchange).toBeTypeOf('function');
-    database.onversionchange?.call(database, { oldVersion: 2, newVersion: 3 } as IDBVersionChangeEvent);
-    expect(close).toHaveBeenCalledOnce();
+    const factory = new IDBFactory();
+    const backend = await IndexedDbBackend.open(factory);
+    await upgradeFromOtherTab(factory);
+    expect(() => backend.getAll()).toThrow(expect.objectContaining({ name: 'InvalidStateError' }));
   });
 
   it('接続を閉じた後の同期例外でもメモリに切り替えて保存を続ける', async () => {
-    const { backend, database } = await openDatabase(1);
-    vi.spyOn(IndexedDbBackend, 'open').mockResolvedValue(backend);
-    const fail = () => { throw new Error('保存領域の接続は閉じています'); };
-    vi.spyOn(backend, 'put').mockImplementation(fail);
-    vi.spyOn(backend, 'getAll').mockImplementation(fail);
-    vi.spyOn(backend, 'getProfile').mockImplementation(fail);
+    const factory = new IDBFactory();
+    vi.stubGlobal('indexedDB', factory);
     const store = await ProgressStore.open();
-    database.onversionchange?.call(database, { oldVersion: 2, newVersion: 3 } as IDBVersionChangeEvent);
+    expect(store.unavailableReason).toBeNull();
+    await upgradeFromOtherTab(factory);
     await store.save(attempt('接続終了後'));
-    expect(store.unavailableReason).toBe('ブラウザに保存できなくなりました（保存領域の接続は閉じています）');
+    expect(store.unavailableReason).toMatch(/^ブラウザに保存できなくなりました（.+）$/);
     expect(await store.list()).toEqual([attempt('接続終了後')]);
   });
 
@@ -220,11 +239,9 @@ describe('進捗の保存先', () => {
   });
 
   it('profile の保存が失敗したら記録を引き継ぎ、メモリで取り込みを完了する', async () => {
-    const { backend } = await openDatabase(1);
+    const backend = await IndexedDbBackend.open(new IDBFactory());
+    await backend.put([attempt('保持')]);
     vi.spyOn(IndexedDbBackend, 'open').mockResolvedValue(backend);
-    vi.spyOn(backend, 'getAll').mockResolvedValue([attempt('保持')]);
-    vi.spyOn(backend, 'getProfile').mockResolvedValue({});
-    vi.spyOn(backend, 'put').mockResolvedValue();
     vi.spyOn(backend, 'putProfile').mockRejectedValue(new Error('保存不可'));
     const store = await ProgressStore.open();
     const source = progressJson({ attempts: [attempt('追加')] });
