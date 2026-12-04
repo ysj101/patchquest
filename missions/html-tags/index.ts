@@ -1,10 +1,10 @@
 // 短い課題「書いた文字が、タグとして読まれる」（出力の不適切なエンコードまたはエスケープ、CWE-116）。
-// 共有ページのコメントを HTML として読むと、書いた文字が太字・リンク・見えない部品になる事故を題材に、
+// 共有ページのコメントを HTML として読むと、書いた文字が太字・取り消し線・属性つきの部品になる事故を題材に、
 // ブラウザが文字をタグとして読むことと、利用者が書いた文字は文字として出すことを学ぶ。スクリプトは扱わない（それは stored-xss）
 import type { MissionPack, MutationRecipeDef } from '../../platform/contract';
 import { IMPLEMENTATIONS } from './implementations';
 import { APPROACH, DEBRIEF, HINTS, SOLUTION, TRANSFER_CHECK } from './learning';
-import { BOLD_SENTENCE, CASES, LINK_SENTENCE, PATH_SENTENCE, PROBES, TARGET_CASES, UNCLOSED_SENTENCE } from './tests';
+import { ATTRIBUTE_SENTENCE, BOLD_SENTENCE, CASES, PROBES, STRIKE_SENTENCE, TARGET_CASES, UNCLOSED_SENTENCE } from './tests';
 
 const HOOKS = [{ id: 'comment.render', contract: 1 }];
 /** 観測イベント comment.rendered に、ブラウザが書き戻した HTML（html）が入る版から対応する */
@@ -49,7 +49,7 @@ export const htmlTagsPack: MissionPack = {
     story: {
       requester: { name: 'alice さん', role: '共有ページの利用者' },
       incident:
-        '利用者の alice さんから問い合わせがありました。「共有ページに書いたコメントが、書いたとおりに出ません。太字になったり、文字が消えたりします。書いた文字は保存されているはずなのに、なぜでしょうか」',
+        '利用者の alice さんから問い合わせがありました。「共有ページに書いたコメントが、書いたとおりに出ません。太字になったり、線が引かれたりします。書いた文字は保存されているはずなのに、なぜでしょうか」',
       goal: 'コメントは、書いたとおりの文字で表示します。タグのように見える文字も、そのまま読めます。',
       protectedAssets: ['コメントに書いた文字が、書いたとおりに表示されること'],
       normalUse: ['日本語・記号・角括弧のコメントが、文字として読める'],
@@ -77,12 +77,12 @@ export const htmlTagsPack: MissionPack = {
             name: 'body',
             label: '投稿するコメント',
             input: 'select',
-            help: '4 つとも、タグを含む文です。`<b>` は太字、`<a href="…">` はリンク、`<path>` は HTML にない名前のタグです。',
+            help: '4 つとも、タグを含む文です。<b> は太字、<s> は取り消し線、<span title="…"> は、マウスを重ねると title の文字が出る部分です。',
             options: [
               { value: BOLD_SENTENCE, label: '太字になる文（<b> と </b>）' },
               { value: UNCLOSED_SENTENCE, label: '閉じ忘れの文（<b> だけ）' },
-              { value: LINK_SENTENCE, label: 'リンクになる文（<a href>）' },
-              { value: PATH_SENTENCE, label: '文字が消える文（<path>）' },
+              { value: ATTRIBUTE_SENTENCE, label: '属性のある文（<span title>）' },
+              { value: STRIKE_SENTENCE, label: '線が引かれる文（<s>）' },
             ],
           },
         ],
@@ -93,7 +93,7 @@ export const htmlTagsPack: MissionPack = {
       {
         id: 'text-content',
         label: 'コメントを文字として表示する',
-        description: 'コメントを textContent で出します。`<` は `&lt;` として HTML に入り、書いた文字のまま表示されます。',
+        description: 'コメントを textContent で出します。< は &lt; として HTML に入り、書いた文字のまま表示されます。',
         apply: [{ hook: 'comment.render', implementation: 'memo/comment-text' }],
         referenceDiff: { file: HOOK_FILE, language: 'ts', before: RENDER_HTML, after: renderSource('  el.textContent = comment.body;') },
         expected: 'secure',
@@ -101,7 +101,7 @@ export const htmlTagsPack: MissionPack = {
       {
         id: 'strip-bold',
         label: '<b> と </b> だけを消してから表示する',
-        description: '`<b>` と `</b>` を取り除いてから、残りを HTML として読みます。ほかのタグはそのままです。',
+        description: '<b> と </b> を取り除いてから、残りを HTML として読みます。ほかのタグはそのままです。',
         apply: [{ hook: 'comment.render', implementation: 'html-tags/strip-bold' }],
         referenceDiff: {
           file: HOOK_FILE,
@@ -109,13 +109,13 @@ export const htmlTagsPack: MissionPack = {
           before: RENDER_HTML,
           after: renderSource("  el.innerHTML = comment.body.replace(/<\\/?b>/gi, '');"),
         },
-        whyItFails: '<b> を消しても、<a> や <path> のような別のタグは、まだタグとして読まれました。',
+        whyItFails: '<b> を消しても、<s> や <span> のような別のタグは、まだタグとして読まれました。',
         expected: 'insufficient',
       },
       {
         id: 'strip-angle-brackets',
         label: '<…> に見える部分を全部消してから表示する',
-        description: '`<` から `>` までを取り除いてから、残りを HTML として読みます。',
+        description: '< から > までを取り除いてから、残りを HTML として読みます。',
         apply: [{ hook: 'comment.render', implementation: 'html-tags/strip-angle-brackets' }],
         referenceDiff: {
           file: HOOK_FILE,
@@ -123,7 +123,7 @@ export const htmlTagsPack: MissionPack = {
           before: RENDER_HTML,
           after: renderSource("  el.innerHTML = comment.body.replace(/<[^<>]*>/g, '');"),
         },
-        whyItFails: '<…> に見える部分を消したので、書いた <path> や <100> などの文字が読めなくなりました。',
+        whyItFails: '<…> に見える部分を消したので、書いた <s> や <100> などの文字が読めなくなりました。',
         expected: 'breaks-normal',
       },
     ],

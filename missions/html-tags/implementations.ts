@@ -14,7 +14,7 @@ const stripBold: RenderComment = (el, comment) => {
   el.innerHTML = comment.body.replace(/<\/?b>/gi, '');
 };
 
-/** 対策（正常系が壊れる）。<…> に見える部分を全部消してから表示する。書いた <path> や <100> の文字も消える */
+/** 対策（正常系が壊れる）。<…> に見える部分を全部消してから表示する。書いた <s> や <100> の文字も消える */
 const stripAngleBrackets: RenderComment = (el, comment) => {
   el.innerHTML = comment.body.replace(/<[^<>]*>/g, '');
 };

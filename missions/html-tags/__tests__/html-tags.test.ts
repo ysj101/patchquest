@@ -6,7 +6,7 @@ import { RENDER_COMMENT } from '../../../apps/memo/hook-points';
 import type { CommentSlot } from '../../../apps/memo/hooks';
 import type { Exchange } from '../../../platform/contract';
 import { detectReproduction } from '../../../platform/evaluator/evaluator';
-import { BOLD_SENTENCE, LINK_SENTENCE, PATH_SENTENCE, PLAIN_COMMENT, UNCLOSED_SENTENCE } from '../tests';
+import { ATTRIBUTE_SENTENCE, BOLD_SENTENCE, PLAIN_COMMENT, STRIKE_SENTENCE, UNCLOSED_SENTENCE } from '../tests';
 
 const { manifest } = htmlTagsPack;
 
@@ -44,7 +44,7 @@ describe('コメント描画の実装', () => {
     expect(el.html).toBe(BOLD_SENTENCE);
   });
 
-  it('<b> と </b> だけを消す実装は、リンクと <path> のタグを残す', () => {
+  it('<b> と </b> だけを消す実装は、<span> と <s> のタグを残す', () => {
     const run = (body: string) => {
       const el = slot();
       render('html-tags/strip-bold')(el, { body });
@@ -52,17 +52,17 @@ describe('コメント描画の実装', () => {
     };
     expect(run(BOLD_SENTENCE)).toBe('明日の会議は10時からです');
     expect(run(UNCLOSED_SENTENCE)).toBe('至急：13時までに返信してください');
-    expect(run(LINK_SENTENCE)).toBe(LINK_SENTENCE);
-    expect(run(PATH_SENTENCE)).toBe(PATH_SENTENCE);
+    expect(run(ATTRIBUTE_SENTENCE)).toBe(ATTRIBUTE_SENTENCE);
+    expect(run(STRIKE_SENTENCE)).toBe(STRIKE_SENTENCE);
   });
 
-  it('<…> に見える部分を全部消す実装は、書いた <path> や <100> の文字も消す', () => {
+  it('<…> に見える部分を全部消す実装は、書いた <s> や <100> の文字も消す', () => {
     const run = (body: string) => {
       const el = slot();
       render('html-tags/strip-angle-brackets')(el, { body });
       return el.html;
     };
-    expect(run(PATH_SENTENCE)).toBe('ログは  に保存されます');
+    expect(run(STRIKE_SENTENCE)).toBe('会議室はA棟B棟に変わりました');
     expect(run(PLAIN_COMMENT)).toBe('価格は  円 & "税込"');
   });
 });
@@ -78,7 +78,7 @@ describe('パックの形', () => {
   it('投稿の選択肢は、スクリプトを含まない 4 文だけで、記録した文と同じ', () => {
     const [action] = manifest.actions;
     const values = action?.fields[0]?.options?.map((option) => option.value) ?? [];
-    expect(values).toEqual([BOLD_SENTENCE, UNCLOSED_SENTENCE, LINK_SENTENCE, PATH_SENTENCE]);
+    expect(values).toEqual([BOLD_SENTENCE, UNCLOSED_SENTENCE, ATTRIBUTE_SENTENCE, STRIKE_SENTENCE]);
     expect(values.join('')).not.toMatch(/script|onerror|pqMarker/i);
   });
 });
@@ -93,7 +93,7 @@ describe('再現の判定', () => {
   });
 
   it('ブラウザが組み立てた HTML にタグが入っていれば、だれが開いても再現とみなす', () => {
-    expect(detectReproduction(rendered('ログは <path> に保存されます</path>'), manifest.probes, {})).toBe('tag-read-as-html');
+    expect(detectReproduction(rendered('<b>10時</b>'), manifest.probes, {})).toBe('tag-read-as-html');
   });
 
   it('タグが入っていない表示や、投稿だけのリクエストは再現にしない', () => {
@@ -102,8 +102,8 @@ describe('再現の判定', () => {
       runId: 'r1',
       actor: 'bob',
       kind: 'request',
-      request: { method: 'POST', path: '/api/pages/1/comments', body: { body: PATH_SENTENCE } },
-      response: { status: 201, body: { comment: { body: PATH_SENTENCE } } },
+      request: { method: 'POST', path: '/api/pages/1/comments', body: { body: BOLD_SENTENCE } },
+      response: { status: 201, body: { comment: { body: BOLD_SENTENCE } } },
       events: [],
     };
     expect(detectReproduction(posted, manifest.probes, {})).toBeNull();

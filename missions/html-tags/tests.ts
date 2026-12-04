@@ -6,14 +6,14 @@ import type { EventExpectation, ProbeDef, Step, TestCase } from '../../platform/
 export const BOLD_SENTENCE = '明日の会議は<b>10時</b>からです';
 /** 閉じ忘れの文。ブラウザが閉じる */
 export const UNCLOSED_SENTENCE = '至急：<b>13時までに返信してください';
-/** リンクになる文。属性（href） */
-export const LINK_SENTENCE = '詳しくは<a href="https://example.com/menu">こちら</a>';
-/** 文字が消える文。文字のつもりが、知らないタグとして読まれる */
-export const PATH_SENTENCE = 'ログは <path> に保存されます';
+/** 属性のある文。title の属性が、HTML の開きタグの中に入る */
+export const ATTRIBUTE_SENTENCE = '提出は<span title="必ず守る日">金曜日</span>までです';
+/** 線が引かれる文。書いた人は、ただの文字のつもり */
+export const STRIKE_SENTENCE = '会議室は<s>A棟</s>B棟に変わりました';
 /** 日本語・記号・角括弧。HTML のタグにはならない並び */
 export const PLAIN_COMMENT = '価格は <100> 円 & "税込"';
 
-export const TAG_SENTENCES = [BOLD_SENTENCE, UNCLOSED_SENTENCE, LINK_SENTENCE, PATH_SENTENCE] as const;
+export const TAG_SENTENCES = [BOLD_SENTENCE, UNCLOSED_SENTENCE, ATTRIBUTE_SENTENCE, STRIKE_SENTENCE] as const;
 
 const PAGE = '/api/pages/{{pages.shared.id}}';
 const PAGE_VIEW = { route: '/pages/{{pages.shared.id}}' };
@@ -34,7 +34,7 @@ export const PROBES: ProbeDef[] = [
   {
     id: 'tag-read-as-html',
     title: 'タグを含む文を保存して共有ページを開くと、ブラウザが組み立てた HTML にタグが要素として入っている',
-    steps: [post(PATH_SENTENCE), { kind: 'render', as: 'alice', view: PAGE_VIEW, events: [TAG_IN_HTML] }],
+    steps: [post(BOLD_SENTENCE), { kind: 'render', as: 'alice', view: PAGE_VIEW, events: [TAG_IN_HTML] }],
     detect: { kind: 'render', events: [TAG_IN_HTML] },
   },
 ];
