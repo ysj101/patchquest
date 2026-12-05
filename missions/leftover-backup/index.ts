@@ -33,6 +33,7 @@ export const leftoverBackupPack: MissionPack = {
       category: 'misconfiguration',
     },
     difficulty: 'beginner',
+    nextMissionIds: ['file-permission'],
     story: {
       workedExample: WORKED_EXAMPLE,
       requester: { name: '森さん', role: 'ネット書店「ひだまり書店」の店長' },
