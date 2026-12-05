@@ -57,6 +57,7 @@ export const sqlWherePack: MissionPack = {
       protectedAssets: ['検索の言葉に合うメモだけが返ること'],
       normalUse: ['言葉で、自分のメモを探せる', '本文にだけある言葉でも、探せる'],
     },
+    nextMissionIds: ['sqli'],
     approach: APPROACH,
     repairGuide: REPAIR_GUIDE,
     fixtures: { generator: 'memo.default', variants: [{ id: 'default', label: '標準', recipe: RECIPE.id }] },
