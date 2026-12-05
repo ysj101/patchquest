@@ -12,13 +12,14 @@ import { provision, reset } from './provision';
 import { repoAddition } from './repo';
 import { secretAddition } from './secret';
 import { handle } from './server';
+import { siteAddition } from './site';
 import { updateAddition } from './update';
 
 export const linuxApp: AppModule = {
   descriptor: {
     id: 'linux',
-    version: '1.9.0',
-    features: ['terminal', 'sudo', 'update', 'git', 'secret-file'],
+    version: '1.10.0',
+    features: ['terminal', 'sudo', 'update', 'git', 'secret-file', 'site'],
     users: [...ACTORS],
     entryRoute: '/terminal',
     hooks: HOOKS,
@@ -28,11 +29,13 @@ export const linuxApp: AppModule = {
   // linux.update は、同じ機械に更新の取り込み（置き場・ハッシュの一覧・取り込むプログラム）を足したもの
   // linux.repo は、同じ機械に git のリポジトリとデプロイ用の鍵（デプロイ用の利用者・ログインを許す鍵の一覧）を足したもの
   // linux.secret は、同じ機械の管理者のホームに、パスワードを書いた設定ファイル（~/.my.cnf）を足したもの
+  // linux.site は、同じ機械に、Web サーバの公開フォルダ（/var/www/html）と公開しているページを足したもの
   fixtures: {
     'linux.default': machineFixture(LINUX_PROVISION_SUDOERS),
     'linux.update': machineFixture(LINUX_PROVISION_SUDOERS, updateAddition),
     'linux.repo': machineFixture(LINUX_PROVISION_SUDOERS, repoAddition),
     'linux.secret': machineFixture(LINUX_PROVISION_SUDOERS, secretAddition),
+    'linux.site': machineFixture(LINUX_PROVISION_SUDOERS, siteAddition),
   },
   implementations: BASELINE,
   // 擬似シェルと同じテストが、本物の Linux でも通る

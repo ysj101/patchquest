@@ -34,7 +34,7 @@ SCREEN_DIR=tmp/pq-screen
 # 返す出力の上限（バイト）
 OUT_MAX=32768
 # 変わったかどうかを確かめる場所（/ からの相対パス）。ここにないもの（/tmp や /run など）の変化は、機械の状態の変化として数えない
-TRACKED="etc home root usr/local opt srv var/log"
+TRACKED="etc home root usr/local opt srv var/log var/www"
 
 payload() { if [ "$1" = - ]; then : > "$Q/request"; else printf %s "$1" | base64 -d > "$Q/request"; fi; }
 

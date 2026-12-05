@@ -8,6 +8,7 @@ import { cspPack } from '../missions/csp';
 import { errorLeakPack } from '../missions/error-leak';
 import { filePermissionPack } from '../missions/file-permission';
 import { htmlTagsPack } from '../missions/html-tags';
+import { leftoverBackupPack } from '../missions/leftover-backup';
 import { idorPack } from '../missions/idor';
 import { massAssignmentPack } from '../missions/mass-assignment';
 import { leakedKeyPack } from '../missions/leaked-key';
@@ -51,5 +52,6 @@ export const catalog: Catalog = {
     filePermissionPack,
     sqlWherePack,
     htmlTagsPack,
+    leftoverBackupPack,
   ],
 };
