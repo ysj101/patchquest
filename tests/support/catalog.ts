@@ -12,6 +12,7 @@ import { openRedirectVerification } from '../../missions/open-redirect/__tests__
 import { postmessageOriginVerification } from '../../missions/postmessage-origin/__tests__/verification';
 import { jwtSignatureVerification } from '../../missions/jwt-signature/__tests__/verification';
 import { redosVerification } from '../../missions/redos/__tests__/verification';
+import { sqlWhereVerification } from '../../missions/sql-where/__tests__/verification';
 import { sudoMisconfigVerification } from '../../missions/sudo-misconfig/__tests__/verification';
 import { unverifiedUpdateVerification } from '../../missions/unverified-update/__tests__/verification';
 import { xxeVerification } from '../../missions/xxe/__tests__/verification';
@@ -41,6 +42,7 @@ const verifications: PackVerificationData[] = [
   openRedirectVerification,
   massAssignmentVerification,
   filePermissionVerification,
+  sqlWhereVerification,
   shellTestVerification,
 ];
 
