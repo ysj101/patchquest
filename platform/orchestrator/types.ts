@@ -18,9 +18,9 @@ export function compatibleApp<A extends CatalogApp>(apps: readonly A[], pack: Mi
   return apps.find((app) => app.descriptor.id === appId && satisfies(app.descriptor.version, versions));
 }
 
-/** パックを教材アプリの契約（フック・機能・利用者・共通テスト・基準実装）に照らして検証する */
-export function validateForApp(pack: MissionPack, app: CatalogApp): string[] {
-  return validatePack(pack, { app: app.descriptor, appTestIds: app.tests.map((test) => test.id), sharedImplementations: app.implementations });
+/** パックを教材アプリの契約（フック・機能・利用者・共通テスト・基準実装）と、カタログの課題 ID（進み先）に照らして検証する */
+export function validateForApp(pack: MissionPack, app: CatalogApp, missionIds?: readonly string[]): string[] {
+  return validatePack(pack, { app: app.descriptor, appTestIds: app.tests.map((test) => test.id), sharedImplementations: app.implementations, missionIds });
 }
 
 export type PreflightStep = 'compatibility' | 'baseline' | 'inject' | 'prepare';

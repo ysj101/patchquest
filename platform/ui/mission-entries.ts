@@ -2,13 +2,14 @@
 import { catalog } from '@catalog';
 import { satisfies, type AttemptRecord, type MissionPack } from '../contract';
 import type { MissionFilter } from './effect-settings';
+import { hiddenBy } from './mission-visibility';
 import { hasCompleted, type MissionEntry } from './mission-table';
 
 const appVersionOf = (appId: string) => catalog.apps.find((app) => app.descriptor.id === appId)?.descriptor.version ?? '';
 
 /** 画面に出す課題。ベータ版は showBeta、応用は showAdvanced のときだけ含める。隠した課題の記録は消さない */
 export const visiblePacks = (filter: MissionFilter): MissionPack[] =>
-  catalog.packs.filter((pack) => (filter.showBeta || pack.manifest.release !== 'beta') && (filter.showAdvanced || pack.manifest.difficulty !== 'advanced'));
+  catalog.packs.filter((pack) => hiddenBy(pack.manifest, filter).length === 0);
 
 /** 一覧に出す課題と、その表示状態。URL から課題を開くときもここから探すので、隠した課題は URL でも開けない */
 export function missionEntries(records: readonly AttemptRecord[], filter: MissionFilter): MissionEntry[] {
