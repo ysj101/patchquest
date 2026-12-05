@@ -18,7 +18,7 @@
 | `import-failure.ts` | XML を解析できなかったときに、利用者へ示す文。libxml2 の英語の文に、よくある原因の説明を日本語で添える |
 | `import-tests.ts` | 取り込みの、アプリ共通のテスト |
 | `tests.ts`・`profile-tests.ts` | アプリ共通のテスト。基準実装ではすべて通る。表示名のテストは `profile-tests.ts` |
-| `view.ts` | 隔離 iframe 内の画面。教材データは textContent で表示する。コメント本文は交換点 `comment.render` が描き、描画後の文字列を `comment.rendered` として記録する |
+| `view.ts` | 隔離 iframe 内の画面。教材データは textContent で表示する。コメント本文は交換点 `comment.render` が描き、描画後の文字列（`text`）と、ブラウザがその場所の要素から書き戻した HTML（`html`）を `comment.rendered` として記録する |
 | `stamp-view.ts` | 「スタンプを送る」画面（`/pages/<ID>/stamps`）と、そこへ iframe で埋め込む 2 つのページ（スタンプの部品・広告）。埋め込むページは別の文書・別のオリジンで動き、画面とは本物の `postMessage` でやり取りする。開いたときは、メモ帳の見出しとメニューを送って、画面の先頭（「← 共有ページへ戻る」）から見せる。スタンプを書き込んだときは、書き込んだ一覧が見えるところまで送る（どちらも、教材アプリの枠の中だけを送る）。経路に `?press=picker`・`?press=ad` を付けると、その枠が開いた直後にメッセージを 1 回送る（自動テスト用） |
 
-観測イベント：`authz.decision`（認可の判断）、`validation.failed`（入力検証の失敗）、`sql.query`（検索のクエリ形・バインド値・返却行の所有者）、`sql.error`（検索クエリの失敗と、表示名の保存の失敗：実行しようとした文・値・SQLite が返したエラーの文）、`comment.rendered`（画面に出たコメントの文字列）、`regex.match`（正規表現の照合：エンジン・パターン・入力・結果・パターンの項目を試した回数・処理の上限。回数は PCRE2 の callout の回数で、後戻りの回数そのものではない）、`token.checked`（トークンを受け付けたか・断ったかと、署名が鍵で計算した値と合うか）、`message.received`（「スタンプを送る」画面に届いたメッセージの中身・送り主の窓・`event.origin`・受け入れたか）、`xml.parse`（取り込みでパーサーに渡したオプション・パーサーが求めた資源の URI・渡したバイト数）、`dom.marker`（画面での実行マーカー）、`app.error`（例外）。
+観測イベント：`authz.decision`（認可の判断）、`validation.failed`（入力検証の失敗）、`sql.query`（検索のクエリ形・バインド値・返却行の所有者）、`sql.error`（検索クエリの失敗と、表示名の保存の失敗：実行しようとした文・値・SQLite が返したエラーの文）、`comment.rendered`（画面に出たコメントの文字列と、ブラウザが組み立てた HTML）、`regex.match`（正規表現の照合：エンジン・パターン・入力・結果・パターンの項目を試した回数・処理の上限。回数は PCRE2 の callout の回数で、後戻りの回数そのものではない）、`token.checked`（トークンを受け付けたか・断ったかと、署名が鍵で計算した値と合うか）、`message.received`（「スタンプを送る」画面に届いたメッセージの中身・送り主の窓・`event.origin`・受け入れたか）、`xml.parse`（取り込みでパーサーに渡したオプション・パーサーが求めた資源の URI・渡したバイト数）、`dom.marker`（画面での実行マーカー）、`app.error`（例外）。

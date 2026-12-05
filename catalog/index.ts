@@ -7,6 +7,7 @@ import { linuxApp } from '../apps/shell/linux';
 import { cspPack } from '../missions/csp';
 import { errorLeakPack } from '../missions/error-leak';
 import { filePermissionPack } from '../missions/file-permission';
+import { htmlTagsPack } from '../missions/html-tags';
 import { leftoverBackupPack } from '../missions/leftover-backup';
 import { idorPack } from '../missions/idor';
 import { massAssignmentPack } from '../missions/mass-assignment';
@@ -18,6 +19,7 @@ import { postmessageOriginPack } from '../missions/postmessage-origin';
 import { redosPack } from '../missions/redos';
 import { storedXssPack } from '../missions/stored-xss';
 import { sqliPack } from '../missions/sqli';
+import { sqlWherePack } from '../missions/sql-where';
 import { sudoMisconfigPack } from '../missions/sudo-misconfig';
 import { unverifiedUpdatePack } from '../missions/unverified-update';
 import { xxePack } from '../missions/xxe';
@@ -48,6 +50,8 @@ export const catalog: Catalog = {
     openRedirectPack,
     massAssignmentPack,
     filePermissionPack,
+    sqlWherePack,
+    htmlTagsPack,
     leftoverBackupPack,
   ],
 };

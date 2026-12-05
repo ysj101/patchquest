@@ -89,6 +89,14 @@ function describeRegexMatch(data: ObservedEvent['data']): string | null {
   ].join('\n');
 }
 
+/** 画面に出たコメント。1 行目は画面の文字、2 行目（html があるとき）は、ブラウザがその場所の要素から書き戻した HTML */
+function describeRenderedComment(data: ObservedEvent['data']): string | null {
+  if (typeof data.text !== 'string') return null;
+  const lines = [`${EVENT_LABELS['comment.rendered']}：${data.text}`];
+  if (typeof data.html === 'string') lines.push(`ブラウザが組み立てた HTML：${data.html}`);
+  return lines.join('\n');
+}
+
 export function describeEvent(event: ObservedEvent): string | null {
   const d = event.data;
   switch (event.type) {
@@ -101,8 +109,7 @@ export function describeEvent(event: ObservedEvent): string | null {
     case 'validation.failed':
       return `${EVENT_LABELS['validation.failed']}：${String(d.message)}`;
     case 'comment.rendered': {
-      const text = d.text;
-      return typeof text === 'string' ? `${EVENT_LABELS['comment.rendered']}：${text}` : null;
+      return describeRenderedComment(d);
     }
     case 'regex.match':
       return describeRegexMatch(d);
