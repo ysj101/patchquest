@@ -79,6 +79,14 @@ describe('観測イベントの説明', () => {
     expect(describeEvent({ type: 'comment.rendered', data: { text: '価格は <100> 円' } })).toBe('画面に出たコメント：価格は <100> 円');
   });
 
+  it('書き戻した HTML があるときは、画面の文字の下の行に出す', () => {
+    expect(describeEvent({ type: 'comment.rendered', data: { text: '10時', html: '<b>10時</b>' } })).toBe('画面に出たコメント：10時\nブラウザが組み立てた HTML：<b>10時</b>');
+  });
+
+  it('画面の文字がないコメントの記録は説明しない', () => {
+    expect(describeEvent({ type: 'comment.rendered', data: { html: '<b>10時</b>' } })).toBeNull();
+  });
+
   it('知らない種類は説明しない', () => {
     expect(describeEvent({ type: 'unknown', data: {} })).toBeNull();
   });
