@@ -28,6 +28,8 @@ export interface ValidationContext {
   appTestIds?: readonly string[];
   /** アプリの基準実装など、パック外で登録済みの実装 */
   sharedImplementations?: ImplementationRegistry;
+  /** カタログにある課題 ID。与えると、nextMissionIds の ID がカタログにあるかも確かめる */
+  missionIds?: readonly string[];
 }
 
 const PACK_ID = /^[a-z][a-z0-9-]*$/;
@@ -75,6 +77,7 @@ export function validatePack(pack: MissionPack, ctx: ValidationContext = {}): st
   const features = c.texts('prerequisites.features', c.obj('prerequisites', m.prerequisites).features);
   if (app) features.forEach((f, i) => !app.features.includes(f) && c.fail(`prerequisites.features[${i}]`, `アプリに機能「${f}」がありません`));
   c.texts('conflicts', m.conflicts);
+  if (m.nextMissionIds !== undefined) checkNextMissionIds(c, m.id, m.nextMissionIds, ctx.missionIds);
 
   // 交換するフック
   const hookContracts = new Map<unknown, unknown>();
@@ -267,6 +270,17 @@ function checkWhyItFails(checker: Checker, at: string, defense: Obj): void {
   if (expected === 'secure' && defense.whyItFails !== undefined) {
     checker.fail(`${at}.whyItFails`, "expected が 'secure' の対策に whyItFails は書けません");
   }
+}
+
+function checkNextMissionIds(checker: Checker, ownId: unknown, value: unknown, missionIds: readonly string[] | undefined): void {
+  const ids = checker.texts('nextMissionIds', value, true);
+  ids.forEach((id, i) => {
+    const at = `nextMissionIds[${i}]`;
+    if (id === '') return;
+    if (id === ownId) checker.fail(at, '自分自身は進み先にできません');
+    else if (ids.indexOf(id) !== i) checker.fail(at, `「${id}」が重複しています`);
+    else if (missionIds && !missionIds.includes(id)) checker.fail(at, `カタログにない課題「${id}」を参照しています`);
+  });
 }
 
 function checkWorkedExample(checker: Checker, value: unknown): void {

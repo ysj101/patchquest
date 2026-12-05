@@ -11,11 +11,11 @@ describe('同梱カタログ', () => {
   it.each(catalog.packs)('$manifest.id は契約の検証に合格する', (pack) => {
     const app = compatibleApp(catalog.apps, pack);
     expect(app, '対応する版の教材アプリ').toBeDefined();
-    expect(validateForApp(pack, app!)).toEqual([]);
+    expect(validateForApp(pack, app!, catalog.packs.map((candidate) => candidate.manifest.id))).toEqual([]);
   });
 
   it('課題 ID・アプリ ID は互いに重ならず（実装 ID の名前空間になる）、課題 ID は missions/ のディレクトリ名と一致する', () => {
-    const packIds = catalog.packs.map((p) => p.manifest.id);
+    const packIds = catalog.packs.map((candidate) => candidate.manifest.id);
     const ids = [...packIds, ...catalog.apps.map((a) => a.descriptor.id)];
     expect(new Set(ids).size).toBe(ids.length);
     expect(packIds.filter((id) => !existsSync(`missions/${id}/index.ts`))).toEqual([]);

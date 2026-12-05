@@ -16,7 +16,7 @@ function compatibility({ current, deps }: Context): string {
   const { attempt, pack } = snapshot;
   const { appId, versions } = pack.manifest.appCompatibility;
   if (!app) throw new Blocked({ kind: 'incompatible', message: `対応する教材アプリ ${appId} ${versions} がありません` });
-  const errors = validateForApp(pack, app);
+  const errors = validateForApp(pack, app, deps.packs.map((candidate) => candidate.manifest.id));
   const missing = pack.manifest.runtime.capabilities.filter((capability) => !deps.exercise.capabilities.includes(capability));
   if (missing.length) errors.push(`実行環境に必要な機能がありません: ${missing.join(', ')}`);
   if (!attempt.recipeId) errors.push('開始条件（バリエーション）に対応するレシピがありません');
