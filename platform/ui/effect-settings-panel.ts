@@ -3,7 +3,7 @@ import { bindReason } from './browser-effects';
 import { radioOption, showDialog } from './components';
 import { h } from './dom';
 import type { EffectSettings, EffectSettingsStore } from './effect-settings';
-import { ADVANCED_NOTE, BETA_NOTE } from './labels';
+import { ADVANCED_NOTE, BETA_NOTE, SHOW_ADVANCED_LABEL, SHOW_BETA_LABEL } from './labels';
 import type { ProgressToolActions } from './progress-actions';
 
 /** 進捗の書き出し・読み込み・削除。保存先の注記はここだけに置く */
@@ -56,8 +56,8 @@ export function openSettings(store: EffectSettingsStore, progress: ProgressToolA
       ...([['system', 'OS の設定に従う'], ['on', 'オン'], ['off', 'オフ']] as const).map(([value, label]) =>
         radioOption({ name: 'effect-motion', value, checked: settings.motion === value, className: 'effect-option', autoFocus: value === 'system', onChange: () => update({ motion: value }) }, label))),
     h('fieldset', {}, h('legend', {}, '効果音'), h('label', { class: 'effect-option' }, sound, '効果音を鳴らす'), h('label', {}, '音量', volume)),
-    h('fieldset', {}, h('legend', {}, '課題'), h('label', { class: 'effect-option' }, showBeta, 'ベータ版の課題を表示する'), h('p', { class: 'note' }, BETA_NOTE),
-      h('label', { class: 'effect-option' }, showAdvanced, '応用の課題を表示する'), h('p', { class: 'note' }, ADVANCED_NOTE)),
+    h('fieldset', {}, h('legend', {}, '課題'), h('label', { class: 'effect-option' }, showBeta, SHOW_BETA_LABEL), h('p', { class: 'note' }, BETA_NOTE),
+      h('label', { class: 'effect-option' }, showAdvanced, SHOW_ADVANCED_LABEL), h('p', { class: 'note' }, ADVANCED_NOTE)),
     warning,
     h('button', { type: 'button', class: 'button', on: { click: () => dialog.close() } }, '閉じる'),
   );

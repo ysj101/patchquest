@@ -538,7 +538,7 @@
       "count": 1
     },
     "id-length": {
-      "count": 3
+      "count": 2
     }
   },
   "tests/unit/check-boundaries.test.ts": {

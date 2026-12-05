@@ -58,6 +58,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       const correct = orchestrator.answerTransfer(answers);
       say(correct ? '「理解」達成です' : 'まだ正解していない問題があります');
     },
+    nextMissionsContext: () => ({ filter: missionFilter(), records: others }),
   });
   const exerciseView = new ExerciseView(
     {
@@ -99,7 +100,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
     exercise,
   });
 
-  let screen: Screen = 'list';
   const address = new AddressBar((route) => void openRoute(route));
   fill(
     root,
@@ -120,7 +120,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   );
   fill(main, guide.element, listView, recordsView, preflightView.element, exerciseView.element);
 
-  let others: AttemptRecord[] = [], briefingAttemptId: string | null = null;
+  let screen: Screen = 'list', others: AttemptRecord[] = [], briefingAttemptId: string | null = null;
   function show(next: Screen): void {
     screen = nextScreen(screen, next);
     const snapshot = orchestrator.snapshot;
@@ -351,7 +351,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const progress = progressActions({ store, view: document.body, guide, refresh, announce: say });
 
   // 設定でベータ版・応用の表示を切り替えたら、開いている一覧・記録ページをすぐ描き直す。演習の途中では止めず、次に一覧へ戻ったときに反映する
-  onMissionFilterChange(effects, () => void (screen === 'list' || screen === 'records' ? refresh() : undefined));
+  onMissionFilterChange(effects, () => (screen === 'list' || screen === 'records' ? void refresh() : debrief.refresh()));
 
   await openRoute(address.read());
 }

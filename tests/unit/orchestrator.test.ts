@@ -113,6 +113,15 @@ describe('Orchestrator', () => {
     expect(exercise.prepared).toBe(0);
   });
 
+  it('カタログにない課題を進み先に書いたパックは開始しない', async () => {
+    const dangling = withManifest((manifest) => (manifest.nextMissionIds = ['no-such-mission']));
+    const { orchestrator, exercise } = setup([dangling]);
+    const snapshot = await orchestrator.start('test-pack');
+    expect(snapshot.blocked?.kind).toBe('incompatible');
+    expect(snapshot.blocked?.message).toMatch(/カタログにない課題「no-such-mission」/);
+    expect(exercise.prepared).toBe(0);
+  });
+
   it('注入しても攻撃が成立しないレシピは開始不可にし、部分変更を残さない（A03）', async () => {
     const noop = withManifest((m) => (m.mutationRecipes[0]!.apply = [{ hook: 'note.read', implementation: 'test-app/owner-only' }]));
     const { orchestrator, exercise } = setup([noop]);

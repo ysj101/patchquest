@@ -67,6 +67,8 @@ export interface MissionManifest {
   hooks: HookRequirement[];
   /** 同時に有効にできないパック ID */
   conflicts: string[];
+  /** 進み先の課題 ID（任意）。解決した人に、振り返りで題名を案内する。課題をロックせず、応用・ベータ版を自動では出さない */
+  nextMissionIds?: string[];
   fixtures: { generator: string; variants: VariantDef[] };
   mutationRecipes: MutationRecipeDef[];
   actions: ActionDef[];

@@ -1,13 +1,17 @@
 // ヒント・振り返り・理解確認（spec §9, §10）。ヒントは減点しないが利用を記録する。
 // 理解確認は登録済みの選択肢で判定し、自由記述は採点しない
+import { catalog } from '@catalog';
 import { askedQuestions, isOneOf } from '../contract';
-import type { TransferQuestion, VulnerabilityDef } from '../contract';
+import type { AttemptRecord, TransferQuestion, VulnerabilityDef } from '../contract';
 import { isCurrent } from '../evaluator/evaluator';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { confirmDialog, radioOption, status, withCode } from './components';
 import { fill, h, renderGuard, sentenceLines } from './dom';
 import { headingWithInfo } from './info-popover';
+import { allBadgesAchieved } from '../progress/stages';
 import { securityHistory } from './security-history';
+import { nextMissions, solvedMissionIds, type NextMission } from './next-missions';
+import type { MissionFilter } from './effect-settings';
 import { HINT_LABEL, STALE_VERIFICATION } from './labels';
 import { vulnerabilityTerms } from './vulnerability-terms';
 
@@ -102,6 +106,23 @@ function termsNote(vulnerability: VulnerabilityDef): HTMLElement {
 
 export interface DebriefActions {
   answer(answers: Record<string, string>): void;
+  /** 進み先の案内を決める材料。いまの設定と、ほかの演習の記録で変わるので、描くたびに尋ねる */
+  nextMissionsContext(): { filter: MissionFilter; records: readonly AttemptRecord[] };
+}
+
+const quoted = (label: string) => ['「', label, '」'].join('');
+
+/** 進み先の案内。一覧に出ていない課題には、出すために有効にする設定を添える */
+function nextMissionsSection(missions: readonly NextMission[]): HTMLElement | null {
+  if (missions.length === 0) return null;
+  const hiddenNote = (settingsToShow: readonly string[]) => ['いまの設定では課題一覧に出ていません。設定の', settingsToShow.map(quoted).join('と'), 'を有効にすると出ます。'].join('');
+  return h(
+    'section',
+    { class: 'tool-section debrief-next', 'aria-labelledby': 'next-missions-title' },
+    h('h3', { id: 'next-missions-title' }, '次に進む課題'),
+    h('p', {}, 'この課題の次に進める課題です。順番は決まっていないので、進みたいときに選べます。'),
+    h('ul', {}, ...missions.map(({ title, settingsToShow }) => h('li', {}, h('span', {}, title), settingsToShow.length > 0 ? h('p', { class: 'note' }, hiddenNote(settingsToShow)) : null))),
+  );
 }
 
 /** 理解確認の出題の種類。通常の演習と、出題を絞った演習で説明が分かれる */
@@ -119,13 +140,26 @@ function transferKind(challenge: ExerciseSnapshot['attempt']['challenge']): Tran
 export class DebriefPanel {
   readonly element = h('div', { class: 'debrief', 'data-anchor': 'debrief' });
   private readonly guard = renderGuard();
+  private last: ExerciseSnapshot | null = null;
 
   constructor(private readonly actions: DebriefActions) {}
 
+  /** 設定が変わったときに、最後に描いた演習のまま、案内だけを描き直す */
+  refresh(): void {
+    if (this.last) this.update(this.last);
+  }
+
+  private nextMissions(pack: ExerciseSnapshot['pack']): NextMission[] {
+    const { filter, records } = this.actions.nextMissionsContext();
+    return nextMissions(pack, catalog.packs, filter, solvedMissionIds(records));
+  }
+
   update(snapshot: ExerciseSnapshot): void {
+    this.last = snapshot;
     const { attempt, pack } = snapshot;
     const { answers } = attempt;
-    const key = `${attempt.attemptId}|${attempt.badges.reproduction.achieved}|${attempt.badges.defense.achieved}|${attempt.badges.understanding.achieved}|${Object.entries(answers).join()}|${attempt.configHash}|${snapshot.vulnerableVerification?.runId}|${attempt.lastVerification?.runId}`;
+    const next = allBadgesAchieved(attempt) ? this.nextMissions(pack) : [];
+    const key = `${JSON.stringify(next)}|${attempt.attemptId}|${attempt.badges.reproduction.achieved}|${attempt.badges.defense.achieved}|${attempt.badges.understanding.achieved}|${Object.entries(answers).join()}|${attempt.configHash}|${snapshot.vulnerableVerification?.runId}|${attempt.lastVerification?.runId}`;
     if (!this.guard.changed(key)) return;
     const { debrief } = pack.manifest;
     if (!attempt.badges.defense.achieved) {
@@ -160,6 +194,7 @@ export class DebriefPanel {
         attempt.badges.understanding.achieved ? h('p', { class: 'banner banner-ok' }, status('passed', '「理解」達成です')) : null,
         form,
       ),
+      nextMissionsSection(next),
     );
     if (answering) this.element.querySelector<HTMLElement>('#transfer-title')?.focus();
   }
