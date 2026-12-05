@@ -46,6 +46,7 @@ export const htmlTagsPack: MissionPack = {
       category: 'output-encoding',
     },
     difficulty: 'beginner',
+    nextMissionIds: ['stored-xss'],
     story: {
       requester: { name: 'alice さん', role: '共有ページの利用者' },
       incident:
