@@ -60,6 +60,7 @@ test('キーボードで利用者を切り替え、定型の操作で事故を�
   const entry = page.locator('.log-entry').filter({ hasText: `bob → GET /notes/${id}` });
   await expect(entry.locator('summary')).toContainText(`bob → GET /notes/${id}`);
   await expect(entry.locator('.status')).toHaveText(/200/);
+  await page.getByText('達成印', { exact: true }).press('Enter');
   await expect(page.getByRole('list', { name: 'スタンプ' })).toContainText('再現：達成');
 });
 
