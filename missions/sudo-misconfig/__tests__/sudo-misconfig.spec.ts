@@ -128,9 +128,13 @@ test('調査タブの先頭に、sudo の仕組みと最初に打つコマンド
   await openExercisePhase(page, '対策');
   const guide = page.getByRole('region', { name: '操作のしかた' });
   expect((await readApproachCards(guide)).flatMap((card) => card.codes)).toEqual(['sudo ls /etc/sudoers.d', 'sudo cat ファイルのパス', '/etc/sudoers', '/etc/sudoers.d', 'sudo visudo -f ファイルのパス', 'visudo']);
-  // 最後のカードが名指ししているボタンは、対策タブに同じ名前で実在する
+  await expect(guide.locator('.approach-card:visible')).toContainText('「やり直しの操作」');
   await expect(guide.locator('.approach-card:visible')).toContainText('「最初の状態に戻す」');
-  await expect(page.getByRole('region', { name: '対策' }).getByRole('button', { name: '最初の状態に戻す' })).toBeVisible();
+  const repair = page.getByRole('region', { name: '対策' });
+  const reset = repair.getByRole('button', { name: '最初の状態に戻す' });
+  await expect(reset).toBeHidden();
+  await repair.getByText('やり直しの操作', { exact: true }).click();
+  await expect(reset).toBeVisible();
 
   // 対策タブのヒントは直し方だけ。調べ方（ヒント 2）を開いていなくても、すぐ開ける
   const repairHints = page.getByRole('region', { name: '対策' }).getByRole('region', { name: 'ヒント' });
