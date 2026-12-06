@@ -35,6 +35,8 @@ python3 -m http.server 8000 --bind 127.0.0.1   # Windows は py -m http.server 8
 
 ## 開発
 
+Codex で実装と独立したレビューを行う手順は [docs/pstack.md](docs/pstack.md) を参照してください。
+
 必要なもの：Node.js 22（22.15 以上。機械の状態の圧縮に使う）、pnpm 11（`corepack enable pnpm` で package.json の `packageManager` の版が使われます）、Python 3、PC版 Chrome。
 
 ```sh

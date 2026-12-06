@@ -1,0 +1,27 @@
+# pstack と独立した PR レビュー
+
+Mac 上の実行環境で、実装とレビューを別々の Codex セッションとして起動する。どちらも同じ ChatGPT ログインを使う。利用枠を使い切ったり、ログインが失効したりした場合は、呼び出し元で停止として扱う。
+
+PatchQuest のリポジトリ直下で専用環境を準備する。以下の版は配布元のタグ `v0.9.177` とコミット `12c312016126ccb7243fb2e8103580ffbb1e0dde` が一致することを確認したもの。
+
+```sh
+export CODEX_HOME="$PWD/.worktrees/pstack-codex-home"
+mkdir -p "$CODEX_HOME"
+codex plugin marketplace add michael-denyer/pstack-claude --ref v0.9.177
+codex plugin add pstack@pstack-claude
+codex login
+codex login status
+```
+
+ログイン時は ChatGPT を選ぶ。実行サービスにも同じ `CODEX_HOME` の絶対パスを渡す。認証情報は専用環境に保存し、リポジトリに追加しない。
+
+Issue ごとの作業コピーを用意し、そこで次のコマンドを実行する。依頼ファイルには合意済みの変更範囲と受入条件を書く。実装が終わったら変更をコミットする。
+
+```sh
+bash scripts/pstack-codex.sh implement /path/to/issue.md
+bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
+```
+
+`base_sha` は PR のマージ先のコミット、`head_sha` は PR の対象コミットの完全な識別子。レビューは対象コミットをチェックアウトした、追跡ファイルに変更のない作業コピーで起動する。二つの起動は会話を引き継がない。レビュー担当のファイル操作は読み取り専用とする。
+
+出力は行ごとの JSON。呼び出し元は、レビュー結果を対象コミットと一緒に保存し、PR の先頭が変わったら再レビューする。プロセスが正常に終了しただけではレビュー合格と扱わない。マージの判定には、証拠付きの指摘が解決されていることと、同じコミットに対する必須 CI の合格が必要。
