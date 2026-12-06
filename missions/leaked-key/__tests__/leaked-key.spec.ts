@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 import { guideCodes } from '../../../tests/e2e/approach-card-codes';
 // ミッション「消した鍵を、使えなくする」（ベータ版）。カタログに登録し、設定でベータ版の表示を有効にすると一覧に出て、ターミナルで git の履歴から消したはずの鍵を取り出して再現する。
 // 取り出した鍵の指紋が、ログインを許す鍵の一覧にあることを確かめる。新しい鍵を足すだけでは不合格、登録を空にすると正常系の失敗で不合格（A05）、
@@ -36,7 +37,7 @@ test('履歴から消したはずの鍵を取り出して再現し、新しい�
   await expect(terminalInput(page)).toBeVisible();
 
   // 調べ方は、履歴から鍵を取り出して指紋を見くらべる操作を示し、直し方は書かない
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const approachCodes = await guideCodes(page, '調べ方');
   for (const code of ['cat runbook.txt', 'git log --oneline', 'git show コミットの番号', 'git show コミットの番号:deploy_key | tee /tmp/leaked_key', 'chmod 600 /tmp/leaked_key', 'ssh-keygen -lf /tmp/leaked_key', `ssh-keygen -lf ${KEYS}`]) expect(approachCodes).toContain(code);
   await expect(page.getByRole('region', { name: '調べ方' })).not.toContainText('sudo tee');
@@ -73,7 +74,7 @@ test('履歴から消したはずの鍵を取り出して再現し、新しい�
   await expect(lastOutput(page)).toContainText(LEAKED);
 
   // 調べただけ（/tmp に取り出しただけ）では、「加えた変更」に並ばない
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(repairPanel(page)).toContainText('加えた変更はまだありません');
   const repairCodes = await guideCodes(page, '操作のしかた');
   for (const code of ["ssh-keygen -t ed25519 -N '' -f ~/鍵のファイル名", 'cat ファイル | sudo tee 書き先のファイル', 'cat ファイル | sudo tee -a 書き先のファイル', `ssh-keygen -lf ${KEYS}`]) expect(repairCodes).toContain(code);

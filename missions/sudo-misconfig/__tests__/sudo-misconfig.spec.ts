@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // ミッション「広すぎる sudo の許可を絞る」（Issue #153）。カタログに登録しただけで一覧に出て、ターミナルで過剰な許可を見つけて
 // 再現し、絞りすぎると正常系の失敗で不合格（A05）、保守の操作の許可だけを外すと合格する（A04）。調べるのも直すのも、
 // ターミナルにコマンドを打って行う（visudo の編集画面で行をコメントにする）
@@ -103,7 +104,7 @@ test('調査タブの先頭に、sudo の仕組みと最初に打つコマンド
   await openHome(page);
   await showAdvancedMissions(page);
   await startMission(page, 'sudo-misconfig');
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const approach = page.getByRole('region', { name: '調べ方' });
   // 最初に出るのは 1 枚目だけ。端末に打つコマンドは、地の文と区別したコードとして出る
   await expect(approach.locator('.approach-card:visible')).toContainText('端末は運用担当（operator）として開いています。');
@@ -119,21 +120,21 @@ test('調査タブの先頭に、sudo の仕組みと最初に打つコマンド
 
   // 調べ方を読んでもヒントの利用には数えず、ヒントは調査タブからも開ける
   await page.getByText('困ったときは', { exact: true }).click();
-  const hints = page.getByRole('tabpanel', { name: '調査' }).getByRole('region', { name: 'ヒント' });
+  const hints = page.getByRole('region', { name: '調査' }).getByRole('region', { name: 'ヒント' });
   await expect(hints.locator('.hint')).toHaveCount(0);
   await hints.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await expect(hints.locator('.hint')).toContainText('sudo -l の一覧に入っていないでしょうか');
 
   // 対策タブの先頭には、編集する道具の使い方が出る（答えを書いていないことは、全パック共通の tests/unit/pack-guides.test.ts で確かめる）
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   const guide = page.getByRole('region', { name: '操作のしかた' });
   expect((await readApproachCards(guide)).flatMap((card) => card.codes)).toEqual(['sudo ls /etc/sudoers.d', 'sudo cat ファイルのパス', '/etc/sudoers', '/etc/sudoers.d', 'sudo visudo -f ファイルのパス', 'visudo']);
   // 最後のカードが名指ししているボタンは、対策タブに同じ名前で実在する
   await expect(guide.locator('.approach-card:visible')).toContainText('「最初の状態に戻す」');
-  await expect(page.getByRole('tabpanel', { name: '対策' }).getByRole('button', { name: '最初の状態に戻す' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '対策' }).getByRole('button', { name: '最初の状態に戻す' })).toBeVisible();
 
   // 対策タブのヒントは直し方だけ。調べ方（ヒント 2）を開いていなくても、すぐ開ける
-  const repairHints = page.getByRole('tabpanel', { name: '対策' }).getByRole('region', { name: 'ヒント' });
+  const repairHints = page.getByRole('region', { name: '対策' }).getByRole('region', { name: 'ヒント' });
   await expect(repairHints.locator('.hint')).toHaveCount(0);
   await repairHints.getByRole('button', { name: 'ヒント 3（直し方）を見る' }).click();
   await expect(repairHints.locator('.hint')).toContainText('sudo visudo -f /etc/sudoers.d/operators');

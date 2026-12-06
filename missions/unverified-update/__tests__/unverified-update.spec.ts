@@ -1,8 +1,9 @@
+import { openExercisePhase, resetToInitial } from '../../../tests/e2e/exercise-phase';
 // ミッション「更新を、確かめてから取り込む」。カタログに登録しただけで一覧に出て、ターミナルでハッシュを計算して見くらべ、
 // 更新を書き換えると値が変わること、書き換えた更新が root の権限で動くことを再現する。確かめるだけでやめない直し方は不合格、
 // 取り込みそのものを止めると正常系の失敗で不合格（A05）、動かす前に sha256sum -c で確かめてやめる行を入れると合格する（A04）
 import type { Page } from '@playwright/test';
-import { MACHINE, answerTransferCheck, beginMachineMission, commentOutWithVisudo, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, loginToTerminal, openHome, readApproachCards, repairPanel, resetToInitial, rewriteWithSudoedit, terminalEditor, terminalInput, terminalOutput, test, testRepair, ticketSeals as seals, typeCommand, verifyResults } from '../../../tests/e2e/fixtures';
+import { MACHINE, answerTransferCheck, beginMachineMission, commentOutWithVisudo, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, loginToTerminal, openHome, readApproachCards, repairPanel, rewriteWithSudoedit, terminalEditor, terminalInput, terminalOutput, test, testRepair, ticketSeals as seals, typeCommand, verifyResults } from '../../../tests/e2e/fixtures';
 import { showAdvancedMissions } from '../../../tests/e2e/mission-settings';
 
 const CORRECT_CHOICES: Record<string, string> = {
@@ -42,7 +43,7 @@ test('ハッシュを計算して見くらべ、書き換えた更新を再現�
   await expect(terminalInput(page)).toBeVisible();
 
   // 調べ方は、ハッシュを自分で計算して見くらべる操作を示し、直し方は書かない
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const approach = page.getByRole('region', { name: '調べ方' });
   const approachCodes = (await readApproachCards(approach)).flatMap((card) => card.codes);
   for (const code of ['cat runbook.txt', 'cd /var/cache/updates', 'sha256sum update.sh', 'cat /etc/updates/SHA256SUMS', CHECK, 'update.sh: OK', `cat ${APPLY}`, 'echo 足す行 >> update.sh']) expect(approachCodes).toContain(code);
@@ -76,7 +77,7 @@ test('ハッシュを計算して見くらべ、書き換えた更新を再現�
   await expect(page.locator('.result-callout')).toContainText('セキュリティホールを再現できました');
 
   // 更新を書き換えた操作は、機械の設定の変更ではないので「加えた変更」に並ばない
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(repairPanel(page)).toContainText('加えた変更はまだありません');
   // 操作のしかたは、編集する道具の開き方と、足した行の消し方を、カードで案内する
   const guideCodes = (await readApproachCards(page.getByRole('region', { name: '操作のしかた' }))).flatMap((card) => card.codes);

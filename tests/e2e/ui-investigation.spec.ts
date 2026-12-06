@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // 学習UI：演習画面と調査パネル（Issue #12）
 import type { Page } from '@playwright/test';
 import { expect, openRawRequest, preview, startMission, test, openHome } from './fixtures';
@@ -24,26 +25,27 @@ test.beforeEach(async ({ page }) => {
   await startExercise(page);
 });
 
-test('守るものと壊さないことは対策で表示され、矢印キーでタブを切り替えられる', async ({ page }) => {
-  await expect(page.getByRole('tab')).toHaveText(['調査', '対策', '振り返り']);
+test('キーボードで今の作業を切り替え、守るものと壊さないことは対策で読める', async ({ page }) => {
   const goals = page.locator('.repair-goals');
   await expect(goals).toBeHidden();
-  await expect(page.getByRole('tab', { name: '調査' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: '調査' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: '対策' })).toBeFocused();
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '調査', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '対策', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: '振り返りへ進む' })).toBeHidden();
+  await page.getByRole('button', { name: '対策へ進む' }).press('Enter');
+  await expect(page.getByRole('heading', { name: '対策', exact: true })).toBeFocused();
   await expect(goals).toBeVisible();
   await expect(goals.locator('dt')).toHaveText(['守るもの', '壊さないこと']);
   await expect(goals.locator('dd')).toHaveText(['ノート本文', '本人がノートを読める']);
-  await page.keyboard.press('ArrowRight');
-  await expect(goals).toBeHidden();
-  await page.getByRole('tab', { name: '調査' }).click();
-  await expect(page.getByRole('tab', { name: '調査' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', { name: '調査' })).toContainText('本物の通信ではありません');
+  await expect(page.getByRole('region', { name: '調査', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: '振り返りへ進む' })).toBeHidden();
+  await page.getByRole('button', { name: '調査へ戻る' }).press('Enter');
+  await expect(page.getByRole('heading', { name: '調査', exact: true })).toBeFocused();
+  await expect(page.getByRole('region', { name: '調査' })).toContainText('本物の通信ではありません');
 });
 
 test('キーボードで利用者を切り替え、定型の操作で事故を再現すると再現の検印が押される', async ({ page }) => {
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const id = await aliceNoteId(page);
 
   await page.getByRole('radio', { name: 'alice' }).focus();
@@ -62,7 +64,7 @@ test('キーボードで利用者を切り替え、定型の操作で事故を�
 });
 
 test('調査タブでは生の編集欄が畳まれ、上級者向けを開くと編集して送れ、開いている間だけ出るコピーも入る', async ({ page }) => {
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const editor = page.locator('[data-anchor="request-editor"]');
   await expect(editor).not.toHaveAttribute('open');
   await expect(editor.getByRole('button', { name: 'このリクエストを送る' })).toBeHidden();
@@ -102,7 +104,7 @@ test('どの課題の調査タブでも、生の編集欄は畳まれたまま�
   await showAdvancedMissions(page);
   for (const missionId of ['test-pack', 'idor', 'onboarding', 'sqli', 'stored-xss']) {
     await startMission(page, missionId);
-    await page.getByRole('tab', { name: '調査' }).click();
+    await openExercisePhase(page, '調査');
     const editor = page.locator('[data-anchor="request-editor"]');
     await expect(editor, missionId).not.toHaveAttribute('open');
     await expect(editor.locator('summary'), missionId).toHaveText('上級者向け');
@@ -111,7 +113,7 @@ test('どの課題の調査タブでも、生の編集欄は畳まれたまま�
 });
 
 test('リクエスト編集欄は入力の誤りと大きすぎる入力を理由付きで知らせる', async ({ page }) => {
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await openRawRequest(page);
   const editor = page.locator('[data-anchor="request-editor"]');
   const send = editor.getByRole('button', { name: 'このリクエストを送る' });
@@ -136,7 +138,7 @@ test('リクエスト編集欄は入力の誤りと大きすぎる入力を理�
 test('教材由来の文字列は観測ログでも文字のまま表示され、HTML として解釈されない', async ({ page }) => {
   const dialogs: string[] = [];
   page.on('dialog', (d) => (dialogs.push(d.message()), void d.dismiss()));
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await openRawRequest(page);
   const editor = page.locator('[data-anchor="request-editor"]');
   const payload = '<img src="x" onerror="alert(1)"><b>太字</b>';
@@ -155,8 +157,8 @@ test('教材由来の文字列は観測ログでも文字のまま表示され�
 });
 
 test('調べ方・操作のしかたを持たない課題では調査タブ・対策タブに出さず、ヒントは調査タブで順に開け、対策タブには直し方だけが出る', async ({ page }) => {
-  const investigation = page.getByRole('tabpanel', { name: '調査' });
-  await page.getByRole('tab', { name: '調査' }).click();
+  const investigation = page.getByRole('region', { name: '調査' });
+  await openExercisePhase(page, '調査');
   await expect(investigation.getByRole('heading', { name: '調べ方' })).toHaveCount(0);
   await expect(investigation.getByRole('region', { name: 'ヒント' })).toBeHidden();
   await investigation.getByText('困ったときは', { exact: true }).click();
@@ -168,21 +170,21 @@ test('調べ方・操作のしかたを持たない課題では調査タブ・�
   await investigation.getByRole('button', { name: 'ヒント 2（調べ方）を見る' }).click();
   await expect(investigation.locator('.hint')).toHaveCount(2);
 
-  const repair = page.getByRole('tabpanel', { name: '対策' });
-  await page.getByRole('tab', { name: '対策' }).click();
+  const repair = page.getByRole('region', { name: '対策' });
+  await openExercisePhase(page, '対策');
   await expect(repair.getByRole('heading', { name: '操作のしかた' })).toHaveCount(0);
   // 対策タブには、調べるときのヒント（見るところ・調べ方）を出さない
   await expect(repair.locator('.hint')).toHaveCount(0);
   await repair.getByRole('button', { name: 'ヒント 3（直し方）を見る' }).click();
   await expect(repair.locator('.hint')).toHaveCount(1);
   await expect(repair.locator('.hint .eyebrow')).toHaveText('ヒント 3：直し方');
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await expect(investigation.locator('.hint')).toHaveCount(3);
 });
 
 test('対策タブでは、見るところ・調べ方のヒントを開いていなくても、直し方のヒントと解法を開ける', async ({ page }) => {
-  const repair = page.getByRole('tabpanel', { name: '対策' });
-  await page.getByRole('tab', { name: '対策' }).click();
+  const repair = page.getByRole('region', { name: '対策' });
+  await openExercisePhase(page, '対策');
   const hints = repair.getByRole('region', { name: 'ヒント' });
   await expect(hints.getByRole('button', { name: /ヒント [12]/ })).toHaveCount(0);
   await hints.getByRole('button', { name: 'ヒント 3（直し方）を見る' }).click();
@@ -191,8 +193,8 @@ test('対策タブでは、見るところ・調べ方のヒントを開いて�
   await expect(hints.getByRole('button', { name: '解法を見る' })).toBeFocused();
 
   // 調査タブでは、開いた直し方を段階の順（3 番目）に置き、見るところから順に開ける
-  const investigation = page.getByRole('tabpanel', { name: '調査' });
-  await page.getByRole('tab', { name: '調査' }).click();
+  const investigation = page.getByRole('region', { name: '調査' });
+  await openExercisePhase(page, '調査');
   await expect(investigation.locator('.hint .eyebrow')).toHaveText('ヒント 3：直し方');
   await expect(investigation.getByRole('button', { name: '解法を見る' })).toHaveCount(0);
   await investigation.getByText('困ったときは', { exact: true }).click();
