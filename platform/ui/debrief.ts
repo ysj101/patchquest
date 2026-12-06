@@ -3,16 +3,14 @@
 import { catalog } from '@catalog';
 import { askedQuestions, isOneOf } from '../contract';
 import type { AttemptRecord, TransferQuestion, VulnerabilityDef } from '../contract';
-import { isCurrent } from '../evaluator/evaluator';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { confirmDialog, radioOption, status, withCode } from './components';
 import { fill, h, renderGuard, sentenceLines } from './dom';
 import { headingWithInfo } from './info-popover';
 import { allBadgesAchieved } from '../progress/stages';
-import { securityHistory } from './security-history';
 import { nextMissions, solvedMissionIds, type NextMission } from './next-missions';
 import type { MissionFilter } from './effect-settings';
-import { HINT_LABEL, STALE_VERIFICATION } from './labels';
+import { HINT_LABEL } from './labels';
 import { vulnerabilityTerms } from './vulnerability-terms';
 
 export interface HintActions {
@@ -26,7 +24,7 @@ export interface HintActions {
  */
 const HINT_SCOPE = {
   all: { levels: [1, 2, 3], note: '困ったら、順番に開けます。見ても減点はありません。' },
-  repair: { levels: [3], note: '直し方のヒントです。調べるときのヒントは、「調査」のタブにあります。見ても減点はありません。' },
+  repair: { levels: [3], note: '直し方のヒントです。調べるときのヒントは、調査へ戻ると見られます。見ても減点はありません。' },
 } as const;
 type HintScope = keyof typeof HINT_SCOPE;
 
@@ -159,15 +157,11 @@ export class DebriefPanel {
     const { attempt, pack } = snapshot;
     const { answers } = attempt;
     const next = allBadgesAchieved(attempt) ? this.nextMissions(pack) : [];
-    const key = `${JSON.stringify(next)}|${attempt.attemptId}|${attempt.badges.reproduction.achieved}|${attempt.badges.defense.achieved}|${attempt.badges.understanding.achieved}|${Object.entries(answers).join()}|${attempt.configHash}|${snapshot.vulnerableVerification?.runId}|${attempt.lastVerification?.runId}`;
+    const key = `${snapshot.defenseCurrent}|${JSON.stringify(next)}|${attempt.attemptId}|${attempt.badges.reproduction.achieved}|${attempt.badges.defense.achieved}|${attempt.badges.understanding.achieved}|${Object.entries(answers).join()}|${attempt.configHash}|${snapshot.vulnerableVerification?.runId}|${attempt.lastVerification?.runId}`;
     if (!this.guard.changed(key)) return;
     const { debrief } = pack.manifest;
-    if (!attempt.badges.defense.achieved) {
-      fill(
-        this.element,
-        h('section', { class: 'tool-section' }, h('h3', {}, '振り返り'), h('p', { class: 'muted' }, '対策をテストして防御に合格すると、ここで原因と対策を振り返れます。')),
-        securityHistory(snapshot),
-      );
+    if (!snapshot.defenseCurrent) {
+      this.element.replaceChildren();
       return;
     }
     // 「答える」を押すと設問ごと描き直すので、設問の中にあったフォーカスを見出しへ移す（結果を上から読める）
@@ -182,10 +176,8 @@ export class DebriefPanel {
     ];
     fill(
       this.element,
-      attempt.lastVerification && !isCurrent(attempt.lastVerification, attempt.configHash) ? h('p', { class: 'banner banner-warn' }, STALE_VERIFICATION) : null,
       ...lesson,
       pack.manifest.vulnerability ? termsNote(pack.manifest.vulnerability) : null,
-      securityHistory(snapshot),
       h(
         'section',
         { class: 'tool-section', 'aria-labelledby': 'transfer-title' },
