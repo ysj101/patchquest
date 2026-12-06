@@ -28,7 +28,10 @@ case "$1" in
       git cat-file -e "$commit^{commit}" 2>/dev/null || fail "コミットがありません: $commit"
     done
     [[ "$(git rev-parse HEAD)" = "$4" ]] || fail "作業コピーがレビュー対象のコミットと一致しません: $4"
-    [[ -z "$(git status --porcelain --untracked-files=no)" ]] || fail '追跡ファイルに未コミットの変更があります。'
+    if ! tracked_status="$(git status --porcelain --untracked-files=no)"; then
+      fail '作業コピーの状態を確認できません。'
+    fi
+    [[ -z "$tracked_status" ]] || fail '追跡ファイルに未コミットの変更があります。'
     sandbox=read-only
     instructions="標準入力は受入条件です。独立したレビュー担当として、git diff $3...$4 と関連する呼び出し元を確認してください。PatchQuest の AGENTS.md に従い、証拠のある指摘と、証拠のない懸念を区別してください。ファイルは変更せず、外部サービスや他のモデルは呼び出さず、対象コミット $4 とレビュー結果を返してください。"
     ;;
@@ -38,7 +41,7 @@ case "$1" in
 esac
 
 if ! auth_status="$(codex -c 'forced_login_method="chatgpt"' login status 2>&1)" ||
-  ! grep -Fxq 'Logged in using ChatGPT' <<< "$auth_status"; then
+  ! printf '%s\n' "$auth_status" | grep -Fx 'Logged in using ChatGPT' > /dev/null; then
   fail 'ChatGPT のログインが必要です。同じ CODEX_HOME で codex login を実行してください。'
 fi
 
