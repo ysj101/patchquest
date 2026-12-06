@@ -1,5 +1,5 @@
 // 再現の通知・対策タブの検証結果・達成印・音が、実際の評価結果と一致することを確かめる。
-import { backToList, expect, openMission, settingsButton, startMission, test, ticketSeals, verifyResults, verifyWith } from './fixtures';
+import { resetToInitial, backToList, expect, openMission, settingsButton, startMission, test, ticketSeals, verifyResults, verifyWith } from './fixtures';
 import * as zod from 'zod/mini';
 import { checked } from '../../apps/shared/checked';
 
@@ -46,8 +46,7 @@ test('調査で再現し、不十分な対策から防御成功へ進むと結�
   await expect(callout).toBeHidden();
   await expect(ticketSeals(page)).toContainText('防御：達成');
   await expect(results.locator('.result-group h4')).toHaveText([/攻撃を防げたか/, /ふだんの使い方ができるか/, /ほかの守りが壊れていないか/]);
-  await page.getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
+  await resetToInitial(page);
   await backToList(page).click();
   await openMission(page, 'idor');
   await expect(callout).toBeHidden();

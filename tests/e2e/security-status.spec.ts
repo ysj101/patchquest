@@ -1,5 +1,5 @@
 // 修正前後の実測と、再開後も残る改善履歴を確認する。
-import { expect, openMission, startMission, test, verifyResults, verifyWith } from './fixtures';
+import { resetToInitial, expect, openMission, startMission, test, verifyResults, verifyWith } from './fixtures';
 
 function passedCount(heading: string): number {
   const open = heading.indexOf('（');
@@ -78,8 +78,7 @@ test('振り返りは対策取り消し・リセット・再開後の古い検�
   await page.getByRole('tab', { name: '振り返り' }).click();
   await expect(warning).toHaveText('対策を変えたので、これは前の結果です。もう一度テストしてください。');
   await page.getByRole('tab', { name: '対策' }).click();
-  await page.getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
+  await resetToInitial(page);
   await page.getByRole('tab', { name: '振り返り' }).click();
   await expect(warning).toBeVisible();
   await page.reload();

@@ -1,7 +1,8 @@
+import { guideCodes } from '../../../tests/e2e/approach-card-codes';
 // ミッション「パスワードのファイルを、自分だけが読めるようにする」（ベータ版・短い課題）。カタログに登録し、設定でベータ版の表示を有効にすると一覧に出て、
 // ターミナルで、ほかの利用者として設定ファイルを読んで再現する。書けなくするだけ（444）では不合格、持ち主も読めなくする（000）と正常系の失敗で不合格（A05）、
 // 持ち主だけが読めるようにする（600）と合格し（A04）、演習中の機械でも、ほかの利用者は断られる
-import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectReproduced, expectStillVulnerableThenReset, guideCodes, loginToTerminal, openHome, repairPanel, test, testRepair, typeCommand } from '../../../tests/e2e/fixtures';
+import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectReproduced, expectStillVulnerableThenReset, loginToTerminal, openHome, repairPanel, test, testRepair, typeCommand } from '../../../tests/e2e/fixtures';
 import { expectNoChangesYet, lastTerminalError, lastTerminalOutput, repairChanges } from '../../../tests/e2e/terminal-mission';
 import { showBetaMissions, showAdvancedMissions } from '../../../tests/e2e/mission-settings';
 

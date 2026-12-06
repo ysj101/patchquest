@@ -146,7 +146,7 @@ test('キーボードだけで課題一覧から始めると、開始前チェ�
   await page.keyboard.press('Enter');
   await expect(page.locator('#exercise-title')).toBeFocused();
   await expect(page.locator('footer .fictional-label')).toContainText('学習用に、わざとセキュリティホールを入れた架空のサービスです。');
-  await expect(page.getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');
 });
 
 test('攻撃が成立しない課題は開始できず、理由と次の操作を示す', async ({ page }) => {
@@ -166,15 +166,19 @@ test('進捗を保存し、続きから始め、書き出し・読み込み・�
   await enterWorkbench(page);
   // 始めただけ（達成印が 3 つとも未）の記録では、ボタンは「始める」のまま
   await backToList(page).click();
-  await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');
+  await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
   await expect(card(page, 'test-pack').locator('.mission-actions').getByRole('button')).toHaveText(['始める']);
 
-  // 達成印が 1 つ付くと「続きから始める」と「最初から始める」になる
+  // 再開ができる課題では、最初から始める操作を畳む
   await card(page, 'test-pack').getByRole('button', { name: '始める', exact: true }).click();
   const ticket = await enterAndReproduce(page);
   await backToList(page).click();
   await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
-  await expect(card(page, 'test-pack').locator('.mission-actions').getByRole('button')).toHaveText(['続きから始める', '最初から始める']);
+  const inProgress = card(page, 'test-pack');
+  await expect(inProgress.getByRole('button', { name: '続きから始める' })).toBeVisible();
+  await expect(inProgress.getByRole('button', { name: '最初から始める' })).toBeHidden();
+  await inProgress.getByText('ほかの始め方', { exact: true }).press('Enter');
+  await expect(inProgress.getByRole('button', { name: '最初から始める' })).toBeVisible();
 
   // 続きから始めると、同じ演習票（同じ seed）で環境を作り直す
   await card(page, 'test-pack').getByRole('button', { name: '続きから始める' }).click();

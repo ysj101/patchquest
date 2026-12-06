@@ -1,5 +1,5 @@
 // 学習UI：対策パネル・検証結果・ヒント・振り返り（Issue #13）
-import { attemptOf, backToList, enterWorkbench, expect, openMission, openRawRequest, reproduceNoteLeak, preview, repairPanel, startMission, test, ticketSeals as seals, verifyResults, verifyWith } from './fixtures';
+import { resetToInitial, attemptOf, backToList, enterWorkbench, expect, openMission, openRawRequest, reproduceNoteLeak, preview, repairPanel, startMission, test, ticketSeals as seals, verifyResults, verifyWith } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await startMission(page, 'test-pack');
@@ -122,8 +122,7 @@ test('最初の状態に戻すと対策とデータが戻り、課題一覧か�
   await verifyWith(page, '所有者を照合する');
   await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
 
-  await page.getByRole('button', { name: '最初の状態に戻す' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '最初の状態に戻す' }).click();
+  await resetToInitial(page);
   await expect(page.getByText('対策は使っていません（セキュリティホールが残った状態）')).toBeVisible();
   await expect(preview(page).getByRole('heading', { name: 'ノート（alice）' })).toBeVisible();
   await expect(preview(page).getByText('あとで消えるノート')).toHaveCount(0);
@@ -210,7 +209,7 @@ test('見出しの ⓘ の説明は、下のボタンに重ならず、開いた
 
   await panel.getByRole('button', { name: '② テストする の説明' }).hover();
   await expect(note).toBeVisible();
-  await panel.getByRole('heading', { name: 'やり直す' }).hover();
+  await panel.locator('[data-anchor="reset"] summary').hover();
   await expect(note).toBeHidden();
 
   await page.getByRole('radio', { name: /所有者を照合する/ }).check();
@@ -242,8 +241,17 @@ test('区画の補足は ⓘ に畳んであり、キーボードで開いて読
 
   await panel.getByRole('button', { name: '② テストする の説明' }).click();
   await expect(panel.getByRole('note').filter({ hasText: '攻撃を防げたか、ふだんの使い方ができるかを、自動で確かめます。' })).toBeVisible();
-  await panel.getByRole('button', { name: 'やり直す の説明' }).click();
-  await expect(panel.getByRole('note').filter({ hasText: '使った対策を外し、データも最初の状態に戻します。「再現・防御・理解」のスタンプは残ります。' })).toBeVisible();
+  const reset = panel.locator('[data-anchor="reset"]');
+  const resetButton = reset.getByRole('button', { name: '最初の状態に戻す' });
+  await expect(resetButton).toBeHidden();
+  await reset.locator('summary').press('Enter');
+  await expect(resetButton).toBeVisible();
+  await expect(reset.getByText('「再現・防御・理解」のスタンプは残ります。')).toBeVisible();
+  await resetButton.click();
+  const confirmation = page.getByRole('dialog', { name: '最初の状態に戻しますか？' });
+  await confirmation.getByRole('button', { name: 'やめる' }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(resetButton).toBeFocused();
 
   const log = page.locator('[data-anchor="investigation-log"]');
   await expect(log).not.toContainText('本物の通信ではありません', { useInnerText: true });
