@@ -17,10 +17,14 @@ test('不十分な対策・全面停止・正しい対策の結論と、改善�
   const conclusions = results.locator('.verify-conclusions');
   await expect(conclusions.locator('[data-group="attack"]')).toContainText('攻撃が通ってしまう');
   await expect(conclusions).not.toContainText('%');
-  await expect(conclusions.locator('> :last-child')).toHaveClass('conclusion-why');
-  await expect(conclusions.locator('> :last-child')).toHaveText('表示を変えただけでは、ID を直接指定した取得が通り、他人のノートが読めました。');
+  const why = results.locator('.conclusion-why');
+  await expect(why).toHaveText('表示を変えただけでは、ID を直接指定した取得が通り、他人のノートが読めました。');
+  await expect(why).toBeVisible();
+  await expect(conclusions).toBeHidden();
   await expect(results.locator('.security-status')).toHaveCount(0);
   await expect(results.locator('.outcome').first()).toBeHidden();
+  await results.getByRole('button', { name: '詳しく見る' }).click();
+  await expect(conclusions).toBeVisible();
   const normalHeading = results.locator('.result-group h4', { hasText: 'ふだんの使い方ができるか' });
   const original = passedCount((await normalHeading.textContent()) ?? '');
   await expect(page.getByRole('button', { name: '振り返りへ進む' })).toBeHidden();
@@ -33,7 +37,7 @@ test('不十分な対策・全面停止・正しい対策の結論と、改善�
 
   await verifyWith(page, '所有者を照合する');
   await expect(conclusions.locator('[data-group="attack"]')).toContainText('合格');
-  await expect(conclusions.locator('.conclusion-why')).toHaveCount(0);
+  await expect(why).toHaveCount(0);
   await expect(conclusions).not.toContainText('%');
   const history = page.locator('.security-history');
   const entries = history.locator(':scope > ol > li');
