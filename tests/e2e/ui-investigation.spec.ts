@@ -24,18 +24,7 @@ test.beforeEach(async ({ page }) => {
   await startExercise(page);
 });
 
-test('依頼の文は「依頼」に重ねて一度だけ出て、守るものと壊さないことは帯に常に出て、矢印キーでタブを切り替えられる', async ({ page }) => {
-  const request = page.locator('.desk-request');
-  await expect(request.getByRole('note')).toBeHidden();
-  await request.getByRole('button', { name: '依頼' }).hover();
-  await expect(request.getByRole('note')).toContainText('他人のノートが見える');
-  await page.locator('.desk-goal').hover();
-  await expect(request.getByRole('note')).toBeHidden();
-  await request.getByRole('button', { name: '依頼' }).press('Enter');
-  await expect(request.getByRole('note')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(request.getByRole('note')).toBeHidden();
-  await expect(page.locator('.tools')).not.toContainText('他人のノートが見える');
+test('守るものと壊さないことは帯に常に出て、矢印キーでタブを切り替えられる', async ({ page }) => {
   // 「状況」タブは置かず、対策を選ぶ基準は帯に 1 行で出す
   await expect(page.getByRole('tab')).toHaveText(['調査', '対策', '振り返り']);
   await expect(page.locator('.desk-goal dt')).toHaveText(['守るもの', '壊さないこと']);

@@ -107,22 +107,14 @@ test('動きを減らしても到達と現在地を文字で示し、導入の�
   await expect(page.locator('[aria-live="polite"]')).toBeEmpty();
 });
 
-test('今やることは、いまのステージの印に畳んであり、マウスを乗せるか押すと読める', async ({ page }) => {
+test('今やることは操作しなくても読めて、現在地はボタンにしない', async ({ page }) => {
   await startMission(page, 'idor');
-  const now = currentStage(page).getByRole('note');
-  await expect(now).toBeHidden();
-  await currentStage(page).hover();
+  const now = page.locator('.stage-instruction');
   await expect(now).toHaveText('今やること：調査で、手がかりを集めます。');
-  await page.locator('.desk-goal').hover();
-  await expect(now).toBeHidden();
-  await currentStage(page).getByRole('button').press('Enter');
   await expect(now).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(now).toBeHidden();
-  // ステージが進むと、印も中身も次のステージへ移る
+  await expect(stages(page).getByRole('button')).toHaveCount(0);
   await preview(page).getByRole('button', { name: '非公開のメモ' }).click();
   await expect(currentStage(page)).toContainText('セキュリティホールを再現');
-  await currentStage(page).hover();
   await expect(now).toHaveText('今やること：報告されたトラブルを、教材アプリで自分でも起こします。');
 });
 
