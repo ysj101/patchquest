@@ -533,8 +533,10 @@ h1[tabindex='-1']:focus, h3[tabindex='-1']:focus { outline: none; }
 .mission-briefing .button { margin-top: 1rem; justify-self: start; }
 @keyframes rise-in { from { transform: translateY(8px); } to { transform: translateY(0); } }
 
-/* 案内先はゆっくり明るさを変える */
-[data-guide-target] { animation: guide-pulse 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+/* 案内先は破線で囲み、ゆっくり明るさを変える。枠は動きを止めても残す */
+[data-guide-target] { outline: 3px dashed var(--primary); outline-offset: 4px; border-radius: 4px; animation: guide-pulse 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+/* はみ出しを切り取る入れ物（.tools・.app-pane）の端に接するものは、枠を内側に描く */
+:is([role='tab'], [role='tabpanel'], .preview-slot)[data-guide-target] { outline-offset: -3px; }
 @keyframes guide-pulse { 50% { filter: brightness(1.15); } }
 
 /* 結果は最初から読み取れる。移動だけを段階的に付け、動きの設定で停止できる。 */
