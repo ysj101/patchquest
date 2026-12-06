@@ -99,6 +99,7 @@ function codePane(pane: DiffPane, caption: string, source: string, language: Ref
 
 export class RepairPanel {
   readonly element: HTMLElement;
+  private readonly goals = h('dl', { class: 'repair-goals', 'data-anchor': 'story' });
   private readonly choices = h('div', { class: 'defense-choices', role: 'radiogroup', 'aria-labelledby': 'defense-title' });
   private readonly applied = h('p', { class: 'applied' });
   private readonly diff = h('div', { class: 'diff' });
@@ -143,12 +144,17 @@ export class RepairPanel {
   /** footer は対策タブの末尾に置く要素（ヒントなど） */
   constructor(private readonly actions: RepairActions, footer: HTMLElement) {
     this.resetOptions = this.resetSection();
-    this.element = h('div', { class: 'repair' }, this.guide, this.choice, this.verifySection(), footer, this.resetOptions);
+    this.element = h('div', { class: 'repair' }, this.goals, this.guide, this.choice, this.verifySection(), footer, this.resetOptions);
   }
 
   /** 演習を始めたときに、修正の方式に合わせて ① の区画を組み直す。教材アプリによるリクエストの説明は、加えた変更の表示に使う */
   setup(snapshot: ExerciseSnapshot, app: DescribingApp): void {
     const { manifest } = snapshot.pack;
+    const { protectedAssets, normalUse } = manifest.story;
+    fill(this.goals,
+      h('dt', {}, '守るもの'), h('dd', {}, protectedAssets.join('／')),
+      h('dt', {}, '壊さないこと'), h('dd', {}, normalUse.join('／')),
+    );
     this.record = manifest.repair ?? null;
     this.describeRequest = describersOf(app).request;
     this.defenses = manifest.defenses;
