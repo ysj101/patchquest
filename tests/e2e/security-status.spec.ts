@@ -79,12 +79,9 @@ test('対策取り消し・リセット・再開後は古い検証結果を知�
   const next = page.getByRole('button', { name: '振り返りへ進む' });
   await expect(next).toBeVisible();
   await page.getByRole('button', { name: '対策を外す', exact: true }).click();
-  await openExercisePhase(page, '対策');
   await expect(next).toBeHidden();
   await expect(warning).toHaveText('対策を変えたので、これは前の結果です。もう一度テストしてください。');
-  await openExercisePhase(page, '対策');
   await resetToInitial(page);
-  await openExercisePhase(page, '対策');
   await expect(next).toBeHidden();
   await expect(warning).toBeVisible();
   await page.reload();
@@ -93,8 +90,7 @@ test('対策取り消し・リセット・再開後は古い検証結果を知�
   await expect(next).toBeHidden();
   await expect(warning).toBeVisible();
   await verifyWith(page, '所有者を照合する');
+  await expect(next).toBeVisible();
   await expect(verifyResults(page).locator('[data-group="attack"]')).toContainText('合格');
-  await openExercisePhase(page, '対策');
-  await expect(next).toBeHidden();
   await expect(warning).toHaveCount(0);
 });
