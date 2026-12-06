@@ -118,6 +118,7 @@ test('調査タブの先頭に、sudo の仕組みと最初に打つコマンド
   await expect(approach).not.toContainText('visudo');
 
   // 調べ方を読んでもヒントの利用には数えず、ヒントは調査タブからも開ける
+  await page.getByText('困ったときは', { exact: true }).click();
   const hints = page.getByRole('tabpanel', { name: '調査' }).getByRole('region', { name: 'ヒント' });
   await expect(hints.locator('.hint')).toHaveCount(0);
   await hints.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();

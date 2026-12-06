@@ -158,7 +158,8 @@ test('調べ方・操作のしかたを持たない課題では調査タブ・�
   const investigation = page.getByRole('tabpanel', { name: '調査' });
   await page.getByRole('tab', { name: '調査' }).click();
   await expect(investigation.getByRole('heading', { name: '調べ方' })).toHaveCount(0);
-  await expect(investigation.getByRole('region', { name: 'ヒント' })).toBeVisible();
+  await expect(investigation.getByRole('region', { name: 'ヒント' })).toBeHidden();
+  await investigation.getByText('困ったときは', { exact: true }).click();
 
   await investigation.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await expect(investigation.locator('.hint')).toHaveCount(1);
@@ -194,6 +195,7 @@ test('対策タブでは、見るところ・調べ方のヒントを開いて�
   await page.getByRole('tab', { name: '調査' }).click();
   await expect(investigation.locator('.hint .eyebrow')).toHaveText('ヒント 3：直し方');
   await expect(investigation.getByRole('button', { name: '解法を見る' })).toHaveCount(0);
+  await investigation.getByText('困ったときは', { exact: true }).click();
   await investigation.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await investigation.getByRole('button', { name: 'ヒント 2（調べ方）を見る' }).click();
   await expect(investigation.locator('.hint .eyebrow')).toHaveText(['ヒント 1：見るところ', 'ヒント 2：調べ方', 'ヒント 3：直し方']);
