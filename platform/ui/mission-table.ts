@@ -90,7 +90,13 @@ function buttons(entry: MissionEntry, actions: MissionActions): HTMLElement[] {
   if (progress === 'done') return [start('もう一度解く')];
   const target = resumeTarget(entry);
   if (!target) return [start('最初から始める')];
-  return [h('button', { type: 'button', class: 'button', on: { click: () => actions.resume(target) } }, '続きから始める'), start('最初から始める', true)];
+  return [
+    h('button', { type: 'button', class: 'button button-primary', on: { click: () => actions.resume(target) } }, '続きから始める'),
+    h('details', { class: 'mission-start-options' },
+      h('summary', { class: 'button button-quiet' }, 'ほかの始め方'),
+      start('最初から始める', true),
+    ),
+  ];
 }
 
 /** 難易度の札。練習課題は難易度の代わりに「練習」 */
