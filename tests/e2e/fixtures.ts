@@ -259,7 +259,10 @@ export const START_BUTTON = /^(始める|最初から始める|もう一度解�
 export async function openMission(page: Page, missionId: string, options: { resume?: boolean } = {}): Promise<void> {
   await openMissions(page);
   const name = options.resume ? '続きから始める' : START_BUTTON;
-  await page.locator(`[data-mission="${missionId}"]`).getByRole('button', { name }).click();
+  const card = page.locator(`[data-mission="${missionId}"]`);
+  const action = card.getByRole('button', { name });
+  if (!options.resume && await action.isHidden()) await card.getByText('ほかの始め方', { exact: true }).click();
+  await action.click();
   await beginExercise(page);
 }
 
