@@ -25,11 +25,6 @@ export function inlineInfo(label: string, ...content: Content): HTMLElement {
 
 const infoButton = (label: string) => h('button', { type: 'button', class: 'info-button', 'aria-label': label }, h('span', { 'aria-hidden': true }, 'i'));
 
-/** 文字のボタンに畳んだ説明と、その入れ物を返す。開閉の操作は ⓘ と同じ */
-export function labelPopover(label: string, ...content: Content): HTMLElement {
-  return popover(h('button', { type: 'button', class: 'button button-quiet info-label' }, label), content);
-}
-
 /**
  * 見出しと、その区画の補足を畳んだ ⓘ を横に並べる。補足は、読まなくても操作できる内容にだけ使う
  * （次の一歩を決めるのに要る文は、畳まずに本文へ置く）
@@ -38,8 +33,8 @@ export function headingWithInfo(heading: HTMLElement, ...content: Content): HTML
   return h('div', { class: 'heading-info' }, heading, inlineInfo(`${heading.textContent} の説明`, ...content));
 }
 
-/** 呼び出し側が用意したボタン（いまのステージの印など）に説明を畳む。開閉の操作は ⓘ と同じ */
-export function popover(button: HTMLElement, content: Content, placement: 'overlay' | 'inline' = 'overlay'): HTMLElement {
+/** 説明用のボタンに説明を畳む。開閉の操作は ⓘ と同じ */
+function popover(button: HTMLElement, content: Content, placement: 'overlay' | 'inline' = 'overlay'): HTMLElement {
   const id = `info-${++sequence}`;
   const panel = h('div', { id, class: 'info-panel', role: 'note', hidden: true }, ...content);
   button.setAttribute('aria-expanded', 'false');
