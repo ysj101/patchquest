@@ -5,6 +5,7 @@ import { highlightSource } from '../syntax/highlight';
 import { isCurrent } from '../evaluator/evaluator';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { securityComparison } from './security-comparison';
+import { securityHistory } from './security-history';
 import { verdictKind, whyDefenseFailed } from './verdict';
 import { approachDeck } from './approach-deck';
 import { expectedActual, radioOption, status } from './components';
@@ -257,7 +258,11 @@ export class RepairPanel {
     }
     if (!report) return void this.results.replaceChildren();
     // 操作で直す課題には選び直す対策がないので、選び直しのボタンは出さない
-    fill(this.results, ...resultNodes(report, !isCurrent(report, attempt.configHash), whyDefenseFailed(snapshot), this.record ? null : this.rechooseButton));
+    fill(
+      this.results,
+      ...resultNodes(report, !isCurrent(report, attempt.configHash), whyDefenseFailed(snapshot), this.record ? null : this.rechooseButton),
+      securityHistory(snapshot),
+    );
   }
 
   /** 選んだ対策をその場で使う。切り替えが終わるまでは、ほかの対策を選べない */

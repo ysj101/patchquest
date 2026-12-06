@@ -78,10 +78,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       send: (request) => send(request),
     },
     {
-      tabs: [
-        { id: 'repair', label: '対策', panel: repair.element },
-        { id: 'debrief', label: '振り返り', panel: debrief.element },
-      ],
+      repair: repair.element,
+      debrief: debrief.element,
       investigationFooter: hints.place('investigation-hints-title'),
       callout: resultEffects.element,
     },

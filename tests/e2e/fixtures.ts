@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // E2E の通信制限と、演習の共通操作を提供する
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { MACHINE_TAG } from '../../playwright.config';
@@ -141,11 +142,11 @@ export async function resetToInitial(page: Page): Promise<void> {
 }
 
 /** 対策タブのパネル */
-export const repairPanel = (page: Page) => page.getByRole('tabpanel', { name: '対策' });
+export const repairPanel = (page: Page) => page.getByRole('region', { name: '対策', exact: true });
 
 /** 操作で直す課題で、対策タブを開いて、加えた変更をテストする */
 export async function testRepair(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await page.getByRole('button', { name: '攻撃とふだんの使い方をテストする' }).click();
 }
 
@@ -292,7 +293,7 @@ export async function enterWorkbench(page: Page): Promise<void> {
 /** 作業台の調査タブが見え、導入が閉じてタイトルへフォーカスが移ったことを確かめる */
 export async function expectWorkbench(page: Page): Promise<void> {
   await expect(page.locator('[data-anchor="briefing"]')).toBeHidden();
-  await expect(page.getByRole('tab', { name: '調査' })).toBeVisible();
+  await expect(page.locator('.work-phase:not([hidden])')).toBeVisible();
   await expect(page.locator('#exercise-title')).toBeFocused();
 }
 
@@ -316,7 +317,7 @@ async function finishBriefing(page: Page): Promise<void> {
 
 /** 対策パネルで対策を選ぶ。選ぶとその場で適用される */
 export async function applyDefense(page: Page, defense: string): Promise<void> {
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await page.getByRole('radio', { name: new RegExp(defense) }).check();
   await expect(page.getByText(`使っている対策：${defense}`)).toBeVisible();
 }
@@ -380,7 +381,7 @@ export const TEST_PACK_ANSWERS: Record<string, string> = { q1: '取得時に所�
  * correct は設問 ID → 正解のラベル。出ていない設問には答えず、正解の分からない設問が出たら止める。答えた設問 ID を返す
  */
 export async function answerTransferCheck(page: Page, correct: Record<string, string>): Promise<string[]> {
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await openExercisePhase(page, '振り返り');
   const asked = await page.locator('.transfer .question').evaluateAll((items) => items.map((item) => item.querySelector('input[type=radio]')?.getAttribute('name') ?? ''));
   for (const id of asked) {
     const label = correct[id];
@@ -419,7 +420,7 @@ export async function attemptOf(page: Page): Promise<string> {
 export async function enterAndReproduce(page: Page): Promise<string> {
   await enterWorkbench(page);
   const ticket = await attemptOf(page);
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
   return ticket;
 }

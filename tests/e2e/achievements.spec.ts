@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // 実績の解除通知・称号・履歴による条件と進捗の照合をブラウザで確かめる。
 import type { Page } from '@playwright/test';
 import { makeAttempt } from '../support/attempt';
@@ -23,7 +24,7 @@ async function back(page: Page): Promise<void> {
 
 test('ヒントなしで完走すると五つの実績を日時付きで表示し、再開しても通知を繰り返さない', async ({ page }) => {
   await startMission(page, 'test-pack');
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
   await expect(toast(page)).toContainText('実績解除：初めて再現');
   await defended(page);

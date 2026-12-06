@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // ステージの到達・取り消し・再開・別環境への復元を確かめる。
 import type { Page } from '@playwright/test';
 import { backToList, currentStage, expect, launchButton, openMission, openRawRequest, preview, reopenBriefing, startMission, test, ticketSeals, verifyWith, openHome } from './fixtures';
@@ -7,7 +8,7 @@ const stages = (page: Page) => page.getByRole('list', { name: 'ステージ', ex
 const count = (page: Page, total: number) => expect(stages(page).locator('li[data-state="done"]')).toHaveCount(total);
 
 async function apply(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await page.getByRole('radio', { name: /取り出すときに、ログイン中/ }).check();
   await expect(stages(page).locator('li').nth(3)).toHaveAttribute('data-state', 'done');
 }
@@ -22,7 +23,7 @@ test('IDOR の導入から調査・再現・対策・理解確認まで五段階
   await launchButton(page).click();
   await count(page, 1);
   await expect(stages(page).locator('li').first()).toContainText('事件を確認済');
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await openRawRequest(page);
   await page.locator('[data-anchor="request-editor"]').getByRole('button', { name: 'このリクエストを送る' }).click();
   await count(page, 2);
@@ -42,7 +43,7 @@ test('IDOR の導入から調査・再現・対策・理解確認まで五段階
   await verifyWith(page, '取り出すときに、ログイン中の利用者が持ち主かを確かめる');
   await expect(ticketSeals(page)).toContainText('防御：達成');
   await count(page, 4);
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await openExercisePhase(page, '振り返り');
   await page.getByRole('radio', { name: /^請求書を取り出す処理が/ }).check();
   await page.getByRole('radio', { name: /^編集する処理で、ログイン中/ }).check();
   await page.getByRole('button', { name: '答える' }).click();
