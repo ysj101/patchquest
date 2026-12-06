@@ -29,7 +29,8 @@ test('Worker が別のビルドなら、読み込み直しを案内し、読み�
   await expect(page.locator('.exercise')).toBeHidden();
 
   // 読み込み直したページは、新しい画面側と新しい Worker の組になる
-  await page.unroute(WORKER_SCRIPT);
+  // 開始前の確認は Worker を何度か起動し直す。応答の途中の要求を残して外すと、その要求の route.fulfill が失敗する
+  await page.unrouteAll({ behavior: 'wait' });
   await Promise.all([page.waitForEvent('load'), updateNotice(page).getByRole('button', { name: '読み込み直す' }).click()]);
   await openHome(page);
   await startTestPack(page);
