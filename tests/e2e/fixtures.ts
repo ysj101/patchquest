@@ -236,18 +236,19 @@ export async function importProgressFile(page: Page, json: unknown, note: string
 }
 
 const pageHeading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
-const siteNav = (page: Page) => page.getByRole('navigation', { name: 'ページ' });
 
-/** 見出しの「記録」から記録ページ（習熟度・実績）を開く */
+/** 課題一覧の設定から学習の記録を開く */
 export async function openRecords(page: Page): Promise<void> {
-  await siteNav(page).getByRole('button', { name: '記録' }).click();
+  await openMissions(page);
+  await settingsButton(page).click();
+  await page.getByRole('dialog', { name: '設定' }).getByRole('button', { name: '学習の記録を見る' }).click();
   await expect(pageHeading(page, '記録')).toBeVisible();
 }
 
-/** ページ移動の「課題」から課題一覧を開く。すでに一覧（見出しは PatchQuest）ならそのまま */
+/** 共通ヘッダーのロゴから課題一覧を開く。すでに一覧（見出しは PatchQuest）ならそのまま */
 export async function openMissions(page: Page): Promise<void> {
   if (await pageHeading(page, 'PatchQuest').isVisible()) return;
-  await siteNav(page).getByRole('button', { name: '課題' }).click();
+  await page.getByRole('button', { name: 'PatchQuest（課題一覧へ戻る）' }).click();
   await expect(pageHeading(page, 'PatchQuest')).toBeVisible();
 }
 

@@ -156,15 +156,6 @@ main > section > * + * { margin-top: 16px; }
 .seal[data-state='stale'] .seal-stamp { border-color: var(--warn); border-style: dotted; color: var(--warn); }
 @keyframes stamp { from { transform: rotate(-6deg) scale(1.25); opacity: 0.4; } to { transform: rotate(-6deg) scale(1); opacity: 1; } }
 
-/* 見出しの移動（課題 / 記録）。いまのページは下線で示す */
-.site-nav { display: flex; gap: 4px; margin-left: 8px; }
-.site-link {
-  border: 0; background: transparent; color: var(--muted); font-weight: 700; cursor: pointer;
-  min-height: 36px; padding: 0 12px; border-radius: 8px; border-bottom: 2px solid transparent;
-}
-.site-link:hover { background: var(--raised); color: var(--ink); }
-.site-link[aria-current='page'] { color: var(--ink); border-bottom-color: var(--primary); }
-
 /* 課題一覧と記録ページ */
 .mission-list, .records-page { display: grid; gap: 32px; min-width: 0; }
 

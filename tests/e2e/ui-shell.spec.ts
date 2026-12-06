@@ -185,7 +185,7 @@ test('進捗を保存し、続きから始め、書き出し・読み込み・�
 
   // 課題一覧に進捗の区画はなく、見出しの移動にも「進捗」はない
   await expect(page.getByRole('region', { name: '進捗', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'ページ' }).getByRole('button')).toHaveText(['課題', '記録']);
+  await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(0);
 
   // 進捗の道具は設定にある。戻った直後は見出しへスクロールしているので、ボタンを中央に寄せてから押す
   await settingsButton(page).evaluate((button) => button.scrollIntoView({ block: 'center' }));

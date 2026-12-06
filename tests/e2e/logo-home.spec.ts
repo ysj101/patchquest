@@ -59,7 +59,7 @@ test('演習画面・準備画面・記録ページからロゴで課題一覧�
   await openRecords(page);
   await logo(page).click();
   await expect(missionHeading(page)).toBeFocused();
-  await expect(page.getByRole('navigation', { name: 'ページ' }).getByRole('button', { name: '課題' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('banner').getByRole('button', { name: '記録', exact: true })).toHaveCount(0);
 
   // 点検の途中でも、ロゴで一覧へ戻れる
   await testPack(page).getByRole('button', { name: '始める', exact: true }).click();
