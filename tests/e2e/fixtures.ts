@@ -136,7 +136,9 @@ export async function rewriteWithSudoedit(page: Page, file: string, line: number
 
 /** 対策タブの「最初の状態に戻す」を押し、確認して戻す */
 export async function resetToInitial(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '最初の状態に戻す' }).click();
+  const reset = page.locator('[data-anchor="reset"]');
+  if ((await reset.getAttribute('open')) === null) await reset.locator('summary').click();
+  await reset.getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '最初の状態に戻す' }).click();
 }
 
@@ -259,7 +261,10 @@ export const START_BUTTON = /^(始める|最初から始める|もう一度解�
 export async function openMission(page: Page, missionId: string, options: { resume?: boolean } = {}): Promise<void> {
   await openMissions(page);
   const name = options.resume ? '続きから始める' : START_BUTTON;
-  await page.locator(`[data-mission="${missionId}"]`).getByRole('button', { name }).click();
+  const card = page.locator(`[data-mission="${missionId}"]`);
+  const action = card.getByRole('button', { name });
+  if (!options.resume && await action.isHidden()) await card.getByText('ほかの始め方', { exact: true }).click();
+  await action.click();
   await beginExercise(page);
 }
 

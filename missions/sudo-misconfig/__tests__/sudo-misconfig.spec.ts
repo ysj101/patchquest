@@ -159,7 +159,10 @@ test('機械の配布物を一度読めなくても、止まった理由が示�
   await page.route('**/linux.state.zst', (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
   await openHome(page);
   await showAdvancedMissions(page);
-  await page.locator('[data-mission="sudo-misconfig"]').getByRole('button', { name: /^(始める|最初から始める)$/ }).click();
+  const card = page.locator('[data-mission="sudo-misconfig"]');
+  const start = card.getByRole('button', { name: /^(始める|最初から始める)$/ });
+  if (await start.isHidden()) await card.getByText('ほかの始め方', { exact: true }).click();
+  await start.click();
   const preflight = page.locator('[data-anchor="preflight"]');
   await expect(preflight.getByRole('alert')).toContainText('安全な基準状態のテストを実行できませんでした: 配布物 linux.state.zst を読めません（404）', { timeout: 60_000 });
   // 題名を並べるのではなく、理由を 1 つにまとめて示す

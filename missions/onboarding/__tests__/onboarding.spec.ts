@@ -65,14 +65,12 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
   // 練習を終えたら、一覧の「まずは練習」は出さない
   await expect(guide(page)).toBeHidden();
   await expect(page.getByRole('button', { name: /まずは練習/ })).toHaveCount(0);
-  const stamps = page.locator('[data-mission="onboarding"]').getByRole('list', { name: 'スタンプ' });
-  await expect(stamps).toContainText('防御：達成');
-  await expect(stamps).toContainText('理解：達成');
-  // ページを開き直しても、一覧の印は記録どおり「達成」のまま（「再」に戻らない）
+  const row = page.locator('[data-mission="onboarding"]');
+  await expect(row.getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
+  const replay = row.getByRole('button', { name: 'もう一度解く', exact: true });
+  await expect(replay).toBeVisible();
   await page.reload();
-  await expect(stamps).toContainText('再現：達成');
-  await expect(stamps).toContainText('防御：達成');
-  await expect(stamps).toContainText('理解：達成');
+  await expect(replay).toBeVisible();
 });
 
 test('調査で送ったメモが、プレビューの最初の画面に出る', async ({ page }) => {
