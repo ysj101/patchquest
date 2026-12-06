@@ -106,7 +106,7 @@ test('表の最後の行でも、ⓘ の説明は表の枠で切れずに下ま�
   expect(bottomIsPanel).toBe(true);
 });
 
-test('課題は練習を先頭に難易度順に並び、難易度と進捗を文字で示し、どの課題もロックされない', async ({ page }) => {
+test('課題は練習を先頭に難易度順に並び、難易度を文字で示し、どの課題もロックされない', async ({ page }) => {
   const table = page.getByRole('list', { name: '課題の一覧' });
   const rows = table.locator('.mission-row');
   await expect(rows).toHaveCount(6);
@@ -117,10 +117,9 @@ test('課題は練習を先頭に難易度順に並び、難易度と進捗を�
   await expect(card(page, 'stored-xss').locator('.difficulty-label')).toHaveText('基本');
   // 順路の飾り（START・番号・GOAL・次の行の強調）は置かない
   await expect(page.locator('.map-marker, .map-goal, [data-next]')).toHaveCount(0);
+  await expect(page.locator('.mission-table-head').getByText('進捗', { exact: true })).toHaveCount(0);
   for (const id of ['onboarding', 'idor', 'stored-xss']) {
-    // 進捗は達成印だけで示す。未着手の行にも「未」の印が並び、「未着手」などの札は出さない
-    await expect(card(page, id).locator('.mission-progress .status')).toHaveCount(0);
-    await expect(card(page, id).getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');
+    await expect(card(page, id).getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
     await expect(card(page, id).getByRole('button', { name: '始める', exact: true })).toBeEnabled();
   }
   // Tab 順は表の順。練習の開始ボタンの次に入門の開始ボタンが来る
@@ -147,7 +146,7 @@ test('キーボードだけで課題一覧から始めると、開始前チェ�
   await page.keyboard.press('Enter');
   await expect(page.locator('#exercise-title')).toBeFocused();
   await expect(page.locator('footer .fictional-label')).toContainText('学習用に、わざとセキュリティホールを入れた架空のサービスです。');
-  await expect(page.getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');
+  await expect(page.getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
 });
 
 test('攻撃が成立しない課題は開始できず、理由と次の操作を示す', async ({ page }) => {
@@ -174,7 +173,7 @@ test('進捗を保存し、続きから始め、書き出し・読み込み・�
   await card(page, 'test-pack').getByRole('button', { name: '始める', exact: true }).click();
   const ticket = await enterAndReproduce(page);
   await backToList(page).click();
-  await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toContainText('再現：達成');
+  await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
   await expect(card(page, 'test-pack').locator('.mission-actions').getByRole('button')).toHaveText(['続きから始める', '最初から始める']);
 
   // 続きから始めると、同じ演習票（同じ seed）で環境を作り直す
