@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // ミッション導入の表示・読み直しと、続きから始めるときのスキップを確かめる
 import type { Page } from '@playwright/test';
 import { backToList, expect, expectWorkbench, launchButton, openMission, reopenBriefing, reproduceNoteLeak, test, ticketSeals, openHome } from './fixtures';
@@ -53,7 +54,7 @@ test('同じ課題の再挑戦では導入を再び表示し、続きからは�
   await expect(briefing(page)).toBeVisible();
   // 続きから始められるのは、達成印が 1 つ付いてから
   await launchButton(page).click();
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
   await backToList(page).click();
   await openMission(page, 'test-pack', { resume: true });
@@ -101,7 +102,7 @@ test('再現を達成した練習を再読み込みして続きから始める�
   await openHome(page);
   await openMission(page, 'onboarding');
   await launchButton(page).click();
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await page.getByRole('button', { name: '送る', exact: true }).click();
   await expect(ticketSeals(page)).toContainText('再現：達成');
   await backToList(page).click();

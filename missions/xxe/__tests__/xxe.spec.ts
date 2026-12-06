@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // ミッション「XML の取り込みで、サーバのファイルが混ざるのを防ぐ」（XXE、Issue #239）。
 // 通信の API を塞いだ Worker の中の libxml2 で、外部実体が指すサーバのファイル（架空）の中身がメモに入り、
 // 外部実体の読み込みを禁じるオプションを足したときだけ合格する。ネットワークだけを禁じても不合格、取り込みを止めると正常系が壊れる
@@ -26,7 +27,7 @@ async function importedBy(page: Page, send: () => Promise<void>) {
 /** 調査の操作で、サーバのファイルを指す XML を取り込む */
 function importPointingAt(page: Page, path: string) {
   return importedBy(page, async () => {
-    await page.getByRole('tab', { name: '調査' }).click();
+    await openExercisePhase(page, '調査');
     await page.getByLabel('読ませるファイルの場所', { exact: true }).fill(path);
     await page.locator('form.action').filter({ hasText: 'サーバのファイルを指す XML を取り込む' }).getByRole('button', { name: '送る', exact: true }).click();
   });
@@ -44,8 +45,10 @@ test('外部実体でサーバのファイルがメモに入り、外部実体�
   // 教材アプリの画面から、見本の XML を取り込める
   await app.getByRole('button', { name: '取り込み', exact: true }).click();
   await app.getByRole('button', { name: '見本を入れる' }).click();
+  await expect(app.getByLabel('取り込む XML')).toHaveValue(/<memos>/);
   await app.getByRole('button', { name: '取り込む', exact: true }).click();
-  await expect(app.getByRole('status')).toHaveText('1 件のメモを取り込みました。');
+  // 断られたときは、断った理由の文が失敗の出力に出るよう、エラーの表示も拾う
+  await expect(app.locator('p[role="status"], p.error')).toHaveText('1 件のメモを取り込みました。');
   await expect(app.getByText('段ボールを 10 箱もらう')).toBeVisible();
 
   // 解析できない XML は、よくある原因の説明を、句点ごとに行を改めて出す。パーサーが出した文も残す

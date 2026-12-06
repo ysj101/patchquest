@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // ミッション「パスワードのファイルを、自分だけが読めるようにする」（ベータ版・短い課題）。カタログに登録し、設定でベータ版の表示を有効にすると一覧に出て、
 // ターミナルで、ほかの利用者として設定ファイルを読んで再現する。書けなくするだけ（444）では不合格、持ち主も読めなくする（000）と正常系の失敗で不合格（A05）、
 // 持ち主だけが読めるようにする（600）と合格し（A04）、演習中の機械でも、ほかの利用者は断られる
@@ -26,7 +27,7 @@ test('ほかの利用者として設定ファイルを読んで再現し、444�
   await enterWorkbench(page);
 
   // 調べ方は、権限を読んで、実際に読めるかを確かめる操作を示し、直し方は書かない
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   expect(await guideCodes(page, '調べ方')).toEqual(expect.arrayContaining(['cat runbook.txt', 'ls -l ファイルのパス', 'id', 'cat ファイルのパス']));
   await expect(page.getByRole('region', { name: '調べ方' })).not.toContainText('chmod');
 

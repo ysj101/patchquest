@@ -16,8 +16,6 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await turnMotionOffWithKeyboard(page);
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
 
-  await tabTo(page, '調査');
-  await expect(page.getByRole('tab', { name: '調査' })).toBeFocused();
   // 初期画面が残した alice の一覧応答だけを読み、操作はキーボードで行う。
   const entry = page.locator('.log-entry').filter({ hasText: 'alice → GET /notes' }).first();
   await tabTo(page, entry.locator('summary'));
@@ -36,9 +34,9 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await page.keyboard.press('Enter');
   await expect(ticketSeals(page)).toContainText('再現：達成');
 
-  await tabTo(page, '調査');
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: '対策' })).toBeFocused();
+  await tabTo(page, '対策へ進む');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: '対策', exact: true })).toBeFocused();
   const defense = page.getByRole('radio', { name: /^所有者を照合する/ });
   // どれも選んでいないときは、Tab で最初の候補に入る。選ぶとその場で使われ、切り替えの後もフォーカスは選んだ候補に残る
   const options = page.locator('.defense-choices input');
@@ -56,9 +54,9 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await expectSealMatchesVerdict(page);
   await expect(ticketSeals(page)).toContainText('防御：達成');
 
-  await tabTo(page, '対策');
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: '振り返り' })).toBeFocused();
+  await tabTo(page, '振り返りへ進む');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: '振り返り', exact: true })).toBeFocused();
   await tabTo(page, page.getByRole('radio', { name: '取得時に所有者を照合する', exact: true }));
   await page.keyboard.press('Space');
   await tabTo(page, '答える');

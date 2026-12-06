@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // オンボーディング（練習用パック）。一覧の「まずは練習」から、操作ガイドに沿って
 // 体験する → なおす → たしかめる → ふりかえる を最後まで進められる
 import type { Page } from '@playwright/test';
@@ -27,19 +28,19 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
   await launchButton(page).click();
   await expect(page.locator('.stage-progress')).toBeHidden();
 
-  // 作業台は調査タブから始まるので、案内先はそのまま操作の区画を指す
+  // 作業台は調査から始まるので、案内先はそのまま操作の区画を指す
   await expectStep(page, '1 / 5', '不具合を体験してみよう');
   await expect(guide(page)).toContainText('今回の依頼を確認できました！');
   await expect(target(page)).toHaveAttribute('data-anchor', 'actions');
   await page.getByRole('button', { name: '送る', exact: true }).click();
   await expect(seals(page)).toContainText('再現：達成');
 
-  // 「場所を表示」は、案内先のタブを開いてフォーカスを移す
+  // 「場所を表示」は、案内先の作業を開いてフォーカスを移す
   await expectStep(page, '2 / 5', 'なおし方を選ぼう');
   await expect(guide(page)).toContainText('保存できてしまいました');
-  await expect(target(page)).toHaveText('対策');
+  await expect(target(page)).toHaveText('対策へ進む');
   await guide(page).getByRole('button', { name: '場所を表示' }).click();
-  await expect(page.getByRole('tab', { name: '対策' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('region', { name: '対策', exact: true })).toBeVisible();
   await expect(page.locator('[data-anchor="defense-panel"]')).toBeFocused();
 
   // 不十分な対策では「おしい！」と次の手を示し、正しい対策で次へ進む
@@ -52,7 +53,7 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
 
   await expectStep(page, '4 / 5', 'ふりかえろう');
   await expect(guide(page)).toContainText('合格！ 攻撃を防げました');
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await openExercisePhase(page, '振り返り');
   await page.getByRole('radio', { name: 'コメントを保存するときに文字数を確かめる' }).check();
   await page.getByRole('button', { name: '答える' }).click();
   await expect(seals(page)).toContainText('理解：達成');
@@ -76,7 +77,7 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
 test('調査で送ったメモが、プレビューの最初の画面に出る', async ({ page }) => {
   await startMission(page, 'onboarding');
   const frame = preview(page);
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const title = await page.getByLabel('タイトル（49 文字）').inputValue();
   await expect(frame.getByRole('button', { name: title })).toHaveCount(0);
 
@@ -94,7 +95,7 @@ test('「入力欄で 41 文字目を打てなくする」を適用すると、�
   await frame.getByRole('button', { name: '＋ 新しいメモ' }).click();
   await expect(frame.getByLabel('タイトル')).not.toHaveAttribute('maxlength');
 
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await page.getByRole('radio', { name: /入力欄で 41 文字目を打てなくする/ }).check();
   await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await frame.getByRole('button', { name: '＋ 新しいメモ' }).click();

@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // 課題「エラーの文から、中の作りがもれるのを防ぐ」（CWE-209、Issue #273）。ほかの利用者が使っている表示名を送ると、
 // SQLite のエラーの文と SQL の文が応答と画面に出る。決まった文を返してログにだけ残す対策だけが合格し、
 // SQL の文だけを外す・成功として返す、は合格しない
@@ -31,7 +32,7 @@ test('表示名の保存の失敗で内部の情報が応答に出て、決ま�
   const app = e2e.preview(page);
 
   // だれも使っていない表示名は保存できる。これだけでは再現にならない
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await sendFromPanel(page, 'だれも使っていない名前（taro.yamada）', 200);
   await expect(e2e.ticketSeals(page)).not.toContainText('再現：達成');
 
@@ -67,7 +68,7 @@ test('表示名の保存の失敗で内部の情報が応答に出て、決ま�
   await changeDisplayName(page, 'carol');
   await expect(app.getByRole('alert')).toContainText(FIXED);
   await expect(app.getByRole('alert')).not.toContainText('users');
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const fixed = await sendFromPanel(page, 'bob さんが使っている名前（bob）', 409);
   await expect(fixed).toContainText(FIXED);
   await expect(fixed).toContainText(`SQL の失敗：SQLITE_CONSTRAINT_UNIQUE: sqlite3 result code 2067: ${SQLITE_MESSAGE}`);

@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // ミッション3「検索条件からの情報漏えいを防ぐ」（SQL インジェクション、Issue #19）。
 // 登録済みの検索語で他人のメモが返り（A10）、値としてバインドすると日本語・引用符・該当なしも守れる（A11）。
 // UNION という語だけを止めても不合格、検索を止めると正常系が壊れる
@@ -38,7 +39,7 @@ test('登録済みの検索語で他人のメモが返り、値としてのバ�
   const app = preview(page);
 
   // A10：登録済みの検索語で所有者の条件を迂回し、別の利用者のメモが結果に含まれる
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await page.getByLabel('登録済みの検索語', { exact: true }).selectOption({ label: '持ち主の条件を広げる（タイトル）' });
   await page.getByRole('button', { name: '送る', exact: true }).click();
   await expect(seals(page)).toContainText('再現：達成');
