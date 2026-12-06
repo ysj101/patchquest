@@ -14,3 +14,4 @@ export * from './attempt-progress';
 export * from './challenge';
 export * from './guards';
 export * from './hook';
+export * from './random';

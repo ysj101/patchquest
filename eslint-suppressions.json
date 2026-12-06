@@ -56,7 +56,7 @@
       "count": 1
     }
   },
-  "apps/shared/random.ts": {
+  "platform/contract/random.ts": {
     "id-length": {
       "count": 2
     }

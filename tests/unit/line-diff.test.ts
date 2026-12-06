@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyEdits, parseEdits } from '../../apps/shell/edits';
 import { diffEdits } from '../../apps/shell/line-diff';
-import { random } from '../../apps/shared/random';
+import { random } from '../../platform/contract';
 
 describe('前後の行の違いを、編集にする', () => {
   it('違いがなければ、編集はない', () => {
