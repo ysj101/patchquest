@@ -181,7 +181,7 @@ main > section > * + * { margin-top: 16px; }
 .mission-section { display: grid; gap: 8px; }
 /* 課題の表。見出し行と各行は同じ列幅で並べ、狭い幅では縦に積む。ⓘ の説明が表の外へはみ出せるよう、overflow では切り取らない */
 .mission-table { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.mission-table-head, .mission-card { display: grid; grid-template-columns: minmax(0, 1fr) 72px 200px 72px 190px; gap: 0 16px; align-items: center; padding: 0 16px; }
+.mission-table-head, .mission-card { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px 190px; gap: 0 16px; align-items: center; padding: 0 16px; }
 .mission-table-head { font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; border-bottom: 1px solid var(--line); }
 .mission-table-head > span { padding: 10px 0; }
 .mission-rows { list-style: none; margin: 0; padding: 0; }
@@ -226,7 +226,6 @@ main > section > * + * { margin-top: 16px; }
 .difficulty-label[data-difficulty='beginner'] { color: #9fd7b1; border-color: #2d5a3c; }
 .difficulty-label[data-difficulty='intermediate'] { color: #f2c97d; border-color: #6b5420; }
 .difficulty-label[data-difficulty='advanced'] { color: #f0a0a0; border-color: #6b2d2d; }
-.mission-progress { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .mission-actions { justify-content: flex-end; }
 @media (max-width: 1200px) {
   .mission-table-head { display: none; }
