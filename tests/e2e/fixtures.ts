@@ -184,7 +184,7 @@ export async function expectReproduced(page: Page): Promise<void> {
   await expect(page.locator('.result-callout')).toContainText('セキュリティホールを再現できました');
 }
 
-/** いまのステージの印。マウスを乗せるか押すと、今やることを重ねて出す */
+/** いまのステージ */
 export const currentStage = (page: Page) => page.getByRole('list', { name: 'ステージ', exact: true }).locator('[aria-current="step"]');
 
 export const launchButton = (page: Page) => page.getByRole('button', { name: 'ミッション開始', exact: true });
@@ -297,10 +297,9 @@ export async function expectWorkbench(page: Page): Promise<void> {
   await expect(page.locator('#exercise-title')).toBeFocused();
 }
 
-/** 作業台の「依頼」を開き、その中の「導入をもう一度見る」で導入へ戻る */
+/** 作業台から依頼を読み直す */
 export async function reopenBriefing(page: Page): Promise<void> {
-  await page.locator('.desk-request').getByRole('button', { name: '依頼' }).click();
-  await page.getByRole('button', { name: '導入をもう一度見る' }).click();
+  await page.getByRole('button', { name: '依頼を読み直す', exact: true }).click();
 }
 
 /** 開始前チェックに合格すると、ボタンを押さずに演習画面へ進む */

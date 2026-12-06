@@ -200,17 +200,6 @@ test('再現より先に対策を使うと、対策を外して再現する案�
   await expect(note).toBeHidden();
 });
 
-test('説明の外を押すと、重ねて出したステージの説明が閉じる', async ({ page }) => {
-  await page.getByRole('tab', { name: '対策' }).click();
-  await page.locator('.stage-now').click();
-  const note = page.getByRole('note').filter({ hasText: '今やること' });
-  await expect(note).toBeVisible();
-  await note.click();
-  await expect(note).toBeVisible();
-  await repairPanel(page).getByRole('heading', { name: 'やり直す' }).click();
-  await expect(note).toBeHidden();
-});
-
 test('見出しの ⓘ の説明は、下のボタンに重ならず、開いたままボタンを押せる', async ({ page }) => {
   await page.getByRole('tab', { name: '対策' }).click();
   const panel = repairPanel(page);
