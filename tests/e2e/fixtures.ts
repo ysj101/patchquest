@@ -175,7 +175,7 @@ export async function expectDefended(page: Page): Promise<void> {
 /** 検証結果のパネル */
 export const verifyResults = (page: Page) => page.locator('[data-anchor="results"]');
 /** 演習票の達成印 */
-export const ticketSeals = (page: Page) => page.locator('.ticket').getByRole('list', { name: 'スタンプ' });
+export const ticketSeals = (page: Page) => page.locator('.ticket-seals').getByRole('list', { name: 'スタンプ', includeHidden: true });
 
 /** 導入を閉じてミッションを始めるボタン */
 /** プレイヤーの操作で再現の達成印が付き、再現できたことを通知で伝えていることを確かめる */

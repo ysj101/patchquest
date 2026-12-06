@@ -252,6 +252,8 @@ main > section > * + * { margin-top: 16px; }
 .ticket-main { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; flex: 1 1 280px; min-width: 0; }
 .ticket h1 { font-size: 1.1rem; }
 .ticket-back::before { content: '← '; }
+.ticket-progress summary { cursor: pointer; }
+.ticket-progress .seals { margin-top: 6px; }
 .desk-status { margin-top: 24px; padding: 0 12px; font-size: 0.72rem; color: var(--muted); text-align: center; }
 
 /* 作業台：上の帯に依頼（重ねて出す）・ステージ・守るものと壊さないこと、左に教材アプリと観測ログ、右に道具。教材アプリに幅を残すため、依頼は列にしない */
@@ -541,6 +543,7 @@ h1[tabindex='-1']:focus, h3[tabindex='-1']:focus { outline: none; }
 .stage-status { font-size: 0.75rem; color: var(--muted); }
 .stage-arrow { color: var(--muted); }
 .stage-instruction { margin: 0; }
+main:has(> .guide:not([hidden])) .stage-progress { display: none; }
 .stages .stage-arrived { animation: rise-in 0.3s ease-out; }
 
 .security-history ol { display: grid; gap: 16px; padding-left: 24px; }

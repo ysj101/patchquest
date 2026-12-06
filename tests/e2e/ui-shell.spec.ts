@@ -146,7 +146,11 @@ test('キーボードだけで課題一覧から始めると、開始前チェ�
   await page.keyboard.press('Enter');
   await expect(page.locator('#exercise-title')).toBeFocused();
   await expect(page.locator('footer .fictional-label')).toContainText('学習用に、わざとセキュリティホールを入れた架空のサービスです。');
-  await expect(page.getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
+  const stamps = page.getByRole('list', { name: 'スタンプ' });
+  await expect(stamps).toBeHidden();
+  await page.getByText('達成印', { exact: true }).press('Enter');
+  await expect(stamps).toBeVisible();
+  await expect(stamps).toContainText('再現：未達成');
 });
 
 test('攻撃が成立しない課題は開始できず、理由と次の操作を示す', async ({ page }) => {

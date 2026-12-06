@@ -25,7 +25,7 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
   await guide(page).getByRole('button', { name: '場所を表示' }).click();
   await expect(page.locator('[data-anchor="briefing"]')).toBeFocused();
   await launchButton(page).click();
-  await expect(page.locator('.stage-instruction')).toHaveText('今やること：調査で、手がかりを集めます。');
+  await expect(page.locator('.stage-progress')).toBeHidden();
 
   // 作業台は調査タブから始まるので、案内先はそのまま操作の区画を指す
   await expectStep(page, '1 / 5', '不具合を体験してみよう');
@@ -33,7 +33,6 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
   await expect(target(page)).toHaveAttribute('data-anchor', 'actions');
   await page.getByRole('button', { name: '送る', exact: true }).click();
   await expect(seals(page)).toContainText('再現：達成');
-  await expect(page.locator('.stage-instruction')).toHaveText('今やること：対策を選びます。');
 
   // 「場所を表示」は、案内先のタブを開いてフォーカスを移す
   await expectStep(page, '2 / 5', 'なおし方を選ぼう');
@@ -53,7 +52,6 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
 
   await expectStep(page, '4 / 5', 'ふりかえろう');
   await expect(guide(page)).toContainText('合格！ 攻撃を防げました');
-  await expect(page.locator('.stage-instruction')).toHaveText('今やること：振り返りで、原因と対策を確認します。');
   await page.getByRole('tab', { name: '振り返り' }).click();
   await page.getByRole('radio', { name: 'コメントを保存するときに文字数を確かめる' }).check();
   await page.getByRole('button', { name: '答える' }).click();
@@ -118,4 +116,14 @@ test('ガイドのステップは飛ばせる。練習用でない課題を始�
   await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '始める', exact: true }).click();
   await expect(guide(page)).toBeHidden();
   await expect(target(page)).toHaveCount(0);
+});
+
+test('練習の操作ガイドを閉じると通常の進行と次の一手を読める', async ({ page }) => {
+  await startMission(page, 'onboarding');
+  await expect(guide(page)).toBeVisible();
+  await expect(page.locator('.stage-progress')).toBeHidden();
+  await guide(page).getByRole('button', { name: 'ガイドを閉じる' }).click();
+  await expect(guide(page)).toBeHidden();
+  await expect(page.locator('.stage-instruction')).toBeVisible();
+  await expect(page.locator('.stage-instruction')).toContainText('手がかりを集めます');
 });
