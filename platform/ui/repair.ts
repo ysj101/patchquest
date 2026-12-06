@@ -5,6 +5,7 @@ import { highlightSource } from '../syntax/highlight';
 import { isCurrent } from '../evaluator/evaluator';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { securityComparison } from './security-comparison';
+import { securityHistory } from './security-history';
 import { verdictKind, whyDefenseFailed } from './verdict';
 import { approachDeck } from './approach-deck';
 import { DEFENSE_PLACE, seededOrder } from './choice-order';
@@ -65,7 +66,7 @@ function outcomeGroups(report: VerificationReport, stale: boolean): HTMLElement[
 
 /** 各テストの期待と実測。初めは閉じ、結論の行だけを先に見せる */
 function resultDetails(report: VerificationReport, stale: boolean): HTMLElement {
-  return h('details', { class: 'verify-details' }, h('summary', { role: 'button' }, '詳しく見る'), ...outcomeGroups(report, stale));
+  return h('details', { class: 'verify-details' }, h('summary', { role: 'button' }, '詳しく見る'), securityComparison(report), ...outcomeGroups(report, stale));
 }
 
 /** 不合格のテストを先頭二件まで、1 件ずつ分け、理由と題名・正しい結果・実際の結果を行を分けて示す。残りの件数は添える（全件は「詳しく見る」にある） */
@@ -82,8 +83,8 @@ function resultNodes(report: VerificationReport, stale: boolean, whyItFailed: st
     stale ? h('p', { class: 'banner banner-warn' }, STALE_VERIFICATION) : null,
     verdict(report),
     ...(insufficient ? failureList(report) : []),
-    insufficient ? rechoose : null,
-    securityComparison(report, whyItFailed),
+    insufficient && whyItFailed ? h('p', { class: 'conclusion-why' }, whyItFailed) : null,
+    insufficient ? (rechoose ?? h('p', {}, '教材アプリで変更を見直し、もう一度テストしてください。')) : null,
     resultDetails(report, stale),
   ];
 }
@@ -259,7 +260,7 @@ export class RepairPanel {
   private showResults(snapshot: ExerciseSnapshot): void {
     const { attempt } = snapshot;
     const report = attempt.lastVerification;
-    const key = `${attempt.attemptId}|${report?.runId}|${attempt.configHash}|${snapshot.platformError}|${snapshot.vulnerableVerification?.runId}`;
+    const key = `${attempt.attemptId}|${report?.runId}|${attempt.configHash}|${snapshot.defenseCurrent}|${snapshot.platformError}|${snapshot.vulnerableVerification?.runId}`;
     if (!this.resultsGuard.changed(key)) return;
     this.resultsSection.hidden = !report && !snapshot.platformError;
     if (snapshot.platformError) {
@@ -268,7 +269,12 @@ export class RepairPanel {
     }
     if (!report) return void this.results.replaceChildren();
     // 操作で直す課題には選び直す対策がないので、選び直しのボタンは出さない
-    fill(this.results, ...resultNodes(report, !isCurrent(report, attempt.configHash), whyDefenseFailed(snapshot), this.record ? null : this.rechooseButton));
+    const stale = !isCurrent(report, attempt.configHash) || (report.passed && !snapshot.defenseCurrent);
+    fill(
+      this.results,
+      ...resultNodes(report, stale, whyDefenseFailed(snapshot), this.record ? null : this.rechooseButton),
+      securityHistory(snapshot),
+    );
   }
 
   /** 選んだ対策をその場で使う。切り替えが終わるまでは、ほかの対策を選べない */

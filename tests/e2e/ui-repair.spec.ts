@@ -1,5 +1,6 @@
+import { openExercisePhase, resetToInitial } from './exercise-phase';
 // 学習UI：対策パネル・検証結果・ヒント・振り返り（Issue #13）
-import { resetToInitial, attemptOf, backToList, enterWorkbench, expect, openMission, openRawRequest, reproduceNoteLeak, preview, repairPanel, startMission, test, ticketSeals as seals, verifyResults, verifyWith } from './fixtures';
+import { attemptOf, backToList, enterWorkbench, expect, openMission, openRawRequest, reproduceNoteLeak, preview, repairPanel, startMission, test, ticketSeals as seals, verifyResults, verifyWith } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await startMission(page, 'test-pack');
@@ -22,22 +23,23 @@ test('正常系を壊す対策は、検証結果に理由と期待・実測が�
 });
 
 test('再現・正しい対策・理解確認をそろえると解決になり、対策を変えると防御は再検証待ちになる', async ({ page }) => {
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
   await verifyWith(page, '所有者を照合する');
   await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
   await expect(seals(page)).toContainText('防御：達成');
+  const history = verifyResults(page).locator('.security-history');
+  await expect(history).not.toHaveAttribute('open');
+  await expect(history.locator('summary')).toHaveText('改善履歴');
 
-  await page.getByRole('tab', { name: '振り返り' }).click();
-  await expect(page.getByRole('tabpanel', { name: '振り返り' })).toContainText('所有者を照合していない');
-  // 原因と効く理由は開いたままにし、覚えておくこと・改善履歴は畳んでおく
-  const debrief = page.getByRole('tabpanel', { name: '振り返り' });
+  await openExercisePhase(page, '振り返り');
+  await expect(page.getByRole('region', { name: '振り返り' })).toContainText('所有者を照合していない');
+  // 原因と効く理由は開いたままにし、覚えておくことは畳んでおく
+  const debrief = page.getByRole('region', { name: '振り返り' });
   await expect(debrief).toContainText('取得時に照合する');
   await expect(debrief.getByText('画面ではなく処理で守る')).toBeHidden();
   await debrief.locator('.debrief-takeaway summary').click();
   await expect(debrief.getByText('画面ではなく処理で守る')).toBeVisible();
-  await expect(debrief.locator('.security-history')).not.toHaveAttribute('open');
-  await expect(debrief.locator('.security-history summary')).toHaveText('改善履歴');
   await page.getByRole('radio', { name: '一覧のリンクを隠す' }).check();
   await page.getByRole('button', { name: '答える' }).click();
   await expect(page.locator('.question')).toContainText('不正解');
@@ -50,17 +52,15 @@ test('再現・正しい対策・理解確認をそろえると解決になり�
   // 3 つのスタンプがそろうと、ステージはすべて済みになる
   await expect(page.getByRole('list', { name: 'ステージ', exact: true }).locator('li[data-state="done"]')).toHaveCount(5);
 
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await page.getByRole('button', { name: '対策を外す' }).click();
   await expect(verifyResults(page)).toContainText('これは前の結果です');
   await expect(seals(page)).toContainText('防御：記録あり（もう一度テストすると確定）');
 });
 
 test('キーボードで対策を選ぶとその場で使われ、説明は選んだ対策の分だけ出て、続けて検証できる', async ({ page }) => {
-  await page.getByRole('tab', { name: '調査' }).focus();
-  await page.keyboard.press('End');
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('tab', { name: '対策' })).toBeFocused();
+  await page.getByRole('button', { name: '対策へ進む' }).press('Enter');
+  await expect(page.getByRole('heading', { name: '対策', exact: true })).toBeFocused();
   // 始めはどれも選ばれておらず、説明も参考コードも外すボタンも出ていない
   const options = page.locator('.defense-option');
   const checked = page.locator('.defense-choices').getByRole('radio', { checked: true });
@@ -94,7 +94,7 @@ test('キーボードで対策を選ぶとその場で使われ、説明は選�
 });
 
 test('ヒントは段階的に開け、解法は確認してから表示する', async ({ page }) => {
-  const hints = page.getByRole('tabpanel', { name: '調査' }).locator('[data-anchor="hints"]');
+  const hints = page.getByRole('region', { name: '調査' }).locator('[data-anchor="hints"]');
   await hints.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await expect(hints).toContainText('ID を変えると何が返るか');
   await expect(hints.getByRole('button', { name: 'ヒント 2（調べ方）を見る' })).toBeFocused();
@@ -112,7 +112,7 @@ test('ヒントは段階的に開け、解法は確認してから表示する',
 
 test('最初の状態に戻すと対策とデータが戻り、課題一覧から最初から始めると新しい演習票になる', async ({ page }) => {
   const editor = page.locator('[data-anchor="request-editor"]');
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await openRawRequest(page);
   await editor.getByLabel('メソッド').selectOption('POST');
   await editor.getByLabel('パス').fill('/notes');
@@ -137,7 +137,7 @@ test('最初の状態に戻すと対策とデータが戻り、課題一覧か�
 });
 
 test('不合格のあと①に戻って、別の対策を選び直せる', async ({ page }) => {
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(page.getByRole('heading', { name: '① 対策を選ぶ' })).toBeVisible();
   // テストするまでは、結果の区画を出さない
   await expect(verifyResults(page)).toBeHidden();
@@ -176,7 +176,7 @@ test('対策を適用した演習を続きから始めると、開始前チェ�
   await enterWorkbench(page);
   const resumed = page.locator('.exercise').getByText('前回の対策「所有者を照合する」を使い直しました');
   await expect(resumed).toBeVisible();
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(page.getByText('使っている対策：所有者を照合する')).toBeVisible();
   // 記録の合格は、再検証するまで現在の合格として扱わない
   await expect(seals(page)).toContainText('防御：記録あり（もう一度テストすると確定）');
@@ -187,23 +187,23 @@ test('対策を適用した演習を続きから始めると、開始前チェ�
 
 test('再現より先に対策を使うと、対策を外して再現する案内が出て、対策を外すか再現が済むと消える', async ({ page }) => {
   const note = repairPanel(page).getByText('「再現」がまだです。');
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(note).toBeHidden();
   await page.getByRole('radio', { name: /所有者を照合する/ }).check();
   await expect(note).toContainText('「対策を外す」を押してから、報告されたトラブルを教材アプリで起こします。');
   await page.getByRole('button', { name: '対策を外す' }).click();
   await expect(note).toBeHidden();
 
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await page.getByRole('radio', { name: /所有者を照合する/ }).check();
   await expect(page.getByText('使っている対策：所有者を照合する')).toBeVisible();
   await expect(note).toBeHidden();
 });
 
 test('見出しの ⓘ の説明は、下のボタンに重ならず、開いたままボタンを押せる', async ({ page }) => {
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   const panel = repairPanel(page);
   const note = panel.getByRole('note').filter({ hasText: '自動で確かめます' });
   const verify = panel.getByRole('button', { name: '攻撃とふだんの使い方をテストする' });
@@ -226,8 +226,8 @@ test('見出しの ⓘ の説明は、下のボタンに重ならず、開いた
 });
 
 test('区画の補足は ⓘ に畳んであり、キーボードで開いて読め、Esc で閉じる', async ({ page }) => {
-  await page.getByRole('tab', { name: '対策' }).click();
-  const panel = page.getByRole('tabpanel', { name: '対策' });
+  await openExercisePhase(page, '対策');
+  const panel = page.getByRole('region', { name: '対策' });
   await expect(panel).not.toContainText('直し方のヒントです。', { useInnerText: true });
   await expect(panel).not.toContainText('自動で確かめます', { useInnerText: true });
   await expect(panel).not.toContainText('スタンプは残ります', { useInnerText: true });
@@ -235,7 +235,7 @@ test('区画の補足は ⓘ に畳んであり、キーボードで開いて読
   const hint = panel.getByRole('button', { name: 'ヒント の説明' });
   await hint.focus();
   await page.keyboard.press('Enter');
-  await expect(panel.getByRole('note').filter({ hasText: '直し方のヒントです。調べるときのヒントは、「調査」のタブにあります。見ても減点はありません。' })).toBeVisible();
+  await expect(panel.getByRole('note').filter({ hasText: '直し方のヒントです。調べるときのヒントは、調査へ戻ると見られます。見ても減点はありません。' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel.getByRole('note').filter({ hasText: '直し方のヒントです。' })).toBeHidden();
   await expect(hint).toBeFocused();
@@ -261,9 +261,9 @@ test('区画の補足は ⓘ に畳んであり、キーボードで開いて読
 });
 
 test('対策の候補は、続きから始めても同じ順に並ぶ', async ({ page }) => {
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   const labels = page.locator('.defense-option strong');
   const shown = await labels.allTextContents();
   expect([...shown].sort()).toEqual(['すべて拒否する', '所有者を照合する', '表示だけ変える']);
@@ -271,6 +271,6 @@ test('対策の候補は、続きから始めても同じ順に並ぶ', async ({
   await backToList(page).click();
   await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '続きから始める' }).click();
   await enterWorkbench(page);
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(labels).toHaveText(shown);
 });

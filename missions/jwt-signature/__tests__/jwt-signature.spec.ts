@@ -1,3 +1,4 @@
+import { showObservation } from '../../../tests/e2e/observation-history';
 // 課題「書き換えたトークンを断る」（Issue #237）。教材アプリの「ログイントークン」の画面でトークンを分けて読み、
 // 中身の名前を書き換えて送ると他人のメモが返って再現になる。署名が付いているかを見るだけでは不合格、
 // すべて断ると正常系が壊れ、鍵で署名を計算し直して比べると合格する。通信・保存の API を塞いだ Worker の中で、WebCrypto の署名と検証が動くことも兼ねて確かめる
@@ -66,7 +67,9 @@ test('トークンの中身を書き換えて他人のメモを取り出し、�
   await expect(result(page).getByRole('heading', { name: /^alice さんのメモ/ })).toBeVisible();
   await expect(result(page)).toContainText('（alice）');
   await expect(seals(page)).toContainText('再現：達成');
-  await page.locator('[data-anchor="investigation-log"]').getByText('POST /api/token/memos').first().click();
+  const entry = page.locator('[data-anchor="investigation-log"]').getByText('POST /api/token/memos').first();
+  await showObservation(page, entry);
+  await entry.click();
   await expect(page.locator('[data-anchor="investigation-log"]')).toContainText('トークン：受け付けた（中身を読んだだけ）・トークンに書かれた利用者 alice・署名 鍵で計算した値と合わない');
 
   // 署名が付いているかを見るだけでは、書き換えたトークンが通る

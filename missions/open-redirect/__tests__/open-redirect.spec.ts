@@ -1,3 +1,4 @@
+import { showObservation } from '../../../tests/e2e/observation-history';
 // ミッション「サインインのあとの行き先を守る」（オープンリダイレクト、Issue #232）。ページの中のリンクとフォームだけで、
 // 外のサイトへの移動を再現し、文字の並びだけを見る対策は不合格、URL として読む対策だけが合格することを確かめる。
 // ページは Service Worker が本物の HTTP 応答として配り、302 の Location に従って移動するのは Chrome
@@ -57,10 +58,12 @@ test('next の値で外のサイトへ移動させられ、URL として読む�
   await expect(app(page).getByRole('heading', { name: title })).toBeVisible();
   // 観測ログには、応答のステータスとヘッダが出る。自分のサイトの中の移動では、再現の印は付かない
   const redirect = page.locator('.log-entry').filter({ hasText: 'bob → GET /notices/' }).last();
+  await showObservation(page, redirect);
   await redirect.locator('summary').click();
   await expect(redirect).toContainText('応答（ステータス 302）のヘッダ');
   await expect(redirect).toContainText(/Location: \/login\?next=%2Fnotices%2F\d+/);
   const signIn = page.locator('.log-entry').filter({ hasText: 'bob → POST /login' }).first();
+  await showObservation(page, signIn);
   await signIn.locator('summary').click();
   await expect(signIn).toContainText(/Location: \/notices\/\d+/);
   await expect(signIn).toContainText('リダイレクト：行き先');

@@ -1,3 +1,5 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
+import { showObservation } from '../../../tests/e2e/observation-history';
 // 短い課題「書いた文字が、タグとして読まれる」（Issue #321）。タグを含む文を保存して共有ページを開くと、画面の文字と、
 // ブラウザが組み立てた HTML が違う。<b> だけを消す・<…> を全部消す、は合格せず、文字として表示すると合格する
 import * as e2e from '../../../tests/e2e/fixtures';
@@ -26,7 +28,7 @@ test('タグを含む文が、書いたとおりに出ず、文字として表�
     await expect(comments).toHaveCount(count);
   };
   const post = async (option: string, total: number) => {
-    await page.getByRole('tab', { name: '調査' }).click();
+    await openExercisePhase(page, '調査');
     await page.getByLabel('投稿するコメント', { exact: true }).selectOption({ label: option });
     await page.getByRole('button', { name: '送る', exact: true }).click();
     await expect(page.locator('[data-anchor="investigation-log"] details').filter({ hasText: 'POST /api/pages' })).toHaveCount(total);
@@ -40,6 +42,7 @@ test('タグを含む文が、書いたとおりに出ず、文字として表�
   await expect(comments.locator('b')).toHaveText('10時');
   const renderedRow = async (shownText: string) => {
     const row = page.locator('[data-anchor="investigation-log"] details').filter({ hasText: `画面に出たコメント：${shownText}` }).first();
+    await showObservation(page, row);
     await row.locator('summary').click();
     return row;
   };

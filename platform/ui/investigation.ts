@@ -7,6 +7,7 @@ import { status } from './components';
 import { fill, h } from './dom';
 import { eventNameOf } from './event-names';
 import { headingWithInfo, inlineInfo } from './info-popover';
+import { LogHistory } from './log-history';
 
 /** 操作履歴の上限（初期案 1000 件、spec §14） */
 const MAX_LOG_ENTRIES = 1000;
@@ -135,7 +136,7 @@ export class InvestigationPanel {
   readonly element: HTMLElement;
   /** 観測ログ。道具のタブではなく、教材アプリの下に置く */
   readonly logSection: HTMLElement;
-  private readonly log = h('ol', { class: 'log', reversed: true });
+  private readonly log = new LogHistory();
   private readonly method = h('select', { 'aria-label': 'メソッド' }, ...HTTP_METHODS.map((m) => h('option', { value: m }, m)));
   private readonly path = h('input', { type: 'text', class: 'mono', 'aria-label': 'パス', spellcheck: false, value: '/' });
   private readonly body = h('textarea', { class: 'mono', rows: 4, 'aria-label': '本文（JSON）', spellcheck: false, placeholder: '{ }（GET では空のまま）' });
@@ -180,7 +181,7 @@ export class InvestigationPanel {
       'section',
       { class: 'log-section', 'aria-labelledby': 'log-title', 'data-anchor': 'investigation-log' },
       headingWithInfo(h('h3', { id: 'log-title' }, '観測ログ'), h('p', {}, '教材アプリへ送った呼び出しと、そのとき起きたことの記録です。本物の通信ではありません。')),
-      this.log,
+      this.log.element,
     );
   }
 
@@ -197,7 +198,7 @@ export class InvestigationPanel {
     this.editor.open = actions.length === 0;
     this.actionSection.hidden = actions.length === 0 && !describers.requestEditor;
     if (actions.length === 0) fill(this.actionList, h('p', { class: 'muted' }, 'この課題には、決まった操作がありません。下の「リクエストを編集して送る」から、リクエストを送れます。'));
-    this.log.replaceChildren();
+    this.log.reset();
     this.count = 0;
   }
 
@@ -224,8 +225,7 @@ export class InvestigationPanel {
       },
       { once: true },
     );
-    this.log.prepend(h('li', {}, details));
-    while (this.log.children.length > MAX_LOG_ENTRIES) this.log.lastElementChild?.remove();
+    this.log.add(details, MAX_LOG_ENTRIES);
   }
 
   private actionForm(action: ActionDef): HTMLElement {
