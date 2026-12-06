@@ -126,6 +126,7 @@ export class RepairPanel {
   /** ① の区画。対策を選ぶ課題では候補、操作で直す課題では加えた変更の一覧を置く */
   private readonly choice = h('section', { class: 'tool-section', 'data-anchor': 'defense-panel' });
   private readonly changes = h('div', {});
+  private readonly resetOptions: HTMLDetailsElement;
   private readonly resetNote = h('p', {});
   private defenses: DefenseDef[] = [];
   /** 選んでいる対策。選ぶとその場で使うので、切り替えを待つ間を除いて appliedId と同じ */
@@ -141,7 +142,8 @@ export class RepairPanel {
 
   /** footer は対策タブの末尾に置く要素（ヒントなど） */
   constructor(private readonly actions: RepairActions, footer: HTMLElement) {
-    this.element = h('div', { class: 'repair' }, this.guide, this.choice, this.verifySection(), this.resetSection(), footer);
+    this.resetOptions = this.resetSection();
+    this.element = h('div', { class: 'repair' }, this.guide, this.choice, this.verifySection(), footer, this.resetOptions);
   }
 
   /** 演習を始めたときに、修正の方式に合わせて ① の区画を組み直す。教材アプリによるリクエストの説明は、加えた変更の表示に使う */
@@ -153,6 +155,7 @@ export class RepairPanel {
     this.appliedId = snapshot.attempt.appliedDefense;
     this.selected = this.appliedId;
     this.reference.open = false;
+    this.resetOptions.open = false;
     this.guide.hidden = !manifest.repairGuide;
     if (manifest.repairGuide) fill(this.guide, ...approachDeck('repair-guide-title', '操作のしかた', manifest.repairGuide));
     fill(this.choice, ...(this.record ? recordSection(this.record, this.changes) : this.choiceNodes()));
@@ -206,11 +209,12 @@ export class RepairPanel {
     );
   }
 
-  private resetSection(): HTMLElement {
+  private resetSection(): HTMLDetailsElement {
     return h(
-      'section',
+      'details',
       { class: 'tool-section', 'data-anchor': 'reset' },
-      headingWithInfo(h('h3', {}, 'やり直す'), this.resetNote),
+      h('summary', {}, 'やり直しの操作'),
+      this.resetNote,
       h('div', { class: 'actions' }, this.resetButton),
     );
   }
