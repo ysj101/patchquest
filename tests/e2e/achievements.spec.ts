@@ -99,6 +99,7 @@ test('防御後にヒントと解法を開いてもヒントなし実績と解�
   const at = await unlocked.locator('time').textContent();
   if (!at) throw new Error('解除日時がありません');
   await openMission(page, 'test-pack', { resume: true });
+  await openExercisePhase(page, '調査');
   await page.getByText('困ったときは', { exact: true }).click();
   await page.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await page.getByRole('button', { name: 'ヒント 2（調べ方）を見る' }).click();

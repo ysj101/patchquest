@@ -28,17 +28,18 @@ test('再現・正しい対策・理解確認をそろえると解決になり�
   await verifyWith(page, '所有者を照合する');
   await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
   await expect(seals(page)).toContainText('防御：達成');
+  const history = verifyResults(page).locator('.security-history');
+  await expect(history).not.toHaveAttribute('open');
+  await expect(history.locator('summary')).toHaveText('改善履歴');
 
   await openExercisePhase(page, '振り返り');
   await expect(page.getByRole('region', { name: '振り返り' })).toContainText('所有者を照合していない');
-  // 原因と効く理由は開いたままにし、覚えておくこと・改善履歴は畳んでおく
+  // 原因と効く理由は開いたままにし、覚えておくことは畳んでおく
   const debrief = page.getByRole('region', { name: '振り返り' });
   await expect(debrief).toContainText('取得時に照合する');
   await expect(debrief.getByText('画面ではなく処理で守る')).toBeHidden();
   await debrief.locator('.debrief-takeaway summary').click();
   await expect(debrief.getByText('画面ではなく処理で守る')).toBeVisible();
-  await expect(debrief.locator('.security-history')).not.toHaveAttribute('open');
-  await expect(debrief.locator('.security-history summary')).toHaveText('改善履歴');
   await page.getByRole('radio', { name: '一覧のリンクを隠す' }).check();
   await page.getByRole('button', { name: '答える' }).click();
   await expect(page.locator('.question')).toContainText('不正解');
