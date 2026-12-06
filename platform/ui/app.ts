@@ -21,7 +21,6 @@ import { missionList } from './mission-list';
 import { missionEntries, visiblePacks } from './mission-entries';
 import { resumeTarget } from './mission-table';
 import { recordsPage } from './records';
-import { siteNav } from './site-nav';
 import { progressActions } from './progress-actions';
 import { PreflightView } from './preflight';
 import { RepairPanel } from './repair';
@@ -43,7 +42,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const say = (message: string) => announce(live, message);
   const resultEffects = new ResultEffects(effects, say);
   const listView = h('section', { class: 'list-view' }), recordsView = h('section', { class: 'records-view' }), main = h('main', { id: 'main' });
-  const nav = siteNav((page) => void (page === 'list' ? showList() : showRecords()));
 
   let orchestrator: Orchestrator;
   /** 練習用パックの操作ガイド。演習が始まるたびにそのパックのガイドで始め直し、課題一覧へ戻っても表示し続ける */
@@ -110,7 +108,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
         type: 'button', class: 'brand', 'aria-label': 'PatchQuest（課題一覧へ戻る）',
         on: { click: () => { if (screen !== 'list') void showList(); } },
       }, h('img', { class: 'brand-mark', src: './assets/brand/mark.svg', alt: '' }), 'PatchQuest'),
-      nav.element,
     ),
     effectWarning,
     main,
@@ -126,7 +123,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (snapshot && next === 'exercise') updateExercise(snapshot);
     listView.hidden = next !== 'list';
     recordsView.hidden = next !== 'records';
-    nav.select(next === 'list' || next === 'records' ? next : null);
     preflightView.element.hidden = next !== 'preflight';
     exerciseView.element.hidden = next !== 'exercise';
     guide.refresh();
@@ -166,7 +162,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       listView,
       notice ? h('p', { class: 'banner banner-error', role: 'alert' }, notice) : null,
       missionList(missionEntries(records, missionFilter()), {
-        openSettings,
+        openSettings: () => openSettingsDialog(effects, progress, () => void showRecords()),
         start: (packId) => void begin(packId),
         resume: (record) => void begin(record.missionId, record),
       }, { mastery: profile.mastery, storageWarning: store.unavailableReason }),

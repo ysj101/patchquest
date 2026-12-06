@@ -25,24 +25,18 @@ test.beforeEach(async ({ page }) => {
   await startExercise(page);
 });
 
-test('依頼の文は「依頼」に重ねて一度だけ出て、守るものと壊さないことは帯に常に出て、キーボードで調査と対策を行き来できる', async ({ page }) => {
-  const request = page.locator('.desk-request');
-  await expect(request.getByRole('note')).toBeHidden();
-  await request.getByRole('button', { name: '依頼' }).hover();
-  await expect(request.getByRole('note')).toContainText('他人のノートが見える');
-  await page.locator('.desk-goal').hover();
-  await expect(request.getByRole('note')).toBeHidden();
-  await request.getByRole('button', { name: '依頼' }).press('Enter');
-  await expect(request.getByRole('note')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(request.getByRole('note')).toBeHidden();
-  await expect(page.locator('.tools')).not.toContainText('他人のノートが見える');
+test('キーボードで今の作業を切り替え、守るものと壊さないことは対策で読める', async ({ page }) => {
+  const goals = page.locator('.repair-goals');
+  await expect(goals).toBeHidden();
   await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(page.getByRole('region', { name: '調査', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '対策', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: '振り返りへ進む' })).toBeHidden();
   await page.getByRole('button', { name: '対策へ進む' }).press('Enter');
   await expect(page.getByRole('heading', { name: '対策', exact: true })).toBeFocused();
+  await expect(goals).toBeVisible();
+  await expect(goals.locator('dt')).toHaveText(['守るもの', '壊さないこと']);
+  await expect(goals.locator('dd')).toHaveText(['ノート本文', '本人がノートを読める']);
   await expect(page.getByRole('region', { name: '調査', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: '振り返りへ進む' })).toBeHidden();
   await page.getByRole('button', { name: '調査へ戻る' }).press('Enter');
@@ -93,7 +87,7 @@ test('操作の説明と入力欄の補足は ⓘ に畳んであり、マウス
   const info = actions.locator('.action').first().getByRole('button', { name: / の説明$/ }).first();
   await info.hover();
   await expect(actions.getByRole('note').filter({ hasText: 'ノートを ID で取得する' })).toBeVisible();
-  await page.locator('.desk-goal').hover();
+  await page.locator('#exercise-title').hover();
   await expect(actions.getByRole('note').filter({ hasText: 'ノートを ID で取得する' })).toBeHidden();
   await info.press('Enter');
   await expect(actions.getByRole('note').filter({ hasText: 'ノートを ID で取得する' })).toBeVisible();

@@ -31,8 +31,8 @@ test('初回の事件と依頼、フッターの注意書きを表示し、Esc�
   await expect(briefing(page)).not.toContainText('守るもの');
   await page.keyboard.press('Escape');
   await expectWorkbench(page);
-  await expect(page.locator('.desk-request')).toContainText(incident);
-  // 依頼の文と目標は導入と「依頼」にだけ置き、道具のタブには繰り返さない
+  await expect(page.locator('.workbench')).not.toContainText(incident);
+  // 依頼の文と目標は導入に置き、道具には繰り返さない
   await expect(page.locator('.tools')).not.toContainText(incident);
   await expect(page.locator('.tools')).not.toContainText(goal);
   await expect(page.getByRole('tab', { name: '状況' })).toHaveCount(0);
@@ -41,8 +41,7 @@ test('初回の事件と依頼、フッターの注意書きを表示し、Esc�
   await expect(launchButton(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await expectWorkbench(page);
-  // 導入から戻ると、依頼の説明は閉じている
-  await expect(page.locator('.desk-request').getByRole('note')).toBeHidden();
+  await expect(briefing(page)).toBeHidden();
   expect(await frame.evaluate((element, previous) => element === previous, original)).toBe(true);
 });
 
