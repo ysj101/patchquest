@@ -24,16 +24,20 @@ test.beforeEach(async ({ page }) => {
   await startExercise(page);
 });
 
-test('守るものと壊さないことは帯に常に出て、矢印キーでタブを切り替えられる', async ({ page }) => {
-  // 「状況」タブは置かず、対策を選ぶ基準は帯に 1 行で出す
+test('守るものと壊さないことは対策で表示され、矢印キーでタブを切り替えられる', async ({ page }) => {
   await expect(page.getByRole('tab')).toHaveText(['調査', '対策', '振り返り']);
-  await expect(page.locator('.desk-goal dt')).toHaveText(['守るもの', '壊さないこと']);
-  await expect(page.locator('.desk-goal dd')).toHaveText(['ノート本文', '本人がノートを読める']);
+  const goals = page.locator('.repair-goals');
+  await expect(goals).toBeHidden();
   await expect(page.getByRole('tab', { name: '調査' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('tab', { name: '調査' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: '対策' })).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
+  await expect(goals).toBeVisible();
+  await expect(goals.locator('dt')).toHaveText(['守るもの', '壊さないこと']);
+  await expect(goals.locator('dd')).toHaveText(['ノート本文', '本人がノートを読める']);
+  await page.keyboard.press('ArrowRight');
+  await expect(goals).toBeHidden();
+  await page.getByRole('tab', { name: '調査' }).click();
   await expect(page.getByRole('tab', { name: '調査' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tabpanel', { name: '調査' })).toContainText('本物の通信ではありません');
 });
@@ -81,7 +85,7 @@ test('操作の説明と入力欄の補足は ⓘ に畳んであり、マウス
   const info = actions.locator('.action').first().getByRole('button', { name: / の説明$/ }).first();
   await info.hover();
   await expect(actions.getByRole('note').filter({ hasText: 'ノートを ID で取得する' })).toBeVisible();
-  await page.locator('.desk-goal').hover();
+  await page.locator('#exercise-title').hover();
   await expect(actions.getByRole('note').filter({ hasText: 'ノートを ID で取得する' })).toBeHidden();
   await info.press('Enter');
   await expect(actions.getByRole('note').filter({ hasText: 'ノートを ID で取得する' })).toBeVisible();
