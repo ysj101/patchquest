@@ -272,10 +272,9 @@ main > section > * + * { margin-top: 16px; }
   grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center;
   background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 12px;
 }
-/* 守るものと壊さないこと。帯の 2 行目に、見出しと中身を横に並べる */
-.desk-goal { flex: 1 1 100%; margin: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 0.85rem; line-height: 1.5; }
-.desk-goal dt { font-weight: 700; color: var(--muted); }
-.desk-goal dd { margin: 0 12px 0 0; }
+.repair-goals { margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 0.85rem; line-height: 1.5; }
+.repair-goals dt { font-weight: 700; color: var(--muted); }
+.repair-goals dd { margin: 0 12px 0 0; }
 .desk-request .info-label[aria-expanded='true'] { color: var(--primary); }
 /* ボタンから依頼の文へマウスを移す間に閉じないよう、すき間を空けずに重ねる */
 .desk-request .info-panel { top: 100%; font-size: 0.9rem; display: grid; gap: 8px; justify-items: start; }

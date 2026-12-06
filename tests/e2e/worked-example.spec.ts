@@ -38,9 +38,8 @@ for (const [missionId, forbidden] of Object.entries(SOLUTION_WORDS)) {
   });
 }
 
-test('例を持たない練習課題では、調査タブに仕組みの例を出さず、守るものと壊さないことは帯に出す', async ({ page }) => {
+test('例を持たない練習課題では、調査タブに仕組みの例を出さず', async ({ page }) => {
   await startMission(page, 'onboarding');
-  await expect(page.locator('.desk-goal dt')).toHaveText(['守るもの', '壊さないこと']);
   await expect(page.getByRole('tabpanel', { name: '調査' })).toBeVisible();
   await expect(example(page)).toHaveCount(0);
 });

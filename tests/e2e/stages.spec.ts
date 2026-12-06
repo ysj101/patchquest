@@ -113,7 +113,7 @@ test('今やることは、いまのステージの印に畳んであり、マ�
   await expect(now).toBeHidden();
   await currentStage(page).hover();
   await expect(now).toHaveText('今やること：調査で、手がかりを集めます。');
-  await page.locator('.desk-goal').hover();
+  await page.locator('#exercise-title').hover();
   await expect(now).toBeHidden();
   await currentStage(page).getByRole('button').press('Enter');
   await expect(now).toBeVisible();

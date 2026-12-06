@@ -1,5 +1,5 @@
 // 演習画面（spec §10）。調査デスクの形で、上に演習票（課題・達成印）、
-// その下の帯に依頼（ボタンに畳み、重ねて出す）・ステージ・守るものと壊さないこと、左に動く教材アプリと観測ログ、右に調査・対策・振り返りの道具、
+// その下の帯に依頼（ボタンに畳み、重ねて出す）・ステージ、左に動く教材アプリと観測ログ、右に調査・対策・振り返りの道具、
 // 下に架空サービスの表示を置く
 import { ANONYMOUS, type ActorKey, type AppDescriptor, type AppRequest } from '../contract';
 import { sealStates, stageStates } from '../progress/stages';
@@ -63,8 +63,6 @@ export class ExerciseView {
   private readonly title = h('h1', { id: 'exercise-title', tabIndex: -1 });
   private readonly request = h('div', { class: 'desk-request' });
   private incident = '';
-  /** 守るものと壊さないこと。対策を選ぶ基準なので、畳まずに帯へ常に出す */
-  private readonly goal = h('dl', { class: 'desk-goal', 'data-anchor': 'story' });
   /** 続きから始めて前回の対策を適用し直したときに、作り直した内容を知らせる */
   private readonly resumeNote = h('p', { class: 'banner banner-ok', hidden: true });
   /** resumeNote が知らせている対策。対策を替える・外す・最初の状態に戻すと、知らせは合わなくなるので消す */
@@ -143,7 +141,6 @@ export class ExerciseView {
     const story = snapshot.pack.manifest.story;
     this.incident = story.incident;
     this.showRequest();
-    fill(this.goal, h('dt', {}, '守るもの'), h('dd', {}, story.protectedAssets.join('／')), h('dt', {}, '壊さないこと'), h('dd', {}, story.normalUse.join('／')));
     fill(
       this.briefing,
       h('h2', { id: 'briefing-title', class: 'eyebrow' }, 'SECURITY ALERT'),
@@ -162,7 +159,7 @@ export class ExerciseView {
   private buildWorkbench(): void {
     fill(
       this.workbench,
-      h('aside', { class: 'desk-brief', 'aria-label': '依頼とステージ' }, this.request, this.stages.element, this.achievements.element, this.goal),
+      h('aside', { class: 'desk-brief', 'aria-label': '依頼とステージ' }, this.request, this.stages.element, this.achievements.element),
       h('div', { class: 'app-pane' },
         h('div', { class: 'preview-bar' }, this.users, h('button', { type: 'button', class: 'button button-quiet', on: { click: () => this.actions.reloadView() } }, '最初の画面を開き直す')),
         this.previewSlot,
