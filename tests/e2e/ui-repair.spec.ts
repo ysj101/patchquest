@@ -69,9 +69,12 @@ test('キーボードで対策を選ぶとその場で使われ、説明は選�
   await expect(page.getByRole('button', { name: 'この対策を使う' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '対策を外す' })).toBeHidden();
   await expect(page.locator('.reference-code')).toBeHidden();
-  await page.getByRole('radio', { name: /所有者を照合する/ }).focus();
-  await page.keyboard.press('ArrowDown');
+  // 候補の並びは演習ごとに変わるので、選びたい候補の 1 つ前（先頭なら末尾）から下へ移る
   const chosen = page.getByRole('radio', { name: /すべて拒否する/ });
+  const labels = await options.locator('strong').allTextContents();
+  const before = (labels.indexOf('すべて拒否する') + labels.length - 1) % labels.length;
+  await options.nth(before).getByRole('radio').focus();
+  await page.keyboard.press('ArrowDown');
   await expect(chosen).toBeChecked();
   await expect(page.getByText('使っている対策：すべて拒否する')).toBeVisible();
   // 切り替えのあとも、フォーカスは選んだ対策に残る
@@ -255,4 +258,19 @@ test('区画の補足は ⓘ に畳んであり、キーボードで開いて読
   await expect(log).not.toContainText('本物の通信ではありません', { useInnerText: true });
   await log.getByRole('button', { name: '観測ログ の説明' }).click();
   await expect(log.getByRole('note')).toContainText('本物の通信ではありません');
+});
+
+test('対策の候補は、続きから始めても同じ順に並ぶ', async ({ page }) => {
+  await page.getByRole('tab', { name: '調査' }).click();
+  await reproduceNoteLeak(page);
+  await page.getByRole('tab', { name: '対策' }).click();
+  const labels = page.locator('.defense-option strong');
+  const shown = await labels.allTextContents();
+  expect([...shown].sort()).toEqual(['すべて拒否する', '所有者を照合する', '表示だけ変える']);
+
+  await backToList(page).click();
+  await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '続きから始める' }).click();
+  await enterWorkbench(page);
+  await page.getByRole('tab', { name: '対策' }).click();
+  await expect(labels).toHaveText(shown);
 });

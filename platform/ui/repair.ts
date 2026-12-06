@@ -7,6 +7,7 @@ import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { securityComparison } from './security-comparison';
 import { verdictKind, whyDefenseFailed } from './verdict';
 import { approachDeck } from './approach-deck';
+import { DEFENSE_PLACE, seededOrder } from './choice-order';
 import { expectedActual, radioOption, status } from './components';
 import { fill, h, renderGuard, sentenceLines } from './dom';
 import { headingWithInfo } from './info-popover';
@@ -169,7 +170,7 @@ export class RepairPanel {
     fill(this.resetNote, `${undone}、データも最初の状態に戻します。「再現・防御・理解」のスタンプは残ります。`);
     fill(
       this.choices,
-      ...this.defenses.map((defense) =>
+      ...seededOrder(this.defenses, snapshot.attempt.seed, DEFENSE_PLACE).map((defense) =>
         radioOption(
           { name: 'defense', value: defense.id, checked: defense.id === this.selected, className: 'defense-option', onChange: () => void this.choose(defense.id) },
           h('span', { class: 'defense-text' }, h('strong', {}, defense.label), h('span', { class: 'note' }, ...sentenceLines([defense.description]))),
