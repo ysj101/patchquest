@@ -44,8 +44,10 @@ test('外部実体でサーバのファイルがメモに入り、外部実体�
   // 教材アプリの画面から、見本の XML を取り込める
   await app.getByRole('button', { name: '取り込み', exact: true }).click();
   await app.getByRole('button', { name: '見本を入れる' }).click();
+  await expect(app.getByLabel('取り込む XML')).toHaveValue(/<memos>/);
   await app.getByRole('button', { name: '取り込む', exact: true }).click();
-  await expect(app.getByRole('status')).toHaveText('1 件のメモを取り込みました。');
+  // 断られたときは、断った理由の文が失敗の出力に出るよう、エラーの表示も拾う
+  await expect(app.locator('p[role="status"], p.error')).toHaveText('1 件のメモを取り込みました。');
   await expect(app.getByText('段ボールを 10 箱もらう')).toBeVisible();
 
   // 解析できない XML は、よくある原因の説明を、句点ごとに行を改めて出す。パーサーが出した文も残す
