@@ -57,7 +57,7 @@ test('一覧の行は通称だけで、一言の説明・正式名・CWE・分�
   await expect(page.locator('.hero-catch')).toContainText('セキュリティホールを自分で体験して、なおしてみよう。');
   await expect(page.locator('.hero-catch')).toContainText('自分で体験して');
   await expect(page.getByRole('list', { name: '練習の流れ' }).getByRole('listitem')).toHaveText(['体験する', '直す', 'テストで確かめる']);
-  await expect(page.locator('.hero-safe')).toContainText('本物のサービスには触れません');
+  await expect(page.getByText('すべてこのブラウザの中で動きます。本物のサービスには触れません。', { exact: true })).toHaveCount(0);
   await expect(page).toHaveTitle('PatchQuest');
 });
 

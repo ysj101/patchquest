@@ -19,7 +19,6 @@ const HOME_INTRO = {
   title: 'PatchQuest',
   catchphrase: 'セキュリティホールを自分で体験して、なおしてみよう。',
   steps: ['体験する', '直す', 'テストで確かめる'],
-  safety: 'すべてこのブラウザの中で動きます。本物のサービスには触れません。',
 } as const;
 
 /** 次の一歩。練習が終わっていなければ練習、途中の課題があればその続き。どちらもなければ置かない */
@@ -46,7 +45,6 @@ function hero(entries: MissionEntry[], actions: MissionListActions): HTMLElement
       h('h1', { id: 'hero-title', tabIndex: -1 }, HOME_INTRO.title),
       h('p', { class: 'hero-catch' }, HOME_INTRO.catchphrase),
       h('ol', { class: 'hero-steps', 'aria-label': '練習の流れ' }, ...HOME_INTRO.steps.map((step) => h('li', {}, step))),
-      h('p', { class: 'hero-safe' }, HOME_INTRO.safety),
     ),
     h('div', { class: 'actions' }, nextAction(entries, actions), settingsButton(() => actions.openSettings())),
   );

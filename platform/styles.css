@@ -176,7 +176,6 @@ main > section > * + * { margin-top: 16px; }
 .hero-catch { font-size: 1.05rem; font-weight: 700; max-width: 46em; }
 .hero-lead { color: var(--muted); max-width: 46em; }
 .hero-steps { margin: 8px 0 0; padding-left: 1.4em; display: grid; gap: 2px; max-width: 46em; }
-.hero-safe { font-weight: 700; max-width: 46em; }
 
 .mission-section { display: grid; gap: 8px; }
 /* 課題の表。見出し行と各行は同じ列幅で並べ、狭い幅では縦に積む。ⓘ の説明が表の外へはみ出せるよう、overflow では切り取らない */
