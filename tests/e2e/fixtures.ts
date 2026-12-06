@@ -1,4 +1,4 @@
-import { openExercisePhase } from './exercise-phase';
+import { openExercisePhase, resetToInitial } from './exercise-phase';
 // E2E の通信制限と、演習の共通操作を提供する
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { MACHINE_TAG } from '../../playwright.config';
@@ -135,12 +135,6 @@ export async function rewriteWithSudoedit(page: Page, file: string, line: number
   await saveInEditor(page, `sudoedit ${file}`, (row) => row(line).fill(text));
 }
 
-/** 対策タブの「最初の状態に戻す」を押し、確認して戻す */
-export async function resetToInitial(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '最初の状態に戻す' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '最初の状態に戻す' }).click();
-}
-
 /** 対策タブのパネル */
 export const repairPanel = (page: Page) => page.getByRole('region', { name: '対策', exact: true });
 
@@ -260,7 +254,10 @@ export const START_BUTTON = /^(始める|最初から始める|もう一度解�
 export async function openMission(page: Page, missionId: string, options: { resume?: boolean } = {}): Promise<void> {
   await openMissions(page);
   const name = options.resume ? '続きから始める' : START_BUTTON;
-  await page.locator(`[data-mission="${missionId}"]`).getByRole('button', { name }).click();
+  const card = page.locator(`[data-mission="${missionId}"]`);
+  const action = card.getByRole('button', { name });
+  if (!options.resume && await action.isHidden()) await card.getByText('ほかの始め方', { exact: true }).click();
+  await action.click();
   await beginExercise(page);
 }
 

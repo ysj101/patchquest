@@ -1,4 +1,4 @@
-import { openExercisePhase } from './exercise-phase';
+import { openExercisePhase, resetToInitial } from './exercise-phase';
 // 修正前後の実測と、再開後も残る改善履歴を確認する。
 import { expect, openMission, startMission, test, verifyResults, verifyWith } from './fixtures';
 
@@ -83,8 +83,7 @@ test('対策取り消し・リセット・再開後は古い検証結果を知�
   await expect(next).toBeHidden();
   await expect(warning).toHaveText('対策を変えたので、これは前の結果です。もう一度テストしてください。');
   await openExercisePhase(page, '対策');
-  await page.getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
+  await resetToInitial(page);
   await openExercisePhase(page, '対策');
   await expect(next).toBeHidden();
   await expect(warning).toBeVisible();

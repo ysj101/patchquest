@@ -1,9 +1,9 @@
-import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
+import { openExercisePhase, resetToInitial } from '../../../tests/e2e/exercise-phase';
 // ミッション「更新を、確かめてから取り込む」。カタログに登録しただけで一覧に出て、ターミナルでハッシュを計算して見くらべ、
 // 更新を書き換えると値が変わること、書き換えた更新が root の権限で動くことを再現する。確かめるだけでやめない直し方は不合格、
 // 取り込みそのものを止めると正常系の失敗で不合格（A05）、動かす前に sha256sum -c で確かめてやめる行を入れると合格する（A04）
 import type { Page } from '@playwright/test';
-import { MACHINE, answerTransferCheck, beginMachineMission, commentOutWithVisudo, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, loginToTerminal, openHome, readApproachCards, repairPanel, resetToInitial, rewriteWithSudoedit, terminalEditor, terminalInput, terminalOutput, test, testRepair, ticketSeals as seals, typeCommand, verifyResults } from '../../../tests/e2e/fixtures';
+import { MACHINE, answerTransferCheck, beginMachineMission, commentOutWithVisudo, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, loginToTerminal, openHome, readApproachCards, repairPanel, rewriteWithSudoedit, terminalEditor, terminalInput, terminalOutput, test, testRepair, ticketSeals as seals, typeCommand, verifyResults } from '../../../tests/e2e/fixtures';
 import { showAdvancedMissions } from '../../../tests/e2e/mission-settings';
 
 const CORRECT_CHOICES: Record<string, string> = {

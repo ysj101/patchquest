@@ -15,3 +15,11 @@ export async function openExercisePhase(page: Page, phase: '調査' | '対策' |
   }
   await expect(workPhase(page, phase)).toBeVisible();
 }
+
+/** 対策の「最初の状態に戻す」を押し、確認して戻す */
+export async function resetToInitial(page: Page): Promise<void> {
+  const reset = page.locator('[data-anchor="reset"]');
+  if ((await reset.getAttribute('open')) === null) await reset.locator('summary').click();
+  await reset.getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '最初の状態に戻す' }).click();
+}

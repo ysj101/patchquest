@@ -1,7 +1,7 @@
-import { openExercisePhase } from './exercise-phase';
+import { openExercisePhase, resetToInitial } from './exercise-phase';
 // 擬似シェル（ターミナル）と、操作で直す課題の学習UI。端末で調べて再現し、visudo で設定を書き換えた操作が記録され、検証の前に再生されることを確かめる
 import type { Page } from '@playwright/test';
-import { commentOutWithVisudo, expect, loginToTerminal as loginAs, openTerminalHelp, preview, resetToInitial, startMission, terminalEditor as editor, terminalInput as commandInput, terminalOutput, test, ticketSeals as seals, typeCommand as type, verifyResults } from './fixtures';
+import { commentOutWithVisudo, expect, loginToTerminal as loginAs, openTerminalHelp, preview, startMission, terminalEditor as editor, terminalInput as commandInput, terminalOutput, test, ticketSeals as seals, typeCommand as type, verifyResults } from './fixtures';
 
 const OPERATORS = '/etc/sudoers.d/operators';
 const repairPanel = (page: Page) => page.getByRole('region', { name: '対策' });
