@@ -20,6 +20,14 @@ test('タグを含む文が、書いたとおりに出ず、文字として表�
   await expect(page.locator('[data-mission="html-tags"]').getByRole('heading', { name: '書いた文字が、タグとして読まれる' })).toBeVisible();
   await expect(page.locator('[data-mission="html-tags"] .mission-time')).toHaveText('5 分');
   await e2e.startMission(page, 'html-tags');
+  const approach = page.getByRole('region', { name: '調べ方', exact: true });
+  await expect(page.getByLabel('投稿するコメント', { exact: true })).toBeVisible();
+  await expect(approach).toBeHidden();
+  const readApproach = page.getByText('調べ方を読む', { exact: true });
+  await readApproach.press('Enter');
+  await expect(approach).toBeVisible();
+  await readApproach.press('Enter');
+  await expect(approach).toBeHidden();
   const app = e2e.preview(page);
   const comments = app.locator('.comment-body');
   const openSharedPage = async (count: number) => {

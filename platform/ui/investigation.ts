@@ -161,7 +161,9 @@ export class InvestigationPanel {
   /** パックが仕組みの例を持つときだけ、いちばん上に閉じた状態で置く */
   private readonly example = h('div', {});
   /** パックが調べ方を持つときだけ、操作より先に見せる。カードを 1 枚ずつ出す */
-  private readonly approach = h('section', { class: 'tool-section approach', 'aria-labelledby': 'approach-title', hidden: true });
+  private readonly approach = h('section', { class: 'tool-section approach', 'aria-labelledby': 'approach-title' });
+  private readonly approachSlot = h('div', { hidden: true });
+  private readonly hints = h('details', { class: 'investigation-hints' }, h('summary', {}, '困ったときは'));
   private count = 0;
   private refs: Scope = {};
   private describers: AppDescribers = DESCRIBES_NOTHING;
@@ -171,12 +173,13 @@ export class InvestigationPanel {
     this.element = h(
       'div',
       { class: 'investigation' },
-      this.example,
-      this.approach,
       this.actionSection,
+      this.approachSlot,
+      this.example,
       this.editor,
-      footer,
+      this.hints,
     );
+    this.hints.append(footer);
     this.logSection = h(
       'section',
       { class: 'log-section', 'aria-labelledby': 'log-title', 'data-anchor': 'investigation-log' },
@@ -188,18 +191,26 @@ export class InvestigationPanel {
   /** 演習を始めたときに、仕組みの例・調べ方・操作の定義・fixture の値・アプリによる観測ログと調査タブの見せ方を受け取る */
   setup({ workedExample: example, approach, actions }: { workedExample?: WorkedExample; approach?: ApproachDef; actions: ActionDef[] }, refs: Scope, describers: AppDescribers): void {
     fill(this.example, example ? workedExample(example) : null);
-    this.approach.hidden = !approach;
-    if (approach) fill(this.approach, ...approachDeck('approach-title', '調べ方', approach));
+    this.showApproach(approach, actions.length > 0);
+    this.hints.open = false;
     this.refs = refs;
     this.describers = describers;
     fill(this.actionList, ...actions.map((a) => this.actionForm(a)));
     this.editor.hidden = !describers.requestEditor;
     // 決まった操作がない課題では、編集欄が送る手段のすべてなので、初めから開く
     this.editor.open = actions.length === 0;
-    this.actionSection.hidden = actions.length === 0 && !describers.requestEditor;
-    if (actions.length === 0) fill(this.actionList, h('p', { class: 'muted' }, 'この課題には、決まった操作がありません。下の「リクエストを編集して送る」から、リクエストを送れます。'));
+    this.actionSection.hidden = actions.length === 0;
     this.log.reset();
     this.count = 0;
+  }
+
+  private showApproach(approach: ApproachDef | undefined, hasActions: boolean): void {
+    this.approachSlot.hidden = !approach;
+    if (!approach) return;
+    fill(this.approach, ...approachDeck('approach-title', '調べ方', approach));
+    fill(this.approachSlot, hasActions
+      ? h('details', { class: 'investigation-approach' }, h('summary', {}, '調べ方を読む'), this.approach)
+      : this.approach);
   }
 
   setViewer(label: string): void {

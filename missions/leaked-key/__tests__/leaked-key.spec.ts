@@ -1,9 +1,10 @@
 import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
+import { guideCodes } from '../../../tests/e2e/approach-card-codes';
 // ミッション「消した鍵を、使えなくする」（ベータ版）。カタログに登録し、設定でベータ版の表示を有効にすると一覧に出て、ターミナルで git の履歴から消したはずの鍵を取り出して再現する。
 // 取り出した鍵の指紋が、ログインを許す鍵の一覧にあることを確かめる。新しい鍵を足すだけでは不合格、登録を空にすると正常系の失敗で不合格（A05）、
 // 鍵を作り直して登録を入れ替えると合格する（A04）
 import type { Page } from '@playwright/test';
-import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectStillVulnerableThenReset, guideCodes, loginToTerminal, openHome, repairPanel, terminalInput, terminalOutput, test, testRepair, ticketSeals as seals, typeCommand } from '../../../tests/e2e/fixtures';
+import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectStillVulnerableThenReset, loginToTerminal, openHome, repairPanel, terminalInput, terminalOutput, test, testRepair, ticketSeals as seals, typeCommand } from '../../../tests/e2e/fixtures';
 import { showBetaMissions, showAdvancedMissions } from '../../../tests/e2e/mission-settings';
 
 const CORRECT_CHOICES: Record<string, string> = {

@@ -92,6 +92,8 @@ test('キーボードで対策を選ぶとその場で使われ、説明は選�
 
 test('ヒントは段階的に開け、解法は確認してから表示する', async ({ page }) => {
   const hints = page.getByRole('region', { name: '調査' }).locator('[data-anchor="hints"]');
+  await expect(hints).toBeHidden();
+  await page.getByText('困ったときは', { exact: true }).press('Enter');
   await hints.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await expect(hints).toContainText('ID を変えると何が返るか');
   await expect(hints.getByRole('button', { name: 'ヒント 2（調べ方）を見る' })).toBeFocused();

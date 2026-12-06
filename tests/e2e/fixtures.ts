@@ -84,10 +84,6 @@ export async function readApproachCards(region: Locator): Promise<{ title: strin
   }
 }
 
-/** 調査タブの「調べ方」か、対策タブの「操作のしかた」のカードを 1 枚目から順に送り、出てきたコードの文字を集める */
-export async function guideCodes(page: Page, name: '調べ方' | '操作のしかた'): Promise<string[]> {
-  return (await readApproachCards(page.getByRole('region', { name }))).flatMap((card) => card.codes);
-}
 
 /** 端末の札の横の「端末の使い方」を開き、並んだ案内（1 文ずつ）を返す。開くまでは、案内は見えない */
 export async function openTerminalHelp(page: Page) {

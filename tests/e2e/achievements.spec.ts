@@ -67,6 +67,7 @@ test('正常系を壊す検証の後で防御しても正常利用と一度の�
 
 test('ヒント閲覧後はヒントなし実績を付けず、動きオフでも解除を文字と読み上げで伝える', async ({ page }) => {
   await startWithMotionOff(page, 'test-pack');
+  await page.getByText('困ったときは', { exact: true }).click();
   await page.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await defended(page);
   await expect(toast(page)).toContainText('実績解除：初めて防御');
@@ -99,6 +100,7 @@ test('防御後にヒントと解法を開いてもヒントなし実績と解�
   if (!at) throw new Error('解除日時がありません');
   await openMission(page, 'test-pack', { resume: true });
   await openExercisePhase(page, '調査');
+  await page.getByText('困ったときは', { exact: true }).click();
   await page.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await page.getByRole('button', { name: 'ヒント 2（調べ方）を見る' }).click();
   await page.getByRole('button', { name: 'ヒント 3（直し方）を見る' }).click();
