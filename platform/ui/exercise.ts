@@ -1,15 +1,16 @@
 // 演習画面（spec §10）。調査デスクの形で、上に演習票（課題・達成印）、
-// その下の帯に依頼を読み直す操作・ステージ・守るものと壊さないこと、左に動く教材アプリと観測ログ、右に調査・対策・振り返りの道具、
+// その下の帯に依頼を読み直す操作・ステージ、左に動く教材アプリと観測ログ、右に調査・対策・振り返りの道具、
 // 下に架空サービスの表示を置く
 import { ANONYMOUS, type ActorKey, type AppDescriptor, type AppRequest } from '../contract';
 import { sealStates, stageStates } from '../progress/stages';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
-import { radioOption, seals, settingsButton, tabs, type TabSpec } from './components';
+import { radioOption, seals, settingsButton } from './components';
 import { fill, h, renderGuard } from './dom';
 import { InvestigationPanel, describersOf, type DescribingApp } from './investigation';
 import { AchievementToast } from './achievement-toast';
 import { requesterVoice } from './characters';
 import { StageProgress } from './stage-progress';
+import { ExercisePanels } from './exercise-panels';
 
 export interface ExerciseActions {
   openSettings(): void;
@@ -61,8 +62,6 @@ export class ExerciseView {
   private readonly users = h('fieldset', { class: 'user-switcher', 'data-anchor': 'user-switcher' });
   private readonly title = h('h1', { id: 'exercise-title', tabIndex: -1 });
   private readonly request = h('button', { type: 'button', class: 'button button-quiet', on: { click: () => this.openBriefing() } }, '依頼を読み直す');
-  /** 守るものと壊さないこと。対策を選ぶ基準なので、畳まずに帯へ常に出す */
-  private readonly goal = h('dl', { class: 'desk-goal', 'data-anchor': 'story' });
   /** 続きから始めて前回の対策を適用し直したときに、作り直した内容を知らせる */
   private readonly resumeNote = h('p', { class: 'banner banner-ok', hidden: true });
   /** resumeNote が知らせている対策。対策を替える・外す・最初の状態に戻すと、知らせは合わなくなるので消す */
@@ -71,7 +70,7 @@ export class ExerciseView {
   readonly achievements: AchievementToast;
   private readonly sealSlot = h('div', { class: 'ticket-seals' });
   private readonly sealGuard = renderGuard();
-  private readonly toolTabs: ReturnType<typeof tabs>;
+  private readonly panels: ExercisePanels;
   private readonly workbench = h('div', { class: 'workbench' });
   private readonly briefing = h('section', { class: 'mission-briefing', 'data-anchor': 'briefing', 'aria-labelledby': 'briefing-title', hidden: true });
   private readonly launch = h('button', { type: 'button', class: 'button button-primary button-chunky', on: { click: () => this.closeBriefing() } }, 'ミッション開始');
@@ -79,16 +78,17 @@ export class ExerciseView {
   constructor(
     private readonly actions: ExerciseActions,
     /** 調査に続けて並べるタブと、調査タブの末尾に置く要素（ヒントなど） */
-    extras: { tabs: TabSpec[]; investigationFooter: HTMLElement; callout: HTMLElement },
+    extras: { repair: HTMLElement; debrief: HTMLElement; investigationFooter: HTMLElement; callout: HTMLElement },
     private readonly announce: (message: string) => void,
   ) {
     this.achievements = new AchievementToast(announce);
     this.stages = new StageProgress(announce);
     this.investigation = new InvestigationPanel({ send: actions.send }, extras.investigationFooter);
-    this.toolTabs = tabs('演習の道具', [
-      { id: 'investigate', label: '調査', panel: this.investigation.element },
-      ...extras.tabs,
-    ]);
+    this.panels = new ExercisePanels({
+      investigate: this.investigation.element,
+      repair: extras.repair,
+      debrief: extras.debrief,
+    });
     this.buildWorkbench();
     this.element.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !this.briefing.hidden) {
@@ -139,7 +139,6 @@ export class ExerciseView {
     this.stages.reset();
     this.achievements.reset();
     const story = snapshot.pack.manifest.story;
-    fill(this.goal, h('dt', {}, '守るもの'), h('dd', {}, story.protectedAssets.join('／')), h('dt', {}, '壊さないこと'), h('dd', {}, story.normalUse.join('／')));
     fill(
       this.briefing,
       h('h2', { id: 'briefing-title', class: 'eyebrow' }, 'SECURITY ALERT'),
@@ -152,19 +151,19 @@ export class ExerciseView {
     this.showResumed(snapshot);
     this.investigation.setup({ ...snapshot.pack.manifest, workedExample: story.workedExample }, snapshot.refs, describersOf(app));
     this.investigation.setViewer(actorLabel(viewer));
-    this.toolTabs.select('investigate');
+    this.panels.start(snapshot, showBriefing);
   }
 
   private buildWorkbench(): void {
     fill(
       this.workbench,
-      h('aside', { class: 'desk-brief', 'aria-label': '依頼とステージ' }, this.stages.element, this.request, this.achievements.element, this.goal),
+      h('aside', { class: 'desk-brief', 'aria-label': '依頼とステージ' }, this.stages.element, this.request, this.achievements.element),
       h('div', { class: 'app-pane' },
         h('div', { class: 'preview-bar' }, this.users, h('button', { type: 'button', class: 'button button-quiet', on: { click: () => this.actions.reloadView() } }, '最初の画面を開き直す')),
         this.previewSlot,
         this.investigation.logSection,
       ),
-      h('div', { class: 'tools' }, this.toolTabs.element),
+      h('div', { class: 'tools' }, this.panels.element),
     );
   }
 
@@ -209,6 +208,7 @@ export class ExerciseView {
 
   update(snapshot: ExerciseSnapshot): void {
     const { attempt, pack, defenseCurrent } = snapshot;
+    this.panels.update(snapshot);
     this.stages.update(attempt, defenseCurrent, this.now(snapshot));
     if (attempt.appliedDefense !== this.resumedDefense) this.resumeNote.hidden = true;
     this.title.textContent = pack.manifest.title;

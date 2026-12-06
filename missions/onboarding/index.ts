@@ -201,7 +201,7 @@ export const onboardingPack: MissionPack = {
       {
         id: 'fix',
         title: 'なおし方を選ぼう',
-        body: '「対策」を開き、正しそうな直し方を 1 つ選びます。選ぶと、その対策が使われます。',
+        body: '「対策へ進む」を押し、正しそうな直し方を 1 つ選びます。選ぶと、その対策が使われます。',
         anchor: 'defense-panel',
         until: 'defense-applied',
         praise: '対策を入れました',
@@ -218,7 +218,7 @@ export const onboardingPack: MissionPack = {
       {
         id: 'review',
         title: 'ふりかえろう',
-        body: '「振り返り」を開き、原因を読んで最後の 1 問に答えましょう。',
+        body: '「振り返りへ進む」を押し、原因を読んで最後の 1 問に答えましょう。',
         anchor: 'debrief',
         until: 'understood',
         praise: '練習クリア！',

@@ -1,10 +1,11 @@
+import { openExercisePhase, resetToInitial } from './exercise-phase';
 import { showObservation } from './observation-history';
 // 擬似シェル（ターミナル）と、操作で直す課題の学習UI。端末で調べて再現し、visudo で設定を書き換えた操作が記録され、検証の前に再生されることを確かめる
 import type { Page } from '@playwright/test';
-import { commentOutWithVisudo, expect, loginToTerminal as loginAs, openTerminalHelp, preview, resetToInitial, startMission, terminalEditor as editor, terminalInput as commandInput, terminalOutput, test, ticketSeals as seals, typeCommand as type, verifyResults } from './fixtures';
+import { commentOutWithVisudo, expect, loginToTerminal as loginAs, openTerminalHelp, preview, startMission, terminalEditor as editor, terminalInput as commandInput, terminalOutput, test, ticketSeals as seals, typeCommand as type, verifyResults } from './fixtures';
 
 const OPERATORS = '/etc/sudoers.d/operators';
-const repairPanel = (page: Page) => page.getByRole('tabpanel', { name: '対策' });
+const repairPanel = (page: Page) => page.getByRole('region', { name: '対策' });
 
 /** 管理者として、運用担当向けの設定の行を visudo でコメントに書き換えて保存する */
 const commentOut = (page: Page, ...lines: number[]) => commentOutWithVisudo(page, OPERATORS, lines);
@@ -125,8 +126,8 @@ test('観測ログと調査タブは、HTTP のリクエストではなく端末
   await expect(log).not.toContainText('status');
 
   // 端末にコマンドを打てば足りるので、リクエストを手で組む欄は出さない
-  await page.getByRole('tab', { name: '調査' }).click();
-  const investigation = page.getByRole('tabpanel', { name: '調査' });
+  await openExercisePhase(page, '調査');
+  const investigation = page.getByRole('region', { name: '調査' });
   await expect(investigation.getByRole('heading', { name: '操作', exact: true })).toBeHidden();
   await expect(investigation.getByRole('button', { name: '上級者向け' })).toBeHidden();
 });
@@ -177,7 +178,7 @@ test('visudo の編集画面は、キーボードだけで開いて書き換え�
   await expect(editor(page)).toHaveCount(0);
   await expect(terminalOutput(page)).toContainText(`visudo: ${OPERATORS} の 2 行目を保存しました`);
   await expect(commandInput(page)).toBeFocused();
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(repairPanel(page).locator('.repair-log li')).toHaveText([`admin → $ sudo visudo -f ${OPERATORS}（2 行目を「# 外した」に書き換えて保存）`]);
 
   // 何も変えずに保存しても、状態を変えたことにならない
@@ -227,7 +228,7 @@ test('visudo の編集画面で、行を足す・消すことができ、開い�
   await expect(terminalOutput(page).locator('.term-out').last()).toHaveText(['# 見出し', before[0], '# 足した行', before[1]].join('\n'));
 
   // 加えた変更と観測ログは、開いたときの行番号で示す
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(repairPanel(page).locator('.repair-log li')).toHaveText([`admin → $ sudo visudo -f ${OPERATORS}（3 行目を削除、先頭に「# 見出し」を追加、1 行目の下に「# 足した行」を追加して保存）`]);
   const saved = page.locator('.log-section .log-entry').filter({ hasText: '追加して保存' });
   await showObservation(page, saved);
@@ -278,7 +279,7 @@ test('利用者を切り替えて戻ると、その利用者の端末の出力�
   await expect(terminalOutput(page).locator('pre')).toHaveText(adminLines);
 
   // 最初の状態に戻すと、機械も戻るので、どの利用者の端末も開いたばかりの状態になる
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await resetToInitial(page);
   await expect(terminalOutput(page).locator('pre')).toHaveCount(0);
   await loginAs(page, 'operator');
@@ -314,7 +315,7 @@ test('過剰な許可を調べて再現し、端末の操作で外すと、記�
   await expect(seals(page)).toContainText('再現：達成');
 
   // 調べるだけの操作は、加えた変更にならない
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(repairPanel(page)).toContainText('加えた変更はまだありません');
   await expect(page.getByRole('button', { name: '攻撃とふだんの使い方をテストする' })).toBeDisabled();
   await expect(repairPanel(page).getByRole('button', { name: 'この対策を使う' })).toHaveCount(0);
@@ -349,7 +350,7 @@ test('絞りすぎるとふだんの使い方の失敗で合格せず、最初�
   await loginAs(page, 'admin');
   // 2 行を 1 回の保存で書き換えると、加えた変更は 1 件になる
   await commentOut(page, 2, 3);
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(repairPanel(page).locator('.repair-log li')).toHaveCount(1);
 
   await page.getByRole('button', { name: '攻撃とふだんの使い方をテストする' }).click();
