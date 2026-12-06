@@ -12,7 +12,7 @@ const canReflect = ({ attempt, defenseCurrent }: ExerciseSnapshot): boolean => a
 function resumePhase(snapshot: ExerciseSnapshot): Phase {
   const { attempt } = snapshot;
   if (canReflect(snapshot)) return 'debrief';
-  if (attempt.appliedDefense || attempt.repairLog.length > 0 || attempt.badges.reproduction.achieved) return 'repair';
+  if (attempt.appliedDefense || attempt.repairLog.length > 0 || attempt.lastVerification || attempt.badges.reproduction.achieved) return 'repair';
   return 'investigate';
 }
 

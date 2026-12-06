@@ -89,7 +89,7 @@ test('対策取り消し・リセット・再開後は古い検証結果を知�
   await expect(warning).toBeVisible();
   await page.reload();
   await openMission(page, 'test-pack', { resume: true });
-  await openExercisePhase(page, '対策');
+  await expect(page.getByRole('region', { name: '対策', exact: true })).toBeVisible();
   await expect(next).toBeHidden();
   await expect(warning).toBeVisible();
   await verifyWith(page, '所有者を照合する');
