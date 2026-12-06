@@ -217,6 +217,9 @@ main > section > * + * { margin-top: 16px; }
 .difficulty-label[data-difficulty='intermediate'] { color: #f2c97d; border-color: #6b5420; }
 .difficulty-label[data-difficulty='advanced'] { color: #f0a0a0; border-color: #6b2d2d; }
 .mission-actions { justify-content: flex-end; }
+.mission-start-options { text-align: end; }
+.mission-start-options > button { display: block; margin: 4px 0 0 auto; }
+.mission-start-options summary { cursor: pointer; }
 @media (max-width: 1200px) {
   .mission-table-head { display: none; }
   .mission-card { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; }
