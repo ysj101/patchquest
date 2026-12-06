@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, startMission, test, openHome } from './fixtures';
 import { showAdvancedMissions } from './mission-settings';
 
-const example = (page: Page) => page.getByRole('tabpanel', { name: '調査' }).locator('.worked-example');
+const example = (page: Page) => page.getByRole('region', { name: '調査' }).locator('.worked-example');
 
 /** 例に含めてはいけない、正解の対策を示す記述 */
 const SOLUTION_WORDS: Record<string, RegExp[]> = {
@@ -38,8 +38,8 @@ for (const [missionId, forbidden] of Object.entries(SOLUTION_WORDS)) {
   });
 }
 
-test('例を持たない練習課題では、調査タブに仕組みの例を出さず', async ({ page }) => {
+test('例を持たない練習課題では、調査に仕組みの例を出さない', async ({ page }) => {
   await startMission(page, 'onboarding');
-  await expect(page.getByRole('tabpanel', { name: '調査' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '調査' })).toBeVisible();
   await expect(example(page)).toHaveCount(0);
 });

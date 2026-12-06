@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // 分類ごとの習熟度が一覧と記録ページに★と文字で出て（演習画面には出さない）、達成印に応じて変わり、根拠を開けることをブラウザで確かめる。
 import type { Page } from '@playwright/test';
 import { backToList, expect, launchButton, openHome, openMission, openRecords, reproduceNoteLeak, test, ticketSeals, verifyWith } from './fixtures';
@@ -15,7 +16,7 @@ test('達成印に応じて持ち主の確認の習熟度が★と文字で上�
 
   await openMission(page, 'test-pack');
   await launchButton(page).click();
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
   await backToList(page).click();
   await openRecords(page);
@@ -23,7 +24,7 @@ test('達成印に応じて持ち主の確認の習熟度が★と文字で上�
   await openMission(page, 'test-pack', { resume: true });
   await verifyWith(page, '所有者を照合する');
   await expect(ticketSeals(page)).toContainText('防御：達成');
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await openExercisePhase(page, '振り返り');
   // 習熟度は演習画面に出さない
   await expect(page.locator('.exercise .mastery-line')).toHaveCount(0);
   await page.getByRole('radio', { name: '取得時に所有者を照合する' }).check();

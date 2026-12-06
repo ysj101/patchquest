@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // 調べ方・操作のしかたのカード（platform/ui/approach-deck.ts）。カードを持つ検証用の端末パックで、1 枚ずつ出ること・送り方・全体の流れ・コマンドのコピーを確かめる
 import { expect, readApproachCards, startMission, terminalInput, test } from './fixtures';
 
@@ -7,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('調べ方と操作のしかたは、カードを 1 枚ずつ出し、「全体の流れ」からどのカードへも移れる', async ({ page }) => {
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const approach = page.getByRole('region', { name: '調べ方' });
   const shown = approach.locator('.approach-card:visible');
   const back = approach.getByRole('button', { name: '戻る' });
@@ -53,7 +54,7 @@ test('調べ方と操作のしかたは、カードを 1 枚ずつ出し、「�
   await expect(shown.getByRole('heading')).toHaveText('運用メモを読む');
 
   // 対策タブの操作のしかたも同じ形。1 枚だけなら、どちらへも送れない
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   const guide = page.getByRole('region', { name: '操作のしかた' });
   expect(await readApproachCards(guide)).toEqual([{ title: '設定ファイルを探す', codes: ['sudo ls /etc/sudoers.d', 'sudo cat ファイルのパス'] }]);
   // 置き換える部分のあるコマンドは、囲みの記号を出さずに目立たせ、コピーするボタンを付けない
@@ -65,7 +66,7 @@ test('調べ方と操作のしかたは、カードを 1 枚ずつ出し、「�
 
 test('カードのコマンドは、横のボタンでコピーして端末に貼り付けられ、コピーできなかったときはそう伝える', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const approach = page.getByRole('region', { name: '調べ方' });
   const copy = approach.getByRole('button', { name: 'コピー：cat runbook.txt' });
   const status = approach.locator('.approach-card:visible').getByRole('status');

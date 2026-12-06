@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // 課題「終わらない入力チェックを直す」（ReDoS、Issue #238）。同じ文字を並べて最後だけ使えない文字にした表示名で、
 // 正規表現エンジン PCRE2（WASM）の照合が処理の上限に達して打ち切られる。正規表現を書き直す対策だけが合格し、
 // 縮める・打ち切りを通す・変更を止める、は合格しない。合否は経過時間ではなく、エンジンが上限に達したかどうかで決まる
@@ -30,7 +31,7 @@ test('入れ子のくり返しで照合が打ち切られ、正規表現の書�
   const app = preview(page);
 
   // 入力が 4 文字増えるごとに、試した回数が 16 倍になる。断られるだけでは再現にならない
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await expect(await sendRegistered(page, 'a が 4 個と !（5 文字）', 400)).toContainText('結果：一致しない\nパターンの項目を試した回数：72 回');
   await expect(await sendRegistered(page, 'a が 8 個と !（9 文字）', 400)).toContainText('パターンの項目を試した回数：1,152 回');
   await expect(seals(page)).not.toContainText('再現：達成');
