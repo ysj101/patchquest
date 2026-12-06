@@ -18,6 +18,14 @@ export PSTACK_SESSION_HOOK=off
 case "$1" in
   implement)
     [[ $# -eq 2 ]] || fail "$usage"
+    if ! codex plugin list --marketplace pstack-claude --json | node -e '
+      const { installed } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+      process.exitCode = installed.some((plugin) =>
+        plugin.pluginId === "pstack@pstack-claude" &&
+        plugin.version === "0.9.177" && plugin.enabled === true) ? 0 : 1;
+    '; then
+      fail 'pstack 0.9.177 が有効になっていません。docs/pstack.md の手順を確認してください。'
+    fi
     sandbox=workspace-write
     instructions='$pstack:poteto-mode を使って、標準入力の依頼を実装してください。実装と必要な検査を済ませ、変更と検査結果を返してください。PatchQuest の AGENTS.md に従い、別サービスや外部モデルの CLI を起動せず、PR の合否判定やマージは呼び出し元に任せてください。'
     ;;
