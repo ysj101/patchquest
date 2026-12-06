@@ -1,4 +1,5 @@
 import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
+import { showObservation } from '../../../tests/e2e/observation-history';
 // CSP の課題を、学習者と同じ操作（表示する利用者の切り替え・ページの中のリンクとフォーム）で確かめる。
 // ページは Service Worker が本物の HTTP 応答として配り、スクリプトを動かすか止めるかは Chrome が決める
 import type { Page } from '@playwright/test';
@@ -66,7 +67,9 @@ test('掲示板を開くと書きこまれたスクリプトが動き、応答�
   await openExercisePhase(page, '調査');
   // ページで起きたことは「画面」の記録に入る。掲示板を開き直した直後の 2 件（止めたもの・数えた件数）を開く
   const pageEvents = page.locator('.log-entry').filter({ hasText: /admin (が画面 \/board を表示|の画面 \/board で：)/ });
+  await showObservation(page, pageEvents.nth(0));
   await pageEvents.nth(0).locator('summary').click();
+  await showObservation(page, pageEvents.nth(1));
   await pageEvents.nth(1).locator('summary').click();
   await expect(page.locator('.log')).toContainText('ブラウザが止めたもの：inline（守った指定：script-src-elem）');
   await testRepair(page);

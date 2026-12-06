@@ -65,7 +65,7 @@ function outcomeGroups(report: VerificationReport, stale: boolean): HTMLElement[
 
 /** 各テストの期待と実測。初めは閉じ、結論の行だけを先に見せる */
 function resultDetails(report: VerificationReport, stale: boolean): HTMLElement {
-  return h('details', { class: 'verify-details' }, h('summary', { role: 'button' }, '詳しく見る'), ...outcomeGroups(report, stale));
+  return h('details', { class: 'verify-details' }, h('summary', { role: 'button' }, '詳しく見る'), securityComparison(report), ...outcomeGroups(report, stale));
 }
 
 /** 不合格のテストを先頭二件まで、1 件ずつ分け、理由と題名・正しい結果・実際の結果を行を分けて示す。残りの件数は添える（全件は「詳しく見る」にある） */
@@ -82,8 +82,8 @@ function resultNodes(report: VerificationReport, stale: boolean, whyItFailed: st
     stale ? h('p', { class: 'banner banner-warn' }, STALE_VERIFICATION) : null,
     verdict(report),
     ...(insufficient ? failureList(report) : []),
-    insufficient ? rechoose : null,
-    securityComparison(report, whyItFailed),
+    insufficient && whyItFailed ? h('p', { class: 'conclusion-why' }, whyItFailed) : null,
+    insufficient ? (rechoose ?? h('p', {}, '教材アプリで変更を見直し、もう一度テストしてください。')) : null,
     resultDetails(report, stale),
   ];
 }

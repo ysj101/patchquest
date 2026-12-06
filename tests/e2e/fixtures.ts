@@ -1,4 +1,5 @@
 import { openExercisePhase, resetToInitial } from './exercise-phase';
+import { showObservation } from './observation-history';
 // E2E の通信制限と、演習の共通操作を提供する
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { MACHINE_TAG } from '../../playwright.config';
@@ -166,7 +167,7 @@ export async function expectDefended(page: Page): Promise<void> {
 /** 検証結果のパネル */
 export const verifyResults = (page: Page) => page.locator('[data-anchor="results"]');
 /** 演習票の達成印 */
-export const ticketSeals = (page: Page) => page.locator('.ticket').getByRole('list', { name: 'スタンプ' });
+export const ticketSeals = (page: Page) => page.locator('.ticket-seals').getByRole('list', { name: 'スタンプ', includeHidden: true });
 
 /** 導入を閉じてミッションを始めるボタン */
 /** プレイヤーの操作で再現の達成印が付き、再現できたことを通知で伝えていることを確かめる */
@@ -390,6 +391,7 @@ export async function answerTransferCheck(page: Page, correct: Record<string, st
  * 一覧は観測ログの古い方を読む。送信の直後はプレビューの描き直しが新しい一覧を上に足すため、先頭は開く途中で入れ替わる */
 export async function reproduceNoteLeak(page: Page): Promise<void> {
   const entry = page.locator('.log-entry').filter({ hasText: /alice → GET \/notes(?!\/)/ }).last();
+  await showObservation(page, entry);
   await entry.locator('summary').click();
   const text = await entry.locator('.log-block').nth(1).locator('pre').textContent();
   if (!text) throw new Error('調査ログがありません');

@@ -1,4 +1,5 @@
 import { openExercisePhase, resetToInitial } from './exercise-phase';
+import { showObservation } from './observation-history';
 // 再現の通知・対策タブの検証結果・達成印・音が、実際の評価結果と一致することを確かめる。
 import { backToList, expect, openMission, settingsButton, startMission, test, ticketSeals, verifyResults, verifyWith } from './fixtures';
 import * as zod from 'zod/mini';
@@ -11,6 +12,7 @@ test('調査で再現し、不十分な対策から防御成功へ進むと結�
   await startMission(page, 'idor');
   await openExercisePhase(page, '調査');
   const entry = page.locator('.log-entry').filter({ hasText: 'GET /api/memos' }).first();
+  await showObservation(page, entry);
   await entry.locator('summary').click();
   const parsed = checked(zod.object({ memos: zod.array(zod.object({ id: zod.number(), title: zod.string() })) }), JSON.parse(await entry.locator('.log-block').nth(1).locator('pre').innerText()), 'GET /api/memos');
   const memo = parsed.memos.find((item) => item.title === '非公開のメモ');
