@@ -1,3 +1,4 @@
+import { showObservation } from './observation-history';
 // 擬似シェル（ターミナル）と、操作で直す課題の学習UI。端末で調べて再現し、visudo で設定を書き換えた操作が記録され、検証の前に再生されることを確かめる
 import type { Page } from '@playwright/test';
 import { commentOutWithVisudo, expect, loginToTerminal as loginAs, openTerminalHelp, preview, resetToInitial, startMission, terminalEditor as editor, terminalInput as commandInput, terminalOutput, test, ticketSeals as seals, typeCommand as type, verifyResults } from './fixtures';
@@ -107,11 +108,15 @@ test('観測ログと調査タブは、HTTP のリクエストではなく端末
   const log = page.locator('.log-section');
   // 見出しは端末に打った形で、結果の印は状態コードではなく終了コード
   const succeeded = log.locator('.log-entry').filter({ hasText: 'operator → $ whoami' });
-  await expect(succeeded).toContainText('終了コード 0');
   const failed = log.locator('.log-entry').filter({ hasText: 'operator → $ cat /etc/sudoers' });
+  await expect(failed).toBeVisible();
+  await expect(succeeded).toBeHidden();
+  await showObservation(page, succeeded);
+  await expect(succeeded).toContainText('終了コード 0');
   await expect(failed).toContainText('終了コード 1');
   await expect(log.locator('.log-entry').filter({ hasText: 'operator → 端末を開く' })).toHaveCount(1);
 
+  await showObservation(page, failed);
   await failed.locator('summary').click();
   await expect(failed.locator('.log-block h4')).toHaveText(['コマンド', '端末の出力', '起きたこと']);
   await expect(failed).toContainText('cat: /etc/sudoers: Permission denied');
@@ -225,6 +230,7 @@ test('visudo の編集画面で、行を足す・消すことができ、開い�
   await page.getByRole('tab', { name: '対策' }).click();
   await expect(repairPanel(page).locator('.repair-log li')).toHaveText([`admin → $ sudo visudo -f ${OPERATORS}（3 行目を削除、先頭に「# 見出し」を追加、1 行目の下に「# 足した行」を追加して保存）`]);
   const saved = page.locator('.log-section .log-entry').filter({ hasText: '追加して保存' });
+  await showObservation(page, saved);
   await saved.locator('summary').click();
   await expect(saved).toContainText('エディタで変えた行');
   await expect(saved).toContainText('3 行目：（削除）');

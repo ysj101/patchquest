@@ -1,3 +1,4 @@
+import { showObservation } from '../../../tests/e2e/observation-history';
 // ミッション「スタンプが勝手に付くのを防ぐ」（送信元を確かめない postMessage、Issue #235）。
 // 教材アプリの画面が埋め込んだ 2 つのページ（スタンプの部品・広告）が、本物の postMessage で画面へメッセージを送る。
 // 広告のメッセージでスタンプが書き込まれることを再現し、オリジンが "null" かの確かめでは不合格、すべて捨てると正常系が壊れ、
@@ -65,11 +66,13 @@ test('広告のページが送ったメッセージでスタンプが書き込�
 
   // 観測ログに、届いたメッセージ・送り主の窓・送り主のオリジン・結果が出る。オリジンはどちらも "null"
   const fromAd = log(page).filter({ hasText: '届いたメッセージ：{"type":"stamp","stamp":"いいね！"}' }).first();
+  await showObservation(page, fromAd);
   await fromAd.locator('summary').click();
   await expect(fromAd).toContainText('送り主の窓（event.source）：広告の枠');
   await expect(fromAd).toContainText('送り主のオリジン（event.origin）："null"');
   await expect(fromAd).toContainText('結果：受け入れた（スタンプを書き込んだ）');
   const fromPicker = log(page).filter({ hasText: '届いたメッセージ：{"type":"stamp","stamp":"ありがとう！"}' }).first();
+  await showObservation(page, fromPicker);
   await fromPicker.locator('summary').click();
   await expect(fromPicker).toContainText('送り主の窓（event.source）：スタンプの部品');
   await expect(fromPicker).toContainText('送り主のオリジン（event.origin）："null"');
