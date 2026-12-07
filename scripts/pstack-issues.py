@@ -85,12 +85,12 @@ def read_issue(number):
 def existing_pulls(number, own_branch=None):
     found = json.loads(run(
         "gh", "pr", "list", "--repo", REPO, "--state", "open",
-        "--search", f'"#{number}" in:title,body', "--json", "number,title,body,headRefName",
+        "--search", f'"#{number}" in:title,body', "--json", "number,title,body,headRefName,isCrossRepository",
     ))
     reference = re.compile(rf"(?:#|/issues/){number}\b")
     return [
         pr["number"] for pr in found
-        if (own_branch is None or pr["headRefName"] != own_branch)
+        if (own_branch is None or pr["headRefName"] != own_branch or pr["isCrossRepository"])
         and reference.search(pr["title"] + "\n" + pr["body"])
     ]
 
@@ -340,6 +340,12 @@ def tick(root, cache):
     for file in sorted(root.glob("*/state.json")):
         job = json.loads(file.read_text())
         if job["phase"] == "publish":
+            if "targets" not in job:
+                if job.get("target") not in DOC_TARGETS:
+                    stop_job(file.parent, job, "公開待ちの変更範囲を確認できません。")
+                    continue
+                job.update(targets=[job["target"]], paths=[job["target"]], kind="docs")
+                save(file.parent, job)
             issue = read_issue(job["number"])
             if issue["state"] == "open" and fingerprint(issue) == job["input"] and held(issue):
                 continue

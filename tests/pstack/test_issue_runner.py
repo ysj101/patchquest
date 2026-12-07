@@ -58,11 +58,12 @@ class IssueGateTest(unittest.TestCase):
 
     def test_進行中のPRは正しいIssue番号で照合する(self):
         existing = RUNNER["existing_pulls"]
-        pulls = ('[{"number":347,"title":"画面の修正 (#285)","body":"","headRefName":"work"},'
-                 '{"number":999,"title":"別の修正","body":"#2850","headRefName":"other"}]')
+        pulls = ('[{"number":347,"title":"画面の修正 (#285)","body":"","headRefName":"work","isCrossRepository":false},'
+                 '{"number":348,"title":"別の修正 (#285)","body":"","headRefName":"work","isCrossRepository":true},'
+                 '{"number":999,"title":"別の修正","body":"#2850","headRefName":"other","isCrossRepository":false}]')
         with patch.dict(existing.__globals__, {"run": lambda *_: pulls}):
-            self.assertEqual(existing(285), [347])
-            self.assertEqual(existing(285, "work"), [])
+            self.assertEqual(existing(285), [347, 348])
+            self.assertEqual(existing(285, "work"), [348])
 
     def test_指定ファイルの差分だけを通す(self):
         with tempfile.TemporaryDirectory() as directory:
