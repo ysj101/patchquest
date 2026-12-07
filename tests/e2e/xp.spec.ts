@@ -16,6 +16,8 @@ async function investigate(page: Page): Promise<void> {
   await openExercisePhase(page, '調査');
   await openRawRequest(page);
   await page.locator('[data-anchor="request-editor"]').getByRole('button', { name: 'このリクエストを送る' }).click();
+  // 観測ログは直前の記録だけを出すので、記録が増えきる前に次へ進むと、開こうとした記録が隠れる
+  await expect(page.locator('.log-summary').filter({ hasText: /^alice → GET \/$/ })).toBeVisible();
 }
 
 const repair = (page: Page) => applyDefense(page, '所有者を照合する');
