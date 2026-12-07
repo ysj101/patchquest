@@ -1,5 +1,7 @@
 from pathlib import Path
 import runpy
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +12,7 @@ UNCHANGED_ISSUE = RUNNER["unchanged_issue"]
 SUCCESSFUL_CI = RUNNER["successful_ci"]
 MERGE = RUNNER["merge"]
 READY_TO_MERGE = RUNNER["ready_to_merge"]
+VALIDATE_CHANGE = RUNNER["validate_change"]
 STOP = RUNNER["Stop"]
 
 
@@ -19,31 +22,82 @@ class IssueGateTest(unittest.TestCase):
             "number": 11,
             "state": "open",
             "user": {"login": "ysj101"},
-            "title": "[auto-docs] 利用案内を修正",
+            "title": "利用案内を修正",
             "body": "対象: docs/local-readme.md\n\n## 完了条件\n案内を確認。\n",
-            "labels": [],
+            "labels": [{"name": "Ready"}],
         }
 
-    def test_所有者の新規文書修正だけを受け付ける(self):
-        self.assertEqual(ELIGIBILITY(self.issue, 10), "docs/local-readme.md")
-        self.assertIsNone(ELIGIBILITY(self.issue, 11))
-        self.assertIsNone(ELIGIBILITY(dict(self.issue, user={"login": "other"}), 10))
-        self.assertIsNone(ELIGIBILITY(dict(self.issue, state="closed"), 10))
-        self.assertIsNone(ELIGIBILITY(dict(self.issue, title="通常の Issue"), 10))
+    def test_Readyのついた所有者の既存Issueを受け付ける(self):
+        self.assertEqual(ELIGIBILITY(self.issue), ["docs/local-readme.md"])
+        self.assertIsNone(ELIGIBILITY(dict(self.issue, labels=[])))
+        self.assertIsNone(ELIGIBILITY(dict(self.issue, user={"login": "other"})))
+        self.assertIsNone(ELIGIBILITY(dict(self.issue, state="closed")))
         with self.assertRaises(STOP):
-            ELIGIBILITY(dict(self.issue, body="対象: scripts/build.mjs\n\n## 完了条件\n修正"), 10)
+            ELIGIBILITY(dict(self.issue, body="対象: scripts/build.mjs\n\n## 完了条件\n修正"))
 
     def test_保留は再判定できるが依頼内容の変更は止める(self):
-        job = {"number": 11, "target": "docs/local-readme.md",
+        job = {"number": 11, "targets": ["docs/local-readme.md"],
                "input": [self.issue["title"], self.issue["body"]]}
-        with patch.dict(UNCHANGED_ISSUE.__globals__, {"read_issue": lambda _: self.issue}):
+        stubs = {"read_issue": lambda _: self.issue, "ready_by_owner": lambda _: True}
+        with patch.dict(UNCHANGED_ISSUE.__globals__, stubs):
             self.issue["labels"] = [{"name": "pending"}]
-            self.assertFalse(UNCHANGED_ISSUE(job, 10))
-            self.issue["labels"] = []
-            self.assertTrue(UNCHANGED_ISSUE(job, 10))
+            self.assertFalse(UNCHANGED_ISSUE(job))
+            self.issue["labels"] = [{"name": "Ready"}]
+            self.assertTrue(UNCHANGED_ISSUE(job))
             self.issue["body"] += "あとから別の指示を追加"
             with self.assertRaises(STOP):
-                UNCHANGED_ISSUE(job, 10)
+                UNCHANGED_ISSUE(job)
+
+    def test_画面と実行環境の不具合を受け付ける(self):
+        targets = ["platform/ui/preflight.ts", "runtimes/browser/build.ts"]
+        body = f"対象: {', '.join(targets)}\n\n## 完了条件\n更新後の案内が表示される。"
+        self.assertEqual(ELIGIBILITY(dict(self.issue, body=body)), targets)
+        unstated = dict(self.issue, body="## 完了条件\n更新後の案内が表示される。")
+        self.assertEqual(set(ELIGIBILITY(unstated)), RUNNER["TARGETS"])
+        with self.assertRaises(STOP):
+            ELIGIBILITY(dict(self.issue, body=body + "\n隔離の変更も含む。"))
+
+    def test_進行中のPRは正しいIssue番号で照合する(self):
+        existing = RUNNER["existing_pulls"]
+        pulls = ('[{"number":347,"title":"画面の修正 (#285)","body":"","headRefName":"work","isCrossRepository":false},'
+                 '{"number":348,"title":"別の修正 (#285)","body":"","headRefName":"work","isCrossRepository":true},'
+                 '{"number":349,"title":"参考にした修正","body":"#285 で確認","headRefName":"reference"},'
+                 '{"number":350,"title":"画面の修正","body":"Closes #285","headRefName":"desktop"},'
+                 '{"number":351,"title":"修正 https://github.com/ysj101/patchquest/issues/285","body":"","headRefName":"linked"},'
+                 '{"number":352,"title":"修正 https://github.com/another/repo/issues/285","body":"","headRefName":"unrelated"},'
+                 '{"number":999,"title":"別の修正","body":"#2850","headRefName":"other","isCrossRepository":false}]')
+        with patch.dict(existing.__globals__, {"run": lambda *_: pulls}):
+            self.assertEqual(existing(285), [347, 348, 350, 351])
+            self.assertEqual(existing(285, "work"), [348, 350, 351])
+
+    def test_指定ファイルの差分だけを通す(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", directory], check=True)
+            git = lambda *args: RUNNER["git"](root, *args)
+            (root / "README.md").write_text("旧版\n")
+            (root / "other.md").write_text("現状\n")
+            git("add", "--", "README.md", "other.md")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test")
+            base = git("rev-parse", "HEAD")
+            (root / "README.md").write_text("新版\n")
+            self.assertEqual(VALIDATE_CHANGE(root, base, ["README.md"]), ["README.md"])
+            (root / "other.md").write_text("対象外の変更\n")
+            with self.assertRaises(STOP):
+                VALIDATE_CHANGE(root, base, ["README.md"])
+
+    def test_最後にReadyを付けた人が所有者なら通す(self):
+        check = RUNNER["ready_by_owner"]
+        events = [
+            {"id": 1, "event": "labeled", "label": {"name": "Ready"}, "actor": {"login": "ysj101"}},
+            {"id": 2, "event": "labeled", "label": {"name": "Ready"}, "actor": {"login": "other"}},
+        ]
+        with patch.dict(check.__globals__, {"github": lambda *_: [events[:1], events[1:]]}):
+            self.assertFalse(check(285))
+            events.pop()
+            self.assertTrue(check(285))
+            events[0]["event"] = "unlabeled"
+            self.assertFalse(check(285))
 
 
 class CiGateTest(unittest.TestCase):
@@ -79,7 +133,7 @@ class CiGateTest(unittest.TestCase):
 
     def test_mainが進んだ下書きPRは変更しない(self):
         repo = RUNNER["REPO"]
-        job = {"pull": 12, "head": "reviewed", "base": "reviewed-base", "branch": "work"}
+        job = {"number": 11, "pull": 12, "head": "reviewed", "base": "reviewed-base", "branch": "work"}
         pr = {"state": "open", "merged": False, "draft": True,
               "head": {"sha": "reviewed", "repo": {"full_name": repo}, "ref": "work"},
               "base": {"repo": {"full_name": repo}, "ref": "main"}}
@@ -88,11 +142,12 @@ class CiGateTest(unittest.TestCase):
             "save": lambda *_: None,
             "unchanged_issue": lambda *_: True,
             "successful_ci": lambda *_: True,
+            "ensure_no_other_pull": lambda *_: None,
             "github": lambda url: pr if "/pulls/" in url else {"commit": {"sha": "new-base"}},
             "run": lambda *args: commands.append(args),
         }
         with patch.dict(MERGE.__globals__, stubs), self.assertRaises(STOP):
-            MERGE(None, job, 10)
+            MERGE(None, job)
         self.assertEqual(commands, [])
 
     def test_下書き解除中にmainが進んだら下書きに戻す(self):
@@ -104,6 +159,6 @@ class CiGateTest(unittest.TestCase):
             "run": lambda *args: commands.append(args),
         }
         with patch.dict(READY_TO_MERGE.__globals__, stubs), self.assertRaises(STOP):
-            READY_TO_MERGE(12, True, {"base": "reviewed-base"}, 10)
+            READY_TO_MERGE(12, True, {"base": "reviewed-base"})
         ready = ("gh", "pr", "ready", "12", "--repo", RUNNER["REPO"])
         self.assertEqual(commands, [ready, (*ready, "--undo")])

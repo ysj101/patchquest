@@ -26,9 +26,10 @@ bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
 
 出力は行ごとの JSON。呼び出し元は、レビュー結果を対象コミットと一緒に保存し、PR の先頭が変わったら再レビューする。プロセスが正常に終了しただけではレビュー合格と扱わない。マージの判定には、証拠付きの指摘が解決されていることと、同じコミットに対する必須 CI の合格が必要。
 
-## Issue から文書修正を自動で流す
+## Ready の Issue を自動で処理する
 
-所有者が新しく作る Issue の題名を `[auto-docs] ` で始め、本文を次のように書く。対象にできるのは `README.md` と `docs/local-readme.md` の利用案内だけ。
+所有者が自分の Issue に `Ready` ラベルを付け、本文を次のように書く。起票済みの Issue にも付けられる。
+対象は利用案内と、通常の画面操作やブラウザ実行環境の不具合。`対象:` は変更範囲を絞りたいときに書く。複数の対象は半角のコンマで区切る。変更可能なファイルは `scripts/pstack-issues.py` の `TARGETS` を参照。課題の作り直しや安全性の判断を含むものは個別に扱う。
 
 ```markdown
 対象: docs/local-readme.md
@@ -43,9 +44,9 @@ Mac の実行環境で、専用の `CODEX_HOME`、認証済みの `gh`、`git`�
 ```sh
 python3 scripts/pstack-issues.py --state /path/to/private-state \
   --codex-home /path/to/private-codex \
-  --after 342 --machine-cache /path/to/patchquest/.machine/cache
+  --machine-cache /path/to/patchquest/.machine/cache
 ```
 
-`--after` には運用開始前の最後の Issue 番号を指定する。状態の保存先は汎用の作業領域と分け、アクセスできる利用者を絞る。`--machine-cache` は既存の取得済みファイルを使う場合に指定する。常駐サービス用には、実行ファイル・状態や認証の保存先を macOS のユーザーサービスが読み取れる場所に置く。
+状態の保存先は汎用の作業領域と分け、アクセスできる利用者を絞る。`--machine-cache` は既存の取得済みファイルを使う場合に指定する。常駐サービス用には、実行ファイル・状態や認証の保存先を macOS のユーザーサービスが読み取れる場所に置く。
 
-対象外や保留中の Issue は実装に渡さない。処理は一件ずつ行う。内容が変わった場合や、独立レビューまたは CI が合格しなかった場合はマージを止める。実装中に付いた保留のラベルは、外したときに同じ PR のマージ判定を再開する。実行結果と停止理由は状態の保存先に残る。マージするときはレビューを受けたコミットを GitHub に指定して squash マージする。
+対応中の PR がある Issue、対象外の Issue、保留中の Issue は実装に渡さない。処理は一件ずつ行う。内容が変わった場合や、独立レビューまたは CI が合格しなかった場合はマージを止める。実装中に付いた保留のラベルは、外したときに同じ PR のマージ判定を再開する。実行結果と停止理由は状態の保存先に残る。マージするときはレビューを受けたコミットを GitHub に指定して squash マージする。
