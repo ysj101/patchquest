@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "head": { "type": "string" },
+    "approved": { "type": "boolean" },
+    "summary": { "type": "string" }
+  },
+  "required": ["head", "approved", "summary"],
+  "additionalProperties": false
+}
