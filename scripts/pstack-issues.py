@@ -25,7 +25,9 @@ UI_TARGETS = {f"platform/ui/{name}.ts" for name in (
 TEST_TARGETS = {f"tests/unit/{name}.test.ts" for name in (
     "popover-model", "route", "screen", "stages",
 )}
-TARGETS = DOC_TARGETS | RUNTIME_TARGETS | UI_TARGETS | TEST_TARGETS | {"platform/styles.css"}
+TARGETS = DOC_TARGETS | RUNTIME_TARGETS | UI_TARGETS | TEST_TARGETS | {
+    "platform/styles.css", "tests/e2e/stale-build.spec.ts",
+}
 REQUIRED_JOBS = {"品質ゲート・ビルド", "配布物の確認（Chrome）"}
 SCRIPT = Path(__file__).resolve().with_name("pstack-codex.sh")
 MAX_PATCH_BYTES = 16384
@@ -183,12 +185,17 @@ def validate_change(checkout, base, targets):
     return paths
 
 
-def local_check(directory, cache):
+def prepare_checkout(directory, cache):
     checkout = directory / "checkout"
     if cache:
         shutil.copytree(cache, checkout / ".machine" / "cache", dirs_exist_ok=True)
-    with (directory / "check.log").open("w") as output:
+    with (directory / "install.log").open("w") as output:
         run("pnpm", "install", "--offline", "--frozen-lockfile", cwd=checkout, output=output)
+
+
+def local_check(directory):
+    checkout = directory / "checkout"
+    with (directory / "check.log").open("w") as output:
         run("pnpm", "run", "check", cwd=checkout, output=output)
 
 
@@ -218,13 +225,14 @@ def build(directory, job, cache):
     git(checkout, "add", "--", plan)
     git(checkout, "commit", "-m", "docs: 修正の計画を記録する")
     plan_head = git(checkout, "rev-parse", "HEAD")
+    prepare_checkout(directory, cache)
     implementation, result = codex_events(directory, "implement", "implement", str(request))
     paths = validate_change(checkout, plan_head, targets)
     git(checkout, "add", "--", *paths)
     kind = "docs" if set(paths) <= DOC_TARGETS else "fix"
     git(checkout, "commit", "-m", f"{kind}: Issue #{job['number']} の不具合を直す")
     head = git(checkout, "rev-parse", "HEAD")
-    local_check(directory, cache)
+    local_check(directory)
     review_request = directory / "review-request.md"
     review_request.write_text(request.read_text() + "\n## 実装担当が報告した確認結果\n" + result)
     review, message = codex_events(directory, "review", "review-json", str(review_request), main, head)
