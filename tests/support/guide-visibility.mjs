@@ -109,6 +109,8 @@ export async function expectGuide(page, title, target = false) {
     await expectTargetMarkDrawn(page);
     if (await page.locator('html').getAttribute('data-motion') === 'on') {
       expect(await marked.evaluate((element) => globalThis.getComputedStyle(element).animationName), '案内先が明るさを変えて示される').toContain('guide-pulse');
+      const moved = await marked.evaluate((element) => element.getAnimations().flatMap((animation) => (animation.effect instanceof globalThis.KeyframeEffect ? animation.effect.getKeyframes() : [])).some((keyframe) => 'outlineOffset' in keyframe));
+      expect(moved, '案内先の枠が、広がって戻る動きで示される').toBe(true);
     }
   }
 }
