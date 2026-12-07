@@ -62,14 +62,14 @@ def eligibility(issue):
     body = issue.get("body") or ""
     if MANUAL_SCOPE.search(issue["title"] + "\n" + body):
         raise Stop("教材や安全性の判断を含むため、通常の不具合修正としては扱えません。")
-    first, _, rest = body.partition("\n")
+    if not body.replace("\r\n", "\n").partition("## 完了条件\n")[2].strip():
+        raise Stop("「完了条件」を確認できないため着手できません。")
+    first = body.partition("\n")[0]
+    if not first.startswith("対象: "):
+        return sorted(TARGETS)
     paths = [path.strip() for path in first.removeprefix("対象: ").split(",")]
-    if (
-        not first.startswith("対象: ") or not set(paths) <= TARGETS
-        or len(paths) != len(set(paths)) or len(paths) > MAX_TARGETS
-        or not rest.replace("\r\n", "\n").partition("## 完了条件\n")[2].strip()
-    ):
-        raise Stop("対象と「完了条件」を確認できないため着手できません。")
+    if not set(paths) <= TARGETS or len(paths) != len(set(paths)) or len(paths) > MAX_TARGETS:
+        raise Stop("指定された対象が自動修正の範囲に収まりません。")
     return paths
 
 
@@ -154,6 +154,7 @@ def validate_change(checkout, base, targets):
     if (
         git(checkout, "rev-parse", "HEAD") != base
         or not set(paths) <= set(targets)
+        or len(paths) > MAX_TARGETS
         or git(checkout, "ls-files", "--others", "--exclude-standard")
         or any((checkout / path).is_symlink() or not (checkout / path).is_file() for path in paths)
         or git(checkout, "diff", "--summary", "HEAD")
@@ -195,7 +196,7 @@ def build(directory, job, cache):
     main = git(checkout, "rev-parse", "HEAD")
     plan = f"plans/fix-auto-ready-{job['number']}.md"
     (checkout / plan).write_text(
-        f"# Issue #{job['number']} の修正\n\n受入条件に沿って {', '.join(targets)} を直す。\n"
+        f"# Issue #{job['number']} の修正\n\n完了条件を満たす最小の差分を作る。\n"
         "実際の入口と差分、独立したレビュー、品質検査で確かめる。\n"
     )
     git(checkout, "add", "--", plan)
@@ -339,6 +340,9 @@ def tick(root, cache):
     for file in sorted(root.glob("*/state.json")):
         job = json.loads(file.read_text())
         if job["phase"] == "publish":
+            issue = read_issue(job["number"])
+            if issue["state"] == "open" and fingerprint(issue) == job["input"] and held(issue):
+                continue
             process(file.parent, job, cache)
             return
         if job["phase"] == "building":

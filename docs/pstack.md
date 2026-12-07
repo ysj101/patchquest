@@ -29,7 +29,7 @@ bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
 ## Ready の Issue を自動で処理する
 
 所有者の Issue に `Ready` ラベルを付け、本文を次のように書く。起票済みの Issue にも付けられる。
-対象は利用案内と、対象ファイルを特定できる通常の画面操作やブラウザ実行環境の不具合。複数の対象は半角のコンマで区切る。変更可能なファイルは `scripts/pstack-issues.py` の `TARGETS` を参照。課題の作り直しや安全性の判断を含むものは個別に扱う。
+対象は利用案内と、通常の画面操作やブラウザ実行環境の不具合。`対象:` は変更範囲を絞りたいときに書く。複数の対象は半角のコンマで区切る。変更可能なファイルは `scripts/pstack-issues.py` の `TARGETS` を参照。課題の作り直しや安全性の判断を含むものは個別に扱う。
 
 ```markdown
 対象: docs/local-readme.md

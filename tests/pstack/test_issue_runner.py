@@ -51,6 +51,8 @@ class IssueGateTest(unittest.TestCase):
         targets = ["platform/ui/preflight.ts", "runtimes/browser/build.ts"]
         body = f"対象: {', '.join(targets)}\n\n## 完了条件\n更新後の案内が表示される。"
         self.assertEqual(ELIGIBILITY(dict(self.issue, body=body)), targets)
+        unstated = dict(self.issue, body="## 完了条件\n更新後の案内が表示される。")
+        self.assertEqual(set(ELIGIBILITY(unstated)), RUNNER["TARGETS"])
         with self.assertRaises(STOP):
             ELIGIBILITY(dict(self.issue, body=body + "\n隔離の変更も含む。"))
 
