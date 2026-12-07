@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // ミッション「広すぎる sudo の許可を絞る」（Issue #153）。カタログに登録しただけで一覧に出て、ターミナルで過剰な許可を見つけて
 // 再現し、絞りすぎると正常系の失敗で不合格（A05）、保守の操作の許可だけを外すと合格する（A04）。調べるのも直すのも、
 // ターミナルにコマンドを打って行う（visudo の編集画面で行をコメントにする）
@@ -103,7 +104,7 @@ test('調査タブの先頭に、sudo の仕組みと最初に打つコマンド
   await openHome(page);
   await showAdvancedMissions(page);
   await startMission(page, 'sudo-misconfig');
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   const approach = page.getByRole('region', { name: '調べ方' });
   // 最初に出るのは 1 枚目だけ。端末に打つコマンドは、地の文と区別したコードとして出る
   await expect(approach.locator('.approach-card:visible')).toContainText('端末は運用担当（operator）として開いています。');
@@ -118,21 +119,26 @@ test('調査タブの先頭に、sudo の仕組みと最初に打つコマンド
   await expect(approach).not.toContainText('visudo');
 
   // 調べ方を読んでもヒントの利用には数えず、ヒントは調査タブからも開ける
-  const hints = page.getByRole('tabpanel', { name: '調査' }).getByRole('region', { name: 'ヒント' });
+  await page.getByText('困ったときは', { exact: true }).click();
+  const hints = page.getByRole('region', { name: '調査' }).getByRole('region', { name: 'ヒント' });
   await expect(hints.locator('.hint')).toHaveCount(0);
   await hints.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await expect(hints.locator('.hint')).toContainText('sudo -l の一覧に入っていないでしょうか');
 
   // 対策タブの先頭には、編集する道具の使い方が出る（答えを書いていないことは、全パック共通の tests/unit/pack-guides.test.ts で確かめる）
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   const guide = page.getByRole('region', { name: '操作のしかた' });
   expect((await readApproachCards(guide)).flatMap((card) => card.codes)).toEqual(['sudo ls /etc/sudoers.d', 'sudo cat ファイルのパス', '/etc/sudoers', '/etc/sudoers.d', 'sudo visudo -f ファイルのパス', 'visudo']);
-  // 最後のカードが名指ししているボタンは、対策タブに同じ名前で実在する
+  await expect(guide.locator('.approach-card:visible')).toContainText('「やり直しの操作」');
   await expect(guide.locator('.approach-card:visible')).toContainText('「最初の状態に戻す」');
-  await expect(page.getByRole('tabpanel', { name: '対策' }).getByRole('button', { name: '最初の状態に戻す' })).toBeVisible();
+  const repair = page.getByRole('region', { name: '対策' });
+  const reset = repair.getByRole('button', { name: '最初の状態に戻す' });
+  await expect(reset).toBeHidden();
+  await repair.getByText('やり直しの操作', { exact: true }).click();
+  await expect(reset).toBeVisible();
 
   // 対策タブのヒントは直し方だけ。調べ方（ヒント 2）を開いていなくても、すぐ開ける
-  const repairHints = page.getByRole('tabpanel', { name: '対策' }).getByRole('region', { name: 'ヒント' });
+  const repairHints = page.getByRole('region', { name: '対策' }).getByRole('region', { name: 'ヒント' });
   await expect(repairHints.locator('.hint')).toHaveCount(0);
   await repairHints.getByRole('button', { name: 'ヒント 3（直し方）を見る' }).click();
   await expect(repairHints.locator('.hint')).toContainText('sudo visudo -f /etc/sudoers.d/operators');
@@ -159,7 +165,10 @@ test('機械の配布物を一度読めなくても、止まった理由が示�
   await page.route('**/linux.state.zst', (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
   await openHome(page);
   await showAdvancedMissions(page);
-  await page.locator('[data-mission="sudo-misconfig"]').getByRole('button', { name: /^(始める|最初から始める)$/ }).click();
+  const card = page.locator('[data-mission="sudo-misconfig"]');
+  const start = card.getByRole('button', { name: /^(始める|最初から始める)$/ });
+  if (await start.isHidden()) await card.getByText('ほかの始め方', { exact: true }).click();
+  await start.click();
   const preflight = page.locator('[data-anchor="preflight"]');
   await expect(preflight.getByRole('alert')).toContainText('安全な基準状態のテストを実行できませんでした: 配布物 linux.state.zst を読めません（404）', { timeout: 60_000 });
   // 題名を並べるのではなく、理由を 1 つにまとめて示す

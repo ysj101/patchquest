@@ -1,7 +1,9 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
+import { guideCodes } from '../../../tests/e2e/approach-card-codes';
 // ミッション「公開フォルダに置きっぱなしの控えを片づける」（ベータ版・短い課題）。カタログに登録し、設定でベータ版の表示を有効にすると一覧に出て、
 // ターミナルで、場所を移って公開フォルダの控えを読んで再現する。名前を変えるだけでは不合格、公開ページまで消すと正常系の失敗で不合格、
 // 公開フォルダの外へ移すと合格し、控えが公開フォルダの一覧から消える
-import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectReproduced, expectStillVulnerableThenReset, guideCodes, openHome, test, testRepair, typeCommand } from '../../../tests/e2e/fixtures';
+import { MACHINE, answerTransferCheck, beginMachineMission, enterWorkbench, expect, expectBrokenNormalThenReset, expectDefended, expectReproduced, expectStillVulnerableThenReset, openHome, test, testRepair, typeCommand } from '../../../tests/e2e/fixtures';
 import { expectNoChangesYet, lastTerminalError, lastTerminalOutput, repairChanges } from '../../../tests/e2e/terminal-mission';
 import { showBetaMissions } from '../../../tests/e2e/mission-settings';
 
@@ -24,7 +26,7 @@ test('公開フォルダへ移って控えを読んで再現し、名前の変�
   await enterWorkbench(page);
 
   // 調べ方は、場所を確かめて、移って、見る操作を示し、片づけ方は書かない
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   expect(await guideCodes(page, '調べ方')).toEqual(expect.arrayContaining(['pwd', 'ls', 'cat runbook.txt', 'cd 公開フォルダのパス', 'cat ファイル名']));
   await expect(page.getByRole('region', { name: '調べ方' })).not.toContainText('mv config.json.bak');
 

@@ -7,7 +7,7 @@ import { ADVANCED_NOTE, BETA_NOTE, SHOW_ADVANCED_LABEL, SHOW_BETA_LABEL } from '
 import type { ProgressToolActions } from './progress-actions';
 
 /** 進捗の書き出し・読み込み・削除。保存先の注記はここだけに置く */
-function progressTools(actions: ProgressToolActions): HTMLElement {
+function progressTools(actions: ProgressToolActions, openRecords: (() => void) | undefined): HTMLElement {
   const fileInput = h('input', {
     type: 'file',
     accept: 'application/json,.json',
@@ -33,13 +33,14 @@ function progressTools(actions: ProgressToolActions): HTMLElement {
       h('button', { type: 'button', class: 'button', on: { click: () => actions.exportProgress() } }, '進捗を書き出す'),
       h('button', { type: 'button', class: 'button', on: { click: () => fileInput.click() } }, '進捗を読み込む'),
       h('button', { type: 'button', class: 'button button-danger', on: { click: () => actions.clearProgress() } }, '進捗をすべて削除'),
+      openRecords ? h('button', { type: 'button', class: 'button', on: { click: openRecords } }, '学習の記録を見る') : null,
       fileInput,
     ),
   );
 }
 
 /** 設定を開く。閉じた後に入口へフォーカスを戻し、演出の購読を解除する。 */
-export function openSettings(store: EffectSettingsStore, progress: ProgressToolActions): void {
+export function openSettings(store: EffectSettingsStore, progress: ProgressToolActions, openRecords?: () => void): void {
   const settings = store.effectSettings();
   const warning = h('p', { role: 'status', class: 'note' });
   const update = (change: Partial<EffectSettings>) => store.update({ ...store.effectSettings(), ...change });
@@ -50,7 +51,10 @@ export function openSettings(store: EffectSettingsStore, progress: ProgressToolA
   const dialog = h(
     'dialog', { class: 'dialog effect-settings', 'aria-labelledby': 'settings-title' },
     h('h2', { id: 'settings-title' }, '設定'),
-    progressTools(progress),
+    progressTools(progress, openRecords && (() => {
+      dialog.close();
+      openRecords();
+    })),
     h('p', {}, 'このブラウザだけの設定です。変更はすぐに反映されます。'),
     h('fieldset', {}, h('legend', {}, '動き（アニメーション）'),
       ...([['system', 'OS の設定に従う'], ['on', 'オン'], ['off', 'オフ']] as const).map(([value, label]) =>

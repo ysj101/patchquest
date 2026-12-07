@@ -1,3 +1,4 @@
+import { showObservation } from './observation-history';
 // メモ帳の表示名を変える操作（教材アプリの画面から・調査タブの定型の操作から）。表示名を題材にする課題パックの E2E が共用する
 import type { Locator, Page } from '@playwright/test';
 import { expect, preview } from './fixtures';
@@ -24,6 +25,7 @@ export async function sendDisplayName(page: Page, field: string, option: string,
   // 新しい記録が先頭に並ぶ
   const entry = sent.first();
   await expect(entry.locator('summary')).toContainText(String(status));
+  await showObservation(page, entry);
   await entry.locator('summary').click();
   return entry;
 }

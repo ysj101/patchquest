@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // 導入の依頼人と操作ガイドの案内役を名前・顔つきで示し、再現・検証・振り返りには発言を出さないことを確かめる。
 import { expect, launchButton, openHome, openMission, reproduceNoteLeak, startMission, test, verifyResults, verifyWith } from './fixtures';
 
@@ -28,7 +29,7 @@ test('再現・検証・振り返りには、依頼人や案内役の発言を�
   await expect(voices).toHaveCount(0);
   await verifyWith(page, '所有者を照合する');
   await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await openExercisePhase(page, '振り返り');
   await expect(page.locator('[data-anchor="debrief"]')).toContainText('原因');
   await expect(voices).toHaveCount(0);
 });

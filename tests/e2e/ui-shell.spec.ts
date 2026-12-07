@@ -57,7 +57,7 @@ test('一覧の行は通称だけで、一言の説明・正式名・CWE・分�
   await expect(page.locator('.hero-catch')).toContainText('セキュリティホールを自分で体験して、なおしてみよう。');
   await expect(page.locator('.hero-catch')).toContainText('自分で体験して');
   await expect(page.getByRole('list', { name: '練習の流れ' }).getByRole('listitem')).toHaveText(['体験する', '直す', 'テストで確かめる']);
-  await expect(page.locator('.hero-safe')).toContainText('本物のサービスには触れません');
+  await expect(page.getByText('すべてこのブラウザの中で動きます。本物のサービスには触れません。', { exact: true })).toHaveCount(0);
   await expect(page).toHaveTitle('PatchQuest');
 });
 
@@ -106,7 +106,7 @@ test('表の最後の行でも、ⓘ の説明は表の枠で切れずに下ま�
   expect(bottomIsPanel).toBe(true);
 });
 
-test('課題は練習を先頭に難易度順に並び、難易度と進捗を文字で示し、どの課題もロックされない', async ({ page }) => {
+test('課題は練習を先頭に難易度順に並び、難易度を文字で示し、どの課題もロックされない', async ({ page }) => {
   const table = page.getByRole('list', { name: '課題の一覧' });
   const rows = table.locator('.mission-row');
   await expect(rows).toHaveCount(6);
@@ -117,10 +117,9 @@ test('課題は練習を先頭に難易度順に並び、難易度と進捗を�
   await expect(card(page, 'stored-xss').locator('.difficulty-label')).toHaveText('基本');
   // 順路の飾り（START・番号・GOAL・次の行の強調）は置かない
   await expect(page.locator('.map-marker, .map-goal, [data-next]')).toHaveCount(0);
+  await expect(page.locator('.mission-table-head').getByText('進捗', { exact: true })).toHaveCount(0);
   for (const id of ['onboarding', 'idor', 'stored-xss']) {
-    // 進捗は達成印だけで示す。未着手の行にも「未」の印が並び、「未着手」などの札は出さない
-    await expect(card(page, id).locator('.mission-progress .status')).toHaveCount(0);
-    await expect(card(page, id).getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');
+    await expect(card(page, id).getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
     await expect(card(page, id).getByRole('button', { name: '始める', exact: true })).toBeEnabled();
   }
   // Tab 順は表の順。練習の開始ボタンの次に入門の開始ボタンが来る
@@ -147,7 +146,11 @@ test('キーボードだけで課題一覧から始めると、開始前チェ�
   await page.keyboard.press('Enter');
   await expect(page.locator('#exercise-title')).toBeFocused();
   await expect(page.locator('footer .fictional-label')).toContainText('学習用に、わざとセキュリティホールを入れた架空のサービスです。');
-  await expect(page.getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');
+  const stamps = page.getByRole('list', { name: 'スタンプ' });
+  await expect(stamps).toBeHidden();
+  await page.getByText('達成印', { exact: true }).press('Enter');
+  await expect(stamps).toBeVisible();
+  await expect(stamps).toContainText('再現：未達成');
 });
 
 test('攻撃が成立しない課題は開始できず、理由と次の操作を示す', async ({ page }) => {
@@ -167,15 +170,19 @@ test('進捗を保存し、続きから始め、書き出し・読み込み・�
   await enterWorkbench(page);
   // 始めただけ（達成印が 3 つとも未）の記録では、ボタンは「始める」のまま
   await backToList(page).click();
-  await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toContainText('再現：未達成');
+  await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
   await expect(card(page, 'test-pack').locator('.mission-actions').getByRole('button')).toHaveText(['始める']);
 
-  // 達成印が 1 つ付くと「続きから始める」と「最初から始める」になる
+  // 再開ができる課題では、最初から始める操作を畳む
   await card(page, 'test-pack').getByRole('button', { name: '始める', exact: true }).click();
   const ticket = await enterAndReproduce(page);
   await backToList(page).click();
-  await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toContainText('再現：達成');
-  await expect(card(page, 'test-pack').locator('.mission-actions').getByRole('button')).toHaveText(['続きから始める', '最初から始める']);
+  await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
+  const inProgress = card(page, 'test-pack');
+  await expect(inProgress.getByRole('button', { name: '続きから始める' })).toBeVisible();
+  await expect(inProgress.getByRole('button', { name: '最初から始める' })).toBeHidden();
+  await inProgress.getByText('ほかの始め方', { exact: true }).press('Enter');
+  await expect(inProgress.getByRole('button', { name: '最初から始める' })).toBeVisible();
 
   // 続きから始めると、同じ演習票（同じ seed）で環境を作り直す
   await card(page, 'test-pack').getByRole('button', { name: '続きから始める' }).click();
@@ -185,7 +192,7 @@ test('進捗を保存し、続きから始め、書き出し・読み込み・�
 
   // 課題一覧に進捗の区画はなく、見出しの移動にも「進捗」はない
   await expect(page.getByRole('region', { name: '進捗', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'ページ' }).getByRole('button')).toHaveText(['課題', '記録']);
+  await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(0);
 
   // 進捗の道具は設定にある。戻った直後は見出しへスクロールしているので、ボタンを中央に寄せてから押す
   await settingsButton(page).evaluate((button) => button.scrollIntoView({ block: 'center' }));

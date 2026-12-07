@@ -14,7 +14,7 @@
 
 ## 方針
 
-1. `platform/styles.css` の `[data-guide-target]` に、破線の枠（`outline`）を戻す。枠は `animation` に入れないので、動きの設定がオフでも出る。明るさを変える動きは残す。はみ出しを切り取る入れ物の端に接するもの（タブ・タブのパネル・プレビュー）は、枠を内側に描く。
+1. `platform/styles.css` の `[data-guide-target]` に、破線の枠（`outline`）を戻す。枠は `animation` に入れないので、動きの設定がオフでも出る。明るさを変える動きは残す。はみ出しを切り取る入れ物の端に接するプレビューは、枠を内側に描く。
 2. 案内先の印が画面に描かれていることを、E2E で確かめる（`tests/support/guide-visibility.mjs` の `expectTargetMarkDrawn`）。動きを止めて、印を付けた画面と外した画面を撮り比べ、枠の長い 1 辺より多くの画素が変わることを求める。属性や CSS の値ではなく画面を比べるので、枠を描く規則がなくなる・入れ物に切り取られる、のどちらでも落ちる。
    - `tests/e2e/guide-viewport.spec.ts`：全ステップ × 3 つの画面の大きさ（`expectGuide` から呼ぶ）。
    - `missions/onboarding/__tests__/onboarding.spec.ts`：動きを減らした環境（`chrome-quiet`）でも走る。

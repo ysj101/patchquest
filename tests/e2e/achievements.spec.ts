@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // 実績の解除通知・称号・履歴による条件と進捗の照合をブラウザで確かめる。
 import type { Page } from '@playwright/test';
 import { makeAttempt } from '../support/attempt';
@@ -23,7 +24,7 @@ async function back(page: Page): Promise<void> {
 
 test('ヒントなしで完走すると五つの実績を日時付きで表示し、再開しても通知を繰り返さない', async ({ page }) => {
   await startMission(page, 'test-pack');
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
   await expect(toast(page)).toContainText('実績解除：初めて再現');
   await defended(page);
@@ -66,6 +67,7 @@ test('正常系を壊す検証の後で防御しても正常利用と一度の�
 
 test('ヒント閲覧後はヒントなし実績を付けず、動きオフでも解除を文字と読み上げで伝える', async ({ page }) => {
   await startWithMotionOff(page, 'test-pack');
+  await page.getByText('困ったときは', { exact: true }).click();
   await page.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await defended(page);
   await expect(toast(page)).toContainText('実績解除：初めて防御');
@@ -97,6 +99,8 @@ test('防御後にヒントと解法を開いてもヒントなし実績と解�
   const at = await unlocked.locator('time').textContent();
   if (!at) throw new Error('解除日時がありません');
   await openMission(page, 'test-pack', { resume: true });
+  await openExercisePhase(page, '調査');
+  await page.getByText('困ったときは', { exact: true }).click();
   await page.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await page.getByRole('button', { name: 'ヒント 2（調べ方）を見る' }).click();
   await page.getByRole('button', { name: 'ヒント 3（直し方）を見る' }).click();

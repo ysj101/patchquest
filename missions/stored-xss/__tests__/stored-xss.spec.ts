@@ -1,3 +1,4 @@
+import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // ミッション2「コメントからのスクリプト実行を防ぐ」（保存型 XSS、Issue #18）。
 // 検証済みの固定ペイロードを保存し、別の利用者が開くと実行マーカーで再現する（A08）。
 // script タグの削除では不合格、コメントの非表示は正常系が壊れ、文字としての表示で合格する（A09）。
@@ -22,7 +23,7 @@ test('保存した攻撃コメントが別の利用者の画面で実行され�
   const app = preview(page);
 
   // A08：検証済みペイロードを保存し、投稿者以外が共有ページを開くと実行マーカーが出る
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await page.getByLabel('投稿するコメント', { exact: true }).selectOption({ label: '攻撃コメント（画像の onerror）' });
   await page.getByRole('button', { name: '送る', exact: true }).click();
   await page.getByRole('radio', { name: /^bob/ }).check();

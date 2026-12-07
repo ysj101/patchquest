@@ -1,3 +1,5 @@
+import { openExercisePhase, resetToInitial } from './exercise-phase';
+import { showObservation } from './observation-history';
 // E2E の通信制限と、演習の共通操作を提供する
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { MACHINE_TAG } from '../../playwright.config';
@@ -82,10 +84,6 @@ export async function readApproachCards(region: Locator): Promise<{ title: strin
   }
 }
 
-/** 調査タブの「調べ方」か、対策タブの「操作のしかた」のカードを 1 枚目から順に送り、出てきたコードの文字を集める */
-export async function guideCodes(page: Page, name: '調べ方' | '操作のしかた'): Promise<string[]> {
-  return (await readApproachCards(page.getByRole('region', { name }))).flatMap((card) => card.codes);
-}
 
 /** 端末の札の横の「端末の使い方」を開き、並んだ案内（1 文ずつ）を返す。開くまでは、案内は見えない */
 export async function openTerminalHelp(page: Page) {
@@ -134,18 +132,12 @@ export async function rewriteWithSudoedit(page: Page, file: string, line: number
   await saveInEditor(page, `sudoedit ${file}`, (row) => row(line).fill(text));
 }
 
-/** 対策タブの「最初の状態に戻す」を押し、確認して戻す */
-export async function resetToInitial(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '最初の状態に戻す' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '最初の状態に戻す' }).click();
-}
-
 /** 対策タブのパネル */
-export const repairPanel = (page: Page) => page.getByRole('tabpanel', { name: '対策' });
+export const repairPanel = (page: Page) => page.getByRole('region', { name: '対策', exact: true });
 
 /** 操作で直す課題で、対策タブを開いて、加えた変更をテストする */
 export async function testRepair(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await page.getByRole('button', { name: '攻撃とふだんの使い方をテストする' }).click();
 }
 
@@ -175,7 +167,7 @@ export async function expectDefended(page: Page): Promise<void> {
 /** 検証結果のパネル */
 export const verifyResults = (page: Page) => page.locator('[data-anchor="results"]');
 /** 演習票の達成印 */
-export const ticketSeals = (page: Page) => page.locator('.ticket').getByRole('list', { name: 'スタンプ' });
+export const ticketSeals = (page: Page) => page.locator('.ticket-seals').getByRole('list', { name: 'スタンプ', includeHidden: true });
 
 /** 導入を閉じてミッションを始めるボタン */
 /** プレイヤーの操作で再現の達成印が付き、再現できたことを通知で伝えていることを確かめる */
@@ -184,7 +176,7 @@ export async function expectReproduced(page: Page): Promise<void> {
   await expect(page.locator('.result-callout')).toContainText('セキュリティホールを再現できました');
 }
 
-/** いまのステージの印。マウスを乗せるか押すと、今やることを重ねて出す */
+/** いまのステージ */
 export const currentStage = (page: Page) => page.getByRole('list', { name: 'ステージ', exact: true }).locator('[aria-current="step"]');
 
 export const launchButton = (page: Page) => page.getByRole('button', { name: 'ミッション開始', exact: true });
@@ -236,18 +228,19 @@ export async function importProgressFile(page: Page, json: unknown, note: string
 }
 
 const pageHeading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
-const siteNav = (page: Page) => page.getByRole('navigation', { name: 'ページ' });
 
-/** 見出しの「記録」から記録ページ（習熟度・実績）を開く */
+/** 課題一覧の設定から学習の記録を開く */
 export async function openRecords(page: Page): Promise<void> {
-  await siteNav(page).getByRole('button', { name: '記録' }).click();
+  await openMissions(page);
+  await settingsButton(page).click();
+  await page.getByRole('dialog', { name: '設定' }).getByRole('button', { name: '学習の記録を見る' }).click();
   await expect(pageHeading(page, '記録')).toBeVisible();
 }
 
-/** ページ移動の「課題」から課題一覧を開く。すでに一覧（見出しは PatchQuest）ならそのまま */
+/** 共通ヘッダーのロゴから課題一覧を開く。すでに一覧（見出しは PatchQuest）ならそのまま */
 export async function openMissions(page: Page): Promise<void> {
   if (await pageHeading(page, 'PatchQuest').isVisible()) return;
-  await siteNav(page).getByRole('button', { name: '課題' }).click();
+  await page.getByRole('button', { name: 'PatchQuest（課題一覧へ戻る）' }).click();
   await expect(pageHeading(page, 'PatchQuest')).toBeVisible();
 }
 
@@ -258,7 +251,10 @@ export const START_BUTTON = /^(始める|最初から始める|もう一度解�
 export async function openMission(page: Page, missionId: string, options: { resume?: boolean } = {}): Promise<void> {
   await openMissions(page);
   const name = options.resume ? '続きから始める' : START_BUTTON;
-  await page.locator(`[data-mission="${missionId}"]`).getByRole('button', { name }).click();
+  const card = page.locator(`[data-mission="${missionId}"]`);
+  const action = card.getByRole('button', { name });
+  if (!options.resume && await action.isHidden()) await card.getByText('ほかの始め方', { exact: true }).click();
+  await action.click();
   await beginExercise(page);
 }
 
@@ -292,14 +288,13 @@ export async function enterWorkbench(page: Page): Promise<void> {
 /** 作業台の調査タブが見え、導入が閉じてタイトルへフォーカスが移ったことを確かめる */
 export async function expectWorkbench(page: Page): Promise<void> {
   await expect(page.locator('[data-anchor="briefing"]')).toBeHidden();
-  await expect(page.getByRole('tab', { name: '調査' })).toBeVisible();
+  await expect(page.locator('.work-phase:not([hidden])')).toBeVisible();
   await expect(page.locator('#exercise-title')).toBeFocused();
 }
 
-/** 作業台の「依頼」を開き、その中の「導入をもう一度見る」で導入へ戻る */
+/** 作業台から依頼を読み直す */
 export async function reopenBriefing(page: Page): Promise<void> {
-  await page.locator('.desk-request').getByRole('button', { name: '依頼' }).click();
-  await page.getByRole('button', { name: '導入をもう一度見る' }).click();
+  await page.getByRole('button', { name: '依頼を読み直す', exact: true }).click();
 }
 
 /** 開始前チェックに合格すると、ボタンを押さずに演習画面へ進む */
@@ -316,7 +311,7 @@ async function finishBriefing(page: Page): Promise<void> {
 
 /** 対策パネルで対策を選ぶ。選ぶとその場で適用される */
 export async function applyDefense(page: Page, defense: string): Promise<void> {
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await page.getByRole('radio', { name: new RegExp(defense) }).check();
   await expect(page.getByText(`使っている対策：${defense}`)).toBeVisible();
 }
@@ -380,7 +375,7 @@ export const TEST_PACK_ANSWERS: Record<string, string> = { q1: '取得時に所�
  * correct は設問 ID → 正解のラベル。出ていない設問には答えず、正解の分からない設問が出たら止める。答えた設問 ID を返す
  */
 export async function answerTransferCheck(page: Page, correct: Record<string, string>): Promise<string[]> {
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await openExercisePhase(page, '振り返り');
   const asked = await page.locator('.transfer .question').evaluateAll((items) => items.map((item) => item.querySelector('input[type=radio]')?.getAttribute('name') ?? ''));
   for (const id of asked) {
     const label = correct[id];
@@ -396,6 +391,7 @@ export async function answerTransferCheck(page: Page, correct: Record<string, st
  * 一覧は観測ログの古い方を読む。送信の直後はプレビューの描き直しが新しい一覧を上に足すため、先頭は開く途中で入れ替わる */
 export async function reproduceNoteLeak(page: Page): Promise<void> {
   const entry = page.locator('.log-entry').filter({ hasText: /alice → GET \/notes(?!\/)/ }).last();
+  await showObservation(page, entry);
   await entry.locator('summary').click();
   const text = await entry.locator('.log-block').nth(1).locator('pre').textContent();
   if (!text) throw new Error('調査ログがありません');
@@ -419,7 +415,7 @@ export async function attemptOf(page: Page): Promise<string> {
 export async function enterAndReproduce(page: Page): Promise<string> {
   await enterWorkbench(page);
   const ticket = await attemptOf(page);
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
   return ticket;
 }

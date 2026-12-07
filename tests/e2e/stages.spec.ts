@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // ステージの到達・取り消し・再開・別環境への復元を確かめる。
 import type { Page } from '@playwright/test';
 import { backToList, currentStage, expect, launchButton, openMission, openRawRequest, preview, reopenBriefing, startMission, test, ticketSeals, verifyWith, openHome } from './fixtures';
@@ -7,7 +8,7 @@ const stages = (page: Page) => page.getByRole('list', { name: 'ステージ', ex
 const count = (page: Page, total: number) => expect(stages(page).locator('li[data-state="done"]')).toHaveCount(total);
 
 async function apply(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await page.getByRole('radio', { name: /取り出すときに、ログイン中/ }).check();
   await expect(stages(page).locator('li').nth(3)).toHaveAttribute('data-state', 'done');
 }
@@ -22,7 +23,7 @@ test('IDOR の導入から調査・再現・対策・理解確認まで五段階
   await launchButton(page).click();
   await count(page, 1);
   await expect(stages(page).locator('li').first()).toContainText('事件を確認済');
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await openRawRequest(page);
   await page.locator('[data-anchor="request-editor"]').getByRole('button', { name: 'このリクエストを送る' }).click();
   await count(page, 2);
@@ -38,11 +39,12 @@ test('IDOR の導入から調査・再現・対策・理解確認まで五段階
   await count(page, 4);
   await expect(ticketSeals(page)).toContainText('防御：未達成');
   await page.getByRole('button', { name: '対策を外す' }).click();
+  await expect(page.getByText('対策は使っていません（セキュリティホールが残った状態）')).toBeVisible();
   await count(page, 4);
   await verifyWith(page, '取り出すときに、ログイン中の利用者が持ち主かを確かめる');
   await expect(ticketSeals(page)).toContainText('防御：達成');
   await count(page, 4);
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await openExercisePhase(page, '振り返り');
   await page.getByRole('radio', { name: /^請求書を取り出す処理が/ }).check();
   await page.getByRole('radio', { name: /^編集する処理で、ログイン中/ }).check();
   await page.getByRole('button', { name: '答える' }).click();
@@ -107,22 +109,14 @@ test('動きを減らしても到達と現在地を文字で示し、導入の�
   await expect(page.locator('[aria-live="polite"]')).toBeEmpty();
 });
 
-test('今やることは、いまのステージの印に畳んであり、マウスを乗せるか押すと読める', async ({ page }) => {
+test('今やることは操作しなくても読めて、現在地はボタンにしない', async ({ page }) => {
   await startMission(page, 'idor');
-  const now = currentStage(page).getByRole('note');
-  await expect(now).toBeHidden();
-  await currentStage(page).hover();
+  const now = page.locator('.stage-instruction');
   await expect(now).toHaveText('今やること：調査で、手がかりを集めます。');
-  await page.locator('.desk-goal').hover();
-  await expect(now).toBeHidden();
-  await currentStage(page).getByRole('button').press('Enter');
   await expect(now).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(now).toBeHidden();
-  // ステージが進むと、印も中身も次のステージへ移る
+  await expect(stages(page).getByRole('button')).toHaveCount(0);
   await preview(page).getByRole('button', { name: '非公開のメモ' }).click();
   await expect(currentStage(page)).toContainText('セキュリティホールを再現');
-  await currentStage(page).hover();
   await expect(now).toHaveText('今やること：報告されたトラブルを、教材アプリで自分でも起こします。');
 });
 

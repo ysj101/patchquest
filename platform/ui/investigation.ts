@@ -7,6 +7,7 @@ import { status } from './components';
 import { fill, h } from './dom';
 import { eventNameOf } from './event-names';
 import { headingWithInfo, inlineInfo } from './info-popover';
+import { LogHistory } from './log-history';
 
 /** 操作履歴の上限（初期案 1000 件、spec §14） */
 const MAX_LOG_ENTRIES = 1000;
@@ -135,7 +136,7 @@ export class InvestigationPanel {
   readonly element: HTMLElement;
   /** 観測ログ。道具のタブではなく、教材アプリの下に置く */
   readonly logSection: HTMLElement;
-  private readonly log = h('ol', { class: 'log', reversed: true });
+  private readonly log = new LogHistory();
   private readonly method = h('select', { 'aria-label': 'メソッド' }, ...HTTP_METHODS.map((m) => h('option', { value: m }, m)));
   private readonly path = h('input', { type: 'text', class: 'mono', 'aria-label': 'パス', spellcheck: false, value: '/' });
   private readonly body = h('textarea', { class: 'mono', rows: 4, 'aria-label': '本文（JSON）', spellcheck: false, placeholder: '{ }（GET では空のまま）' });
@@ -160,7 +161,9 @@ export class InvestigationPanel {
   /** パックが仕組みの例を持つときだけ、いちばん上に閉じた状態で置く */
   private readonly example = h('div', {});
   /** パックが調べ方を持つときだけ、操作より先に見せる。カードを 1 枚ずつ出す */
-  private readonly approach = h('section', { class: 'tool-section approach', 'aria-labelledby': 'approach-title', hidden: true });
+  private readonly approach = h('section', { class: 'tool-section approach', 'aria-labelledby': 'approach-title' });
+  private readonly approachSlot = h('div', { hidden: true });
+  private readonly hints = h('details', { class: 'investigation-hints' }, h('summary', {}, '困ったときは'));
   private count = 0;
   private refs: Scope = {};
   private describers: AppDescribers = DESCRIBES_NOTHING;
@@ -170,35 +173,44 @@ export class InvestigationPanel {
     this.element = h(
       'div',
       { class: 'investigation' },
-      this.example,
-      this.approach,
       this.actionSection,
+      this.approachSlot,
+      this.example,
       this.editor,
-      footer,
+      this.hints,
     );
+    this.hints.append(footer);
     this.logSection = h(
       'section',
       { class: 'log-section', 'aria-labelledby': 'log-title', 'data-anchor': 'investigation-log' },
       headingWithInfo(h('h3', { id: 'log-title' }, '観測ログ'), h('p', {}, '教材アプリへ送った呼び出しと、そのとき起きたことの記録です。本物の通信ではありません。')),
-      this.log,
+      this.log.element,
     );
   }
 
   /** 演習を始めたときに、仕組みの例・調べ方・操作の定義・fixture の値・アプリによる観測ログと調査タブの見せ方を受け取る */
   setup({ workedExample: example, approach, actions }: { workedExample?: WorkedExample; approach?: ApproachDef; actions: ActionDef[] }, refs: Scope, describers: AppDescribers): void {
     fill(this.example, example ? workedExample(example) : null);
-    this.approach.hidden = !approach;
-    if (approach) fill(this.approach, ...approachDeck('approach-title', '調べ方', approach));
+    this.showApproach(approach, actions.length > 0);
+    this.hints.open = false;
     this.refs = refs;
     this.describers = describers;
     fill(this.actionList, ...actions.map((a) => this.actionForm(a)));
     this.editor.hidden = !describers.requestEditor;
     // 決まった操作がない課題では、編集欄が送る手段のすべてなので、初めから開く
     this.editor.open = actions.length === 0;
-    this.actionSection.hidden = actions.length === 0 && !describers.requestEditor;
-    if (actions.length === 0) fill(this.actionList, h('p', { class: 'muted' }, 'この課題には、決まった操作がありません。下の「リクエストを編集して送る」から、リクエストを送れます。'));
-    this.log.replaceChildren();
+    this.actionSection.hidden = actions.length === 0;
+    this.log.reset();
     this.count = 0;
+  }
+
+  private showApproach(approach: ApproachDef | undefined, hasActions: boolean): void {
+    this.approachSlot.hidden = !approach;
+    if (!approach) return;
+    fill(this.approach, ...approachDeck('approach-title', '調べ方', approach));
+    fill(this.approachSlot, hasActions
+      ? h('details', { class: 'investigation-approach' }, h('summary', {}, '調べ方を読む'), this.approach)
+      : this.approach);
   }
 
   setViewer(label: string): void {
@@ -224,8 +236,7 @@ export class InvestigationPanel {
       },
       { once: true },
     );
-    this.log.prepend(h('li', {}, details));
-    while (this.log.children.length > MAX_LOG_ENTRIES) this.log.lastElementChild?.remove();
+    this.log.add(details, MAX_LOG_ENTRIES);
   }
 
   private actionForm(action: ActionDef): HTMLElement {

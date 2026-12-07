@@ -5,6 +5,7 @@ import { highlightSource } from '../syntax/highlight';
 import { isCurrent } from '../evaluator/evaluator';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { securityComparison } from './security-comparison';
+import { securityHistory } from './security-history';
 import { verdictKind, whyDefenseFailed } from './verdict';
 import { approachDeck } from './approach-deck';
 import { expectedActual, radioOption, status } from './components';
@@ -64,7 +65,7 @@ function outcomeGroups(report: VerificationReport, stale: boolean): HTMLElement[
 
 /** 各テストの期待と実測。初めは閉じ、結論の行だけを先に見せる */
 function resultDetails(report: VerificationReport, stale: boolean): HTMLElement {
-  return h('details', { class: 'verify-details' }, h('summary', { role: 'button' }, '詳しく見る'), ...outcomeGroups(report, stale));
+  return h('details', { class: 'verify-details' }, h('summary', { role: 'button' }, '詳しく見る'), securityComparison(report), ...outcomeGroups(report, stale));
 }
 
 /** 不合格のテストを先頭二件まで、1 件ずつ分け、理由と題名・正しい結果・実際の結果を行を分けて示す。残りの件数は添える（全件は「詳しく見る」にある） */
@@ -81,8 +82,8 @@ function resultNodes(report: VerificationReport, stale: boolean, whyItFailed: st
     stale ? h('p', { class: 'banner banner-warn' }, STALE_VERIFICATION) : null,
     verdict(report),
     ...(insufficient ? failureList(report) : []),
-    insufficient ? rechoose : null,
-    securityComparison(report, whyItFailed),
+    insufficient && whyItFailed ? h('p', { class: 'conclusion-why' }, whyItFailed) : null,
+    insufficient ? (rechoose ?? h('p', {}, '教材アプリで変更を見直し、もう一度テストしてください。')) : null,
     resultDetails(report, stale),
   ];
 }
@@ -99,6 +100,7 @@ function codePane(pane: DiffPane, caption: string, source: string, language: Ref
 
 export class RepairPanel {
   readonly element: HTMLElement;
+  private readonly goals = h('dl', { class: 'repair-goals', 'data-anchor': 'story' });
   private readonly choices = h('div', { class: 'defense-choices', role: 'radiogroup', 'aria-labelledby': 'defense-title' });
   private readonly applied = h('p', { class: 'applied' });
   private readonly diff = h('div', { class: 'diff' });
@@ -126,6 +128,7 @@ export class RepairPanel {
   /** ① の区画。対策を選ぶ課題では候補、操作で直す課題では加えた変更の一覧を置く */
   private readonly choice = h('section', { class: 'tool-section', 'data-anchor': 'defense-panel' });
   private readonly changes = h('div', {});
+  private readonly resetOptions: HTMLDetailsElement;
   private readonly resetNote = h('p', {});
   private defenses: DefenseDef[] = [];
   /** 選んでいる対策。選ぶとその場で使うので、切り替えを待つ間を除いて appliedId と同じ */
@@ -141,18 +144,25 @@ export class RepairPanel {
 
   /** footer は対策タブの末尾に置く要素（ヒントなど） */
   constructor(private readonly actions: RepairActions, footer: HTMLElement) {
-    this.element = h('div', { class: 'repair' }, this.guide, this.choice, this.verifySection(), this.resetSection(), footer);
+    this.resetOptions = this.resetSection();
+    this.element = h('div', { class: 'repair' }, this.goals, this.guide, this.choice, this.verifySection(), footer, this.resetOptions);
   }
 
   /** 演習を始めたときに、修正の方式に合わせて ① の区画を組み直す。教材アプリによるリクエストの説明は、加えた変更の表示に使う */
   setup(snapshot: ExerciseSnapshot, app: DescribingApp): void {
     const { manifest } = snapshot.pack;
+    const { protectedAssets, normalUse } = manifest.story;
+    fill(this.goals,
+      h('dt', {}, '守るもの'), h('dd', {}, protectedAssets.join('／')),
+      h('dt', {}, '壊さないこと'), h('dd', {}, normalUse.join('／')),
+    );
     this.record = manifest.repair ?? null;
     this.describeRequest = describersOf(app).request;
     this.defenses = manifest.defenses;
     this.appliedId = snapshot.attempt.appliedDefense;
     this.selected = this.appliedId;
     this.reference.open = false;
+    this.resetOptions.open = false;
     this.guide.hidden = !manifest.repairGuide;
     if (manifest.repairGuide) fill(this.guide, ...approachDeck('repair-guide-title', '操作のしかた', manifest.repairGuide));
     fill(this.choice, ...(this.record ? recordSection(this.record, this.changes) : this.choiceNodes()));
@@ -206,11 +216,12 @@ export class RepairPanel {
     );
   }
 
-  private resetSection(): HTMLElement {
+  private resetSection(): HTMLDetailsElement {
     return h(
-      'section',
+      'details',
       { class: 'tool-section', 'data-anchor': 'reset' },
-      headingWithInfo(h('h3', {}, 'やり直す'), this.resetNote),
+      h('summary', {}, 'やり直しの操作'),
+      this.resetNote,
       h('div', { class: 'actions' }, this.resetButton),
     );
   }
@@ -248,7 +259,7 @@ export class RepairPanel {
   private showResults(snapshot: ExerciseSnapshot): void {
     const { attempt } = snapshot;
     const report = attempt.lastVerification;
-    const key = `${attempt.attemptId}|${report?.runId}|${attempt.configHash}|${snapshot.platformError}|${snapshot.vulnerableVerification?.runId}`;
+    const key = `${attempt.attemptId}|${report?.runId}|${attempt.configHash}|${snapshot.defenseCurrent}|${snapshot.platformError}|${snapshot.vulnerableVerification?.runId}`;
     if (!this.resultsGuard.changed(key)) return;
     this.resultsSection.hidden = !report && !snapshot.platformError;
     if (snapshot.platformError) {
@@ -257,7 +268,12 @@ export class RepairPanel {
     }
     if (!report) return void this.results.replaceChildren();
     // 操作で直す課題には選び直す対策がないので、選び直しのボタンは出さない
-    fill(this.results, ...resultNodes(report, !isCurrent(report, attempt.configHash), whyDefenseFailed(snapshot), this.record ? null : this.rechooseButton));
+    const stale = !isCurrent(report, attempt.configHash) || (report.passed && !snapshot.defenseCurrent);
+    fill(
+      this.results,
+      ...resultNodes(report, stale, whyDefenseFailed(snapshot), this.record ? null : this.rechooseButton),
+      securityHistory(snapshot),
+    );
   }
 
   /** 選んだ対策をその場で使う。切り替えが終わるまでは、ほかの対策を選べない */

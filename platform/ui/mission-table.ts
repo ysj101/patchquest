@@ -1,8 +1,7 @@
 // 課題の表（spec §9, §10）。練習課題を先頭に、課題を難易度順（同じ難易度ではカタログの順）に並べ、
-// 各行に脆弱性名・題名・難易度・進捗（記録どおりの達成印）・目安時間・開始を置く。開始のボタンは達成印から決める（3 つとも未＝始める、途中＝続きから／最初から、3 つとも済＝もう一度解く）。順番は見せ方だけで、どの課題もロックしない
+// 各行に脆弱性名・題名・難易度・目安時間・開始を置く。開始のボタンは達成印から決める（3 つとも未＝始める、途中＝続きから／最初から、3 つとも済＝もう一度解く）。順番は見せ方だけで、どの課題もロックしない
 import { DIFFICULTIES, type AttemptRecord, type MissionPack, type VulnerabilityDef } from '../contract';
-import { allBadgesAchieved, progressOf, recordedSeals } from '../progress/stages';
-import { seals } from './components';
+import { allBadgesAchieved, progressOf } from '../progress/stages';
 import { h } from './dom';
 import { BETA_LABEL, DIFFICULTY_LABEL } from './labels';
 import type { MasterySummary } from '../progress/mastery';
@@ -91,7 +90,13 @@ function buttons(entry: MissionEntry, actions: MissionActions): HTMLElement[] {
   if (progress === 'done') return [start('もう一度解く')];
   const target = resumeTarget(entry);
   if (!target) return [start('最初から始める')];
-  return [h('button', { type: 'button', class: 'button', on: { click: () => actions.resume(target) } }, '続きから始める'), start('最初から始める', true)];
+  return [
+    h('button', { type: 'button', class: 'button button-primary', on: { click: () => actions.resume(target) } }, '続きから始める'),
+    h('details', { class: 'mission-start-options' },
+      h('summary', { class: 'button button-quiet' }, 'ほかの始め方'),
+      start('最初から始める', true),
+    ),
+  ];
 }
 
 /** 難易度の札。練習課題は難易度の代わりに「練習」 */
@@ -111,8 +116,6 @@ function row(entry: MissionEntry, actions: MissionActions, mastery: MasterySumma
       { class: 'mission-card', 'aria-labelledby': titleId },
       h('div', { class: 'mission-main' }, heading(entry, titleId, mastery)),
       h('p', { class: 'mission-difficulty' }, difficultyLabel(entry)),
-      // 進捗は達成印だけで示す。未着手の行にも「未」の印を出し、どの行も同じ形にする
-      h('div', { class: 'mission-progress' }, seals(recordedSeals(entry.latest), 'small')),
       h('p', { class: 'meta mission-time' }, `${manifest.estimatedMinutes} 分`),
       h('div', { class: 'actions mission-actions' }, ...buttons(entry, actions)),
     ),
@@ -120,7 +123,7 @@ function row(entry: MissionEntry, actions: MissionActions, mastery: MasterySumma
 }
 
 /** 表の見出し行。読み上げでは各行の中の文字で足りるので、見た目だけの行として置く */
-const tableHead = () => h('div', { class: 'mission-table-head', 'aria-hidden': true }, ...['課題', '難易度', '進捗', '目安時間', ''].map((text) => h('span', {}, text)));
+const tableHead = () => h('div', { class: 'mission-table-head', 'aria-hidden': true }, ...['課題', '難易度', '目安時間', ''].map((text) => h('span', {}, text)));
 
 /** 課題の表。mastery は分類ごとの習熟度で、完了した課題の ⓘ の説明にその分類の 1 行を添える */
 export function missionTable(entries: MissionEntry[], actions: MissionActions, mastery: MasterySummary): HTMLElement | null {

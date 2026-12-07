@@ -1,3 +1,4 @@
+import { openExercisePhase } from './exercise-phase';
 // ミッション導入の表示・読み直しと、続きから始めるときのスキップを確かめる
 import type { Page } from '@playwright/test';
 import { backToList, expect, expectWorkbench, launchButton, openMission, reopenBriefing, reproduceNoteLeak, test, ticketSeals, openHome } from './fixtures';
@@ -30,8 +31,8 @@ test('初回の事件と依頼、フッターの注意書きを表示し、Esc�
   await expect(briefing(page)).not.toContainText('守るもの');
   await page.keyboard.press('Escape');
   await expectWorkbench(page);
-  await expect(page.locator('.desk-request')).toContainText(incident);
-  // 依頼の文と目標は導入と「依頼」にだけ置き、道具のタブには繰り返さない
+  await expect(page.locator('.workbench')).not.toContainText(incident);
+  // 依頼の文と目標は導入に置き、道具には繰り返さない
   await expect(page.locator('.tools')).not.toContainText(incident);
   await expect(page.locator('.tools')).not.toContainText(goal);
   await expect(page.getByRole('tab', { name: '状況' })).toHaveCount(0);
@@ -40,8 +41,7 @@ test('初回の事件と依頼、フッターの注意書きを表示し、Esc�
   await expect(launchButton(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await expectWorkbench(page);
-  // 導入から戻ると、依頼の説明は閉じている
-  await expect(page.locator('.desk-request').getByRole('note')).toBeHidden();
+  await expect(briefing(page)).toBeHidden();
   expect(await frame.evaluate((element, previous) => element === previous, original)).toBe(true);
 });
 
@@ -54,7 +54,7 @@ test('同じ課題の再挑戦では導入を再び表示し、続きからは�
   await expect(briefing(page)).toBeVisible();
   // 続きから始められるのは、達成印が 1 つ付いてから
   await launchButton(page).click();
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
   await backToList(page).click();
   await openMission(page, 'test-pack', { resume: true });
@@ -102,7 +102,7 @@ test('再現を達成した練習を再読み込みして続きから始める�
   await openHome(page);
   await openMission(page, 'onboarding');
   await launchButton(page).click();
-  await page.getByRole('tab', { name: '調査' }).click();
+  await openExercisePhase(page, '調査');
   await page.getByRole('button', { name: '送る', exact: true }).click();
   await expect(ticketSeals(page)).toContainText('再現：達成');
   await backToList(page).click();

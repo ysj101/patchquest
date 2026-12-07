@@ -1,3 +1,4 @@
+import { openExercisePhase, resetToInitial } from './exercise-phase';
 // 修正前後の実測と、再開後も残る改善履歴を確認する。
 import { expect, openMission, startMission, test, verifyResults, verifyWith } from './fixtures';
 
@@ -16,13 +17,17 @@ test('不十分な対策・全面停止・正しい対策の結論と、改善�
   const conclusions = results.locator('.verify-conclusions');
   await expect(conclusions.locator('[data-group="attack"]')).toContainText('攻撃が通ってしまう');
   await expect(conclusions).not.toContainText('%');
-  await expect(conclusions.locator('> :last-child')).toHaveClass('conclusion-why');
-  await expect(conclusions.locator('> :last-child')).toHaveText('表示を変えただけでは、ID を直接指定した取得が通り、他人のノートが読めました。');
+  const why = results.locator('.conclusion-why');
+  await expect(why).toHaveText('表示を変えただけでは、ID を直接指定した取得が通り、他人のノートが読めました。');
+  await expect(why).toBeVisible();
+  await expect(conclusions).toBeHidden();
   await expect(results.locator('.security-status')).toHaveCount(0);
   await expect(results.locator('.outcome').first()).toBeHidden();
+  await results.getByRole('button', { name: '詳しく見る' }).click();
+  await expect(conclusions).toBeVisible();
   const normalHeading = results.locator('.result-group h4', { hasText: 'ふだんの使い方ができるか' });
   const original = passedCount((await normalHeading.textContent()) ?? '');
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await expect(page.getByRole('button', { name: '振り返りへ進む' })).toBeHidden();
   await expect(page.locator('.security-history > ol > li')).toHaveCount(1);
 
   await verifyWith(page, 'すべて拒否する');
@@ -32,9 +37,8 @@ test('不十分な対策・全面停止・正しい対策の結論と、改善�
 
   await verifyWith(page, '所有者を照合する');
   await expect(conclusions.locator('[data-group="attack"]')).toContainText('合格');
-  await expect(conclusions.locator('.conclusion-why')).toHaveCount(0);
+  await expect(why).toHaveCount(0);
   await expect(conclusions).not.toContainText('%');
-  await page.getByRole('tab', { name: '振り返り' }).click();
   const history = page.locator('.security-history');
   const entries = history.locator(':scope > ol > li');
   await expect(entries).toHaveCount(3);
@@ -48,8 +52,10 @@ test('不十分な対策・全面停止・正しい対策の結論と、改善�
   const saved = await history.innerText();
   await page.reload();
   await openMission(page, 'test-pack', { resume: true });
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await openExercisePhase(page, '対策');
   await expect(history).toHaveText(saved, { useInnerText: true });
+  await verifyWith(page, '所有者を照合する');
+  await openExercisePhase(page, '振り返り');
   await expect(page.locator('.debrief .security-status')).toHaveCount(0);
   // 道具パネルが広くても、原因・覚えておくこと・理由は横に並べず、読む順に縦に並べる
   await page.setViewportSize({ width: 1800, height: 900 });
@@ -64,30 +70,31 @@ test('不十分な対策・全面停止・正しい対策の結論と、改善�
     expect(box.left).toBe(boxes[0]?.left);
     if (index > 0) expect(box.top).toBeGreaterThanOrEqual(boxes[index - 1]?.bottom ?? Infinity);
   }
-  await page.getByRole('tab', { name: '対策' }).click();
+  await openExercisePhase(page, '対策');
   await expect(verifyResults(page).locator('.verify-conclusions')).toContainText('合格');
   await expect(verifyResults(page)).not.toContainText('%');
 });
 
-test('振り返りは対策取り消し・リセット・再開後の古い検証結果を警告する', async ({ page }) => {
+test('対策取り消し・リセット・再開後は古い検証結果を知らせ、振り返りへの操作を出さない', async ({ page }) => {
   await startMission(page, 'test-pack');
   await verifyWith(page, '所有者を照合する');
   await expect(verifyResults(page).locator('.verify-conclusions')).not.toContainText('%');
-  const warning = page.locator('.debrief > .banner-warn');
+  const warning = verifyResults(page).locator('.banner-warn');
+  const next = page.getByRole('button', { name: '振り返りへ進む' });
+  await expect(next).toBeVisible();
   await page.getByRole('button', { name: '対策を外す', exact: true }).click();
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await expect(next).toBeHidden();
   await expect(warning).toHaveText('対策を変えたので、これは前の結果です。もう一度テストしてください。');
-  await page.getByRole('tab', { name: '対策' }).click();
-  await page.getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '最初の状態に戻す', exact: true }).click();
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await resetToInitial(page);
+  await expect(next).toBeHidden();
   await expect(warning).toBeVisible();
   await page.reload();
   await openMission(page, 'test-pack', { resume: true });
-  await page.getByRole('tab', { name: '振り返り' }).click();
+  await expect(page.getByRole('region', { name: '対策', exact: true })).toBeVisible();
+  await expect(next).toBeHidden();
   await expect(warning).toBeVisible();
   await verifyWith(page, '所有者を照合する');
+  await expect(next).toBeVisible();
   await expect(verifyResults(page).locator('[data-group="attack"]')).toContainText('合格');
-  await page.getByRole('tab', { name: '振り返り' }).click();
   await expect(warning).toHaveCount(0);
 });
