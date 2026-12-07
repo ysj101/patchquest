@@ -9,6 +9,7 @@ ELIGIBILITY = RUNNER["eligibility"]
 UNCHANGED_ISSUE = RUNNER["unchanged_issue"]
 SUCCESSFUL_CI = RUNNER["successful_ci"]
 MERGE = RUNNER["merge"]
+READY_TO_MERGE = RUNNER["ready_to_merge"]
 STOP = RUNNER["Stop"]
 
 
@@ -93,3 +94,16 @@ class CiGateTest(unittest.TestCase):
         with patch.dict(MERGE.__globals__, stubs), self.assertRaises(STOP):
             MERGE(None, job, 10)
         self.assertEqual(commands, [])
+
+    def test_下書き解除中にmainが進んだら下書きに戻す(self):
+        main = iter(["reviewed-base", "new-base"])
+        commands = []
+        stubs = {
+            "unchanged_issue": lambda *_: True,
+            "github": lambda _: {"commit": {"sha": next(main)}},
+            "run": lambda *args: commands.append(args),
+        }
+        with patch.dict(READY_TO_MERGE.__globals__, stubs), self.assertRaises(STOP):
+            READY_TO_MERGE(12, True, {"base": "reviewed-base"}, 10)
+        ready = ("gh", "pr", "ready", "12", "--repo", RUNNER["REPO"])
+        self.assertEqual(commands, [ready, (*ready, "--undo")])

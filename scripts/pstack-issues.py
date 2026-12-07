@@ -229,6 +229,24 @@ def ensure_base(job):
         raise Stop("マージ先が進んだため、新しい基準でのレビューが必要です。")
 
 
+def ready_to_merge(pull, draft, job, after):
+    ready = ("gh", "pr", "ready", str(pull), "--repo", REPO)
+    if draft:
+        ensure_base(job)
+        run(*ready)
+    try:
+        if unchanged_issue(job, after):
+            ensure_base(job)
+            return True
+    except Stop:
+        if draft:
+            run(*ready, "--undo")
+        raise
+    if draft:
+        run(*ready, "--undo")
+    return False
+
+
 def merge(directory, job, after):
     pull = job.get("pull")
     if not pull:
@@ -255,12 +273,8 @@ def merge(directory, job, after):
         if datetime.now(timezone.utc) - opened > timedelta(minutes=CI_TIMEOUT_MINUTES):
             raise Stop("制限時間内に対象コミットの必須検査を確認できませんでした。")
         return
-    if pr["draft"]:
-        ensure_base(job)
-        run("gh", "pr", "ready", str(pull), "--repo", REPO)
-    if not unchanged_issue(job, after):
+    if not ready_to_merge(pull, pr["draft"], job, after):
         return
-    ensure_base(job)
     run("gh", "pr", "merge", str(pull), "--repo", REPO, "--squash", "--match-head-commit", job["head"])
     merged = github(f"repos/{REPO}/pulls/{pull}")
     if not merged["merged"]:
