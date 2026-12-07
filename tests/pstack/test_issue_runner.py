@@ -60,10 +60,12 @@ class IssueGateTest(unittest.TestCase):
         existing = RUNNER["existing_pulls"]
         pulls = ('[{"number":347,"title":"画面の修正 (#285)","body":"","headRefName":"work","isCrossRepository":false},'
                  '{"number":348,"title":"別の修正 (#285)","body":"","headRefName":"work","isCrossRepository":true},'
+                 '{"number":349,"title":"参考にした修正","body":"#285 で確認","headRefName":"reference"},'
+                 '{"number":350,"title":"画面の修正","body":"Closes #285","headRefName":"desktop"},'
                  '{"number":999,"title":"別の修正","body":"#2850","headRefName":"other","isCrossRepository":false}]')
         with patch.dict(existing.__globals__, {"run": lambda *_: pulls}):
-            self.assertEqual(existing(285), [347, 348])
-            self.assertEqual(existing(285, "work"), [348])
+            self.assertEqual(existing(285), [347, 348, 350])
+            self.assertEqual(existing(285, "work"), [348, 350])
 
     def test_指定ファイルの差分だけを通す(self):
         with tempfile.TemporaryDirectory() as directory:

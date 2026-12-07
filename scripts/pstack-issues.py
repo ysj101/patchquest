@@ -87,11 +87,16 @@ def existing_pulls(number, own_branch=None):
         "gh", "pr", "list", "--repo", REPO, "--state", "open",
         "--search", f'"#{number}" in:title,body', "--json", "number,title,body,headRefName,isCrossRepository",
     ))
-    reference = re.compile(rf"(?:#|/issues/){number}\b")
+    reference = re.compile(rf"(?<!\w)#{number}\b")
+    closing = re.compile(
+        rf"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+"
+        rf"(?:#|{re.escape(REPO)}#|https://github\.com/{re.escape(REPO)}/issues/){number}\b",
+        re.IGNORECASE,
+    )
     return [
         pr["number"] for pr in found
         if (own_branch is None or pr["headRefName"] != own_branch or pr["isCrossRepository"])
-        and reference.search(pr["title"] + "\n" + pr["body"])
+        and (reference.search(pr["title"]) or closing.search(pr["body"]))
     ]
 
 
