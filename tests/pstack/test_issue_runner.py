@@ -53,14 +53,37 @@ class IssueGateTest(unittest.TestCase):
         body = f"対象: {', '.join(targets)}\n\n## 完了条件\n更新後の案内が表示される。"
         self.assertEqual(ELIGIBILITY(dict(self.issue, body=body)), targets)
         unstated = dict(self.issue, body="## 完了条件\n更新後の案内が表示される。")
-        self.assertEqual(set(ELIGIBILITY(unstated)), RUNNER["TARGETS"])
+        self.assertEqual(ELIGIBILITY(unstated), [])
         with self.assertRaises(STOP):
             ELIGIBILITY(dict(self.issue, body=body + "\n隔離の変更も含む。"))
+
+    def test_画面のファイルは事前登録なしで指定できる(self):
+        targets = ["platform/ui/exercise.ts", "platform/ui/app.ts", "platform/styles.css"]
+        conditions = "\n\n## 完了条件\n画面の案内を表示する。"
+        body = "対象: " + ", ".join(targets) + conditions
+        self.assertEqual(ELIGIBILITY(dict(self.issue, body=body)), targets)
+        for path in (
+            "platform/ui/request-sender.ts",
+            "platform/ui/security-status.ts",
+            "platform/ui/../orchestrator/orchestrator.ts",
+            "platform/ui/brand/mark.svg",
+        ):
+            with self.subTest(path=path), self.assertRaises(STOP):
+                ELIGIBILITY(dict(self.issue, body=f"対象: {path}" + conditions))
+
+    def test_対象の記載がない公開待ちの依頼も再判定できる(self):
+        self.issue["body"] = "## 完了条件\n画面の案内を表示する。"
+        job = dict(number=11, input=[self.issue["title"], self.issue["body"]])
+        stubs = {"read_issue": lambda _: self.issue, "ready_by_owner": lambda _: True}
+        with patch.dict(UNCHANGED_ISSUE.__globals__, stubs):
+            for saved_targets in ([], ["platform/ui/screen.ts", "platform/styles.css"]):
+                with self.subTest(saved_targets=saved_targets):
+                    self.assertTrue(UNCHANGED_ISSUE(dict(job, targets=saved_targets)))
 
     def test_確認先の課題IDは画面の修正依頼に含めない(self):
         conditions = "\n## 完了条件\n説明がボタンに重ならない。\n"
         for target_line, targets in (
-            ("", sorted(RUNNER["TARGETS"])),
+            ("", []),
             ("対象: platform/styles.css\n", ["platform/styles.css"]),
         ):
             with self.subTest(target_line=target_line):
@@ -101,14 +124,21 @@ class IssueGateTest(unittest.TestCase):
             git = lambda *args: RUNNER["git"](root, *args)
             (root / "README.md").write_text("旧版\n")
             (root / "other.md").write_text("現状\n")
-            git("add", "--", "README.md", "other.md")
+            screen = root / "platform/ui/exercise.ts"
+            screen.parent.mkdir(parents=True)
+            screen.write_text("旧版\n")
+            git("add", "--", "README.md", "other.md", "platform/ui/exercise.ts")
             git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test")
             base = git("rev-parse", "HEAD")
             (root / "README.md").write_text("新版\n")
             self.assertEqual(VALIDATE_CHANGE(root, base, ["README.md"]), ["README.md"])
-            (root / "other.md").write_text("対象外の変更\n")
+            screen.write_text("新版\n")
+            self.assertEqual(VALIDATE_CHANGE(root, base, []), ["README.md", "platform/ui/exercise.ts"])
             with self.assertRaises(STOP):
                 VALIDATE_CHANGE(root, base, ["README.md"])
+            (root / "other.md").write_text("対象外の変更\n")
+            with self.assertRaises(STOP):
+                VALIDATE_CHANGE(root, base, [])
 
     def test_最後にReadyを付けた人が所有者なら通す(self):
         check = RUNNER["ready_by_owner"]

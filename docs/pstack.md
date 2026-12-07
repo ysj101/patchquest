@@ -33,7 +33,8 @@ bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
 - `## 完了条件` は必須。この見出しで、何を確かめれば完了と言えるかを書く。
 - `対象:` と `確認した課題:` は任意。`対象:` は変更範囲を絞りたいときに本文の先頭に書く。複数の対象は半角のコンマで区切る。
 
-対象は利用案内と、通常の画面操作やブラウザ実行環境の不具合。変更可能なファイルは `scripts/pstack-issues.py` の `TARGETS` を参照。課題の作り直しや安全性の判断を含むものは個別に扱う。
+対象は利用案内と、通常の画面操作やブラウザ実行環境の不具合。画面の修正は `platform/ui/` 直下の既存の TypeScript ファイルと `platform/styles.css` を扱える。通信の実行、対策の適用、安全性の判定、課題の作り直しは個別に扱う。利用案内・実行環境・テストの対象は `scripts/pstack-issues.py` の `OTHER_TARGETS` を参照する。
+`対象:` を書いた場合は、その指定と自動修正の範囲の両方に収まる変更だけを受け付ける。
 
 ```markdown
 対象: platform/styles.css
