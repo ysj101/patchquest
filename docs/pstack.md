@@ -25,3 +25,26 @@ bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
 `base_sha` は PR のマージ先のコミット、`head_sha` は PR の対象コミットの完全な識別子。レビューは対象コミットをチェックアウトした、追跡ファイルに変更のない作業コピーで起動する。二つの起動は会話を引き継がない。レビュー担当のファイル操作は読み取り専用とする。
 
 出力は行ごとの JSON。呼び出し元は、レビュー結果を対象コミットと一緒に保存し、PR の先頭が変わったら再レビューする。プロセスが正常に終了しただけではレビュー合格と扱わない。マージの判定には、証拠付きの指摘が解決されていることと、同じコミットに対する必須 CI の合格が必要。
+
+## Issue から文書修正を自動で流す
+
+所有者が新しく作る Issue の題名を `[auto-docs] ` で始め、本文を次のように書く。対象にできるのは `README.md` と `docs/local-readme.md` の利用案内だけ。
+
+```markdown
+対象: docs/local-readme.md
+
+## 完了条件
+
+何を確かめれば変更が完了と言えるかを記す。
+```
+
+Mac の実行環境で、専用の `CODEX_HOME`、認証済みの `gh`、`git`、`pnpm`、`node` を使えるようにしておく。次のコマンドをユーザーの `launchd` から定期的に実行する。
+
+```sh
+python3 scripts/pstack-issues.py --state /path/to/private-state \
+  --after 342 --machine-cache /path/to/patchquest/.machine/cache
+```
+
+`--after` には運用開始前の最後の Issue 番号を指定する。状態の保存先は汎用の作業領域と分け、アクセスできる利用者を絞る。`--machine-cache` は既存の取得済みファイルを使う場合に指定する。
+
+対象外や保留中の Issue は実装に渡さない。処理は一件ずつ行い、Issue が編集中・保留中になった場合、独立レビューや CI が合格しなかった場合はマージを止める。実行結果と停止理由は状態の保存先に残る。マージするときはレビューを受けたコミットを GitHub に指定して squash マージする。
