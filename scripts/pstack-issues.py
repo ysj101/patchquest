@@ -14,20 +14,13 @@ OWNER = "ysj101"
 REMOTE = f"https://github.com/{REPO}.git"
 READY = "Ready"
 DOC_TARGETS = {"README.md", "docs/local-readme.md"}
-RUNTIME_TARGETS = {"runtimes/browser/build.ts", "platform/ui/preflight.ts"}
-UI_TARGETS = {f"platform/ui/{name}.ts" for name in (
-    "achievement-list", "achievement-toast", "components", "effect-settings",
-    "event-names", "guide", "info-popover", "japan-time", "labels", "mastery",
-    "mission-entries", "mission-list", "mission-table", "mission-visibility",
-    "next-missions", "popover-model", "progress-feedback", "records", "result-effects",
-    "route", "screen", "serial", "stage-progress",
-)}
-TEST_TARGETS = {f"tests/unit/{name}.test.ts" for name in (
-    "popover-model", "route", "screen", "stages",
-)}
-TARGETS = DOC_TARGETS | RUNTIME_TARGETS | UI_TARGETS | TEST_TARGETS | {
-    "platform/styles.css", "tests/e2e/stale-build.spec.ts",
+OTHER_TARGETS = DOC_TARGETS | {
+    "runtimes/browser/build.ts", "platform/styles.css", "tests/e2e/stale-build.spec.ts",
+    "tests/unit/popover-model.test.ts", "tests/unit/route.test.ts",
+    "tests/unit/screen.test.ts", "tests/unit/stages.test.ts",
 }
+UI_SOURCE = re.compile(r"platform/ui/([a-z0-9]+(?:-[a-z0-9]+)*)\.ts")
+MANUAL_UI = {"request-sender", "repair", "repair-record", "verdict", "vulnerability-terms"}
 REQUIRED_JOBS = {"品質ゲート・ビルド", "配布物の確認（Chrome）"}
 SCRIPT = Path(__file__).resolve().with_name("pstack-codex.sh")
 MAX_PATCH_BYTES = 16384
@@ -73,6 +66,16 @@ def request_body(body):
     return target_line + rest
 
 
+def allowed_target(path):
+    if path in OTHER_TARGETS:
+        return True
+    match = UI_SOURCE.fullmatch(path)
+    if not match:
+        return False
+    name = match[1]
+    return name not in MANUAL_UI and not name.startswith("security-")
+
+
 def eligibility(issue):
     if (
         issue["state"] != "open" or issue["user"]["login"] != OWNER or held(issue)
@@ -85,9 +88,9 @@ def eligibility(issue):
         raise Stop("「完了条件」を確認できないため着手できません。")
     first = body.partition("\n")[0]
     if not first.startswith("対象: "):
-        return sorted(TARGETS)
+        return []
     paths = [path.strip() for path in first.removeprefix("対象: ").split(",")]
-    if not set(paths) <= TARGETS or len(paths) != len(set(paths)) or len(paths) > MAX_TARGETS:
+    if len(paths) > MAX_TARGETS or len(paths) != len(set(paths)) or not all(map(allowed_target, paths)):
         raise Stop("指定された対象が自動修正の範囲に収まりません。")
     return paths
 
@@ -146,7 +149,8 @@ def unchanged_issue(job):
     if issue["state"] == "open" and fingerprint(issue) == job["input"]:
         if held(issue) or not ready_by_owner(job["number"]):
             return False
-    if eligibility(issue) != job["targets"] or fingerprint(issue) != job["input"]:
+    targets = eligibility(issue)
+    if fingerprint(issue) != job["input"] or targets is None or (targets and targets != job["targets"]):
         raise Stop("Issue が編集されたか、起票時の着手条件を満たさなくなりました。")
     return True
 
@@ -190,7 +194,8 @@ def validate_change(checkout, base, targets):
     paths = git(checkout, "diff", "--no-renames", "--name-only", "-z", "HEAD").strip("\0").split("\0")
     if (
         git(checkout, "rev-parse", "HEAD") != base
-        or not set(paths) <= set(targets)
+        or (targets and not set(paths) <= set(targets))
+        or not all(map(allowed_target, paths))
         or len(paths) > MAX_TARGETS
         or git(checkout, "ls-files", "--others", "--exclude-standard")
         or any((checkout / path).is_symlink() or not (checkout / path).is_file() for path in paths)
@@ -224,10 +229,14 @@ def build(directory, job, cache):
     targets = job["targets"]
     request = directory / "request.md"
     title, body = job["input"]
+    scope = ", ".join(targets) if targets else (
+        f"platform/ui/ の画面表示・操作の既存ファイル。ほかに変更できるのは {', '.join(sorted(OTHER_TARGETS))}"
+    )
     request.write_text(
         f"# {title}\n\n{request_body(body)}\n\n"
-        f"変更できるのは {', '.join(targets)} だけです。対象は通常の画面表示、操作、起動と表示の不具合です。"
-        "攻撃の開発・再現、隔離やアクセス制御の変更、教材の問題や解き方の変更、外部システムを対象とする操作は扱いません。"
+        f"変更範囲: {scope}。対象は通常の画面表示、操作、起動と表示の不具合です。"
+        "攻撃の開発・再現、通信を送信する処理、対策を適用する処理、安全性の判定、隔離やアクセス制御、"
+        "教材の問題や解き方の変更、外部システムを対象とする操作は扱いません。"
         "該当するときや受入条件を特定できないときは変更せず停止理由を返してください。"
         "実装担当は実際の入口と修正の根拠を確認し、画面や共通の入口の確認が必要なら実行結果を報告してください。"
         "計画のコミットと pnpm run check、"
