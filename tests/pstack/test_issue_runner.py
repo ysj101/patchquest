@@ -38,7 +38,8 @@ class IssueGateTest(unittest.TestCase):
     def test_保留は再判定できるが依頼内容の変更は止める(self):
         job = {"number": 11, "targets": ["docs/local-readme.md"],
                "input": [self.issue["title"], self.issue["body"]]}
-        with patch.dict(UNCHANGED_ISSUE.__globals__, {"read_issue": lambda _: self.issue}):
+        stubs = {"read_issue": lambda _: self.issue, "ready_by_owner": lambda _: True}
+        with patch.dict(UNCHANGED_ISSUE.__globals__, stubs):
             self.issue["labels"] = [{"name": "pending"}]
             self.assertFalse(UNCHANGED_ISSUE(job))
             self.issue["labels"] = [{"name": "Ready"}]
@@ -82,6 +83,19 @@ class IssueGateTest(unittest.TestCase):
             (root / "other.md").write_text("対象外の変更\n")
             with self.assertRaises(STOP):
                 VALIDATE_CHANGE(root, base, ["README.md"])
+
+    def test_最後にReadyを付けた人が所有者なら通す(self):
+        check = RUNNER["ready_by_owner"]
+        events = [
+            {"id": 1, "event": "labeled", "label": {"name": "Ready"}, "actor": {"login": "ysj101"}},
+            {"id": 2, "event": "labeled", "label": {"name": "Ready"}, "actor": {"login": "other"}},
+        ]
+        with patch.dict(check.__globals__, {"github": lambda *_: [events[:1], events[1:]]}):
+            self.assertFalse(check(285))
+            events.pop()
+            self.assertTrue(check(285))
+            events[0]["event"] = "unlabeled"
+            self.assertFalse(check(285))
 
 
 class CiGateTest(unittest.TestCase):

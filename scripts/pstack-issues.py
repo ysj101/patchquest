@@ -82,6 +82,16 @@ def read_issue(number):
     return github(f"repos/{REPO}/issues/{number}")
 
 
+def ready_by_owner(number):
+    pages = github(f"repos/{REPO}/issues/{number}/events", "--paginate", "--slurp")
+    events = [
+        event for page in pages for event in page
+        if event["event"] in {"labeled", "unlabeled"} and event["label"]["name"] == READY
+    ]
+    latest = max(events, key=lambda event: event["id"], default=None)
+    return bool(latest and latest["event"] == "labeled" and (latest["actor"] or {}).get("login") == OWNER)
+
+
 def existing_pulls(number, own_branch=None):
     found = json.loads(run(
         "gh", "pr", "list", "--repo", REPO, "--state", "open",
@@ -112,8 +122,9 @@ def fingerprint(issue):
 
 def unchanged_issue(job):
     issue = read_issue(job["number"])
-    if issue["state"] == "open" and fingerprint(issue) == job["input"] and held(issue):
-        return False
+    if issue["state"] == "open" and fingerprint(issue) == job["input"]:
+        if held(issue) or not ready_by_owner(job["number"]):
+            return False
     if eligibility(issue) != job["targets"] or fingerprint(issue) != job["input"]:
         raise Stop("Issue が編集されたか、起票時の着手条件を満たさなくなりました。")
     return True
@@ -352,8 +363,9 @@ def tick(root, cache):
                 job.update(targets=[job["target"]], paths=[job["target"]], kind="docs")
                 save(file.parent, job)
             issue = read_issue(job["number"])
-            if issue["state"] == "open" and fingerprint(issue) == job["input"] and held(issue):
-                continue
+            if issue["state"] == "open" and fingerprint(issue) == job["input"]:
+                if held(issue) or not ready_by_owner(job["number"]):
+                    continue
             process(file.parent, job, cache)
             return
         if job["phase"] == "building":
@@ -370,6 +382,8 @@ def tick(root, cache):
         issue = read_issue(number)
         try:
             if issue["state"] == "open" and issue["user"]["login"] == OWNER and not held(issue):
+                if not ready_by_owner(number):
+                    raise Stop("所有者による Ready の付与を確認できません。")
                 ensure_no_other_pull(number)
             targets = eligibility(issue)
         except Stop as error:
