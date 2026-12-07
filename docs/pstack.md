@@ -32,12 +32,15 @@ bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
 対象は利用案内と、通常の画面操作やブラウザ実行環境の不具合。`対象:` は変更範囲を絞りたいときに書く。複数の対象は半角のコンマで区切る。変更可能なファイルは `scripts/pstack-issues.py` の `TARGETS` を参照。課題の作り直しや安全性の判断を含むものは個別に扱う。
 
 ```markdown
-対象: docs/local-readme.md
+対象: platform/styles.css
+確認した課題: csp, sql-where
 
 ## 完了条件
 
 何を確かめれば変更が完了と言えるかを記す。
 ```
+
+画面不具合を確認した課題は、任意の `確認した課題:` 行に課題 ID だけを半角コンマで区切って書ける。行は本文の先頭か `対象:` の直後に置く。この行は、変更範囲の判定や実装・レビューへの依頼には含めない。
 
 Mac の実行環境で、専用の `CODEX_HOME`、認証済みの `gh`、`git`、`pnpm`、`node` を使えるようにしておく。次のコマンドをユーザーの `launchd` から定期的に実行する。
 
