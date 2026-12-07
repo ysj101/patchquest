@@ -262,6 +262,17 @@ test('区画の補足は ⓘ に畳んであり、キーボードで開いて読
   await expect(log.getByRole('note')).toContainText('本物の通信ではありません');
 });
 
+test('テストの間に教材アプリへ移っていたら、終わってもフォーカスを結果へ移さない', async ({ page }) => {
+  await verifyWith(page, 'すべて拒否する');
+  const appFrame = page.locator('.preview-slot iframe');
+  await appFrame.focus();
+  // テストが終わる前に移れたことを確かめる（終わったあとに移ったのでは、何も確かめられない）
+  await expect(page.getByText('テストしています…')).toBeVisible();
+  await expect(verifyResults(page)).toContainText('まだ合格ではありません', { timeout: 15_000 });
+  await expect(appFrame).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'テストの結果' })).not.toBeFocused();
+});
+
 test('対策の候補は、続きから始めても同じ順に並ぶ', async ({ page }) => {
   await openExercisePhase(page, '調査');
   await reproduceNoteLeak(page);
