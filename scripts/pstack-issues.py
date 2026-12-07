@@ -40,7 +40,7 @@ def eligibility(issue, after):
     if (
         issue["number"] <= after or issue["state"] != "open"
         or issue["user"]["login"] != OWNER or not issue["title"].startswith(PREFIX)
-        or any(label["name"] in {"pending", "blocked"} for label in issue["labels"])
+        or held(issue)
     ):
         return None
     body = issue.get("body") or ""
@@ -54,6 +54,10 @@ def eligibility(issue, after):
     return path
 
 
+def held(issue):
+    return any(label["name"] in {"pending", "blocked"} for label in issue["labels"])
+
+
 def read_issue(number):
     return github(f"repos/{REPO}/issues/{number}")
 
@@ -64,8 +68,11 @@ def fingerprint(issue):
 
 def unchanged_issue(job, after):
     issue = read_issue(job["number"])
+    if issue["state"] == "open" and fingerprint(issue) == job["input"] and held(issue):
+        return False
     if eligibility(issue, after) != job["target"] or fingerprint(issue) != job["input"]:
         raise Stop("Issue が編集されたか、起票時の着手条件を満たさなくなりました。")
+    return True
 
 
 def save(directory, job):
@@ -220,7 +227,8 @@ def successful_ci(job, pull):
 def merge(directory, job, after):
     pull = job.get("pull")
     if not pull:
-        unchanged_issue(job, after)
+        if not unchanged_issue(job, after):
+            return
         pull = pull_request(job, directory)
         job["pull"] = pull
         save(directory, job)
@@ -229,7 +237,8 @@ def merge(directory, job, after):
         job.update(phase="merged", merge_sha=pr["merge_commit_sha"])
         save(directory, job)
         return
-    unchanged_issue(job, after)
+    if not unchanged_issue(job, after):
+        return
     if (
         pr["state"] != "open" or pr["head"]["sha"] != job["head"]
         or pr["head"]["repo"]["full_name"] != REPO or pr["head"]["ref"] != job["branch"]
@@ -241,11 +250,12 @@ def merge(directory, job, after):
         if datetime.now(timezone.utc) - opened > timedelta(minutes=CI_TIMEOUT_MINUTES):
             raise Stop("制限時間内に対象コミットの必須検査を確認できませんでした。")
         return
-    unchanged_issue(job, after)
-    if github(f"repos/{REPO}/branches/main")["commit"]["sha"] != job["base"]:
-        raise Stop("マージ先が進んだため、新しい基準でのレビューが必要です。")
     if pr["draft"]:
         run("gh", "pr", "ready", str(pull), "--repo", REPO)
+    if not unchanged_issue(job, after):
+        return
+    if github(f"repos/{REPO}/branches/main")["commit"]["sha"] != job["base"]:
+        raise Stop("マージ先が進んだため、新しい基準でのレビューが必要です。")
     run("gh", "pr", "merge", str(pull), "--repo", REPO, "--squash", "--match-head-commit", job["head"])
     merged = github(f"repos/{REPO}/pulls/{pull}")
     if not merged["merged"]:
@@ -311,9 +321,13 @@ def process(directory, job, after, cache):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--state", type=Path, required=True)
+    parser.add_argument("--codex-home", type=Path, required=True)
     parser.add_argument("--after", type=int, required=True)
     parser.add_argument("--machine-cache", type=Path)
     args = parser.parse_args()
+    if not args.codex_home.is_absolute() or not args.codex_home.is_dir():
+        parser.error("--codex-home に実行専用の絶対パスを指定してください。")
+    os.environ["CODEX_HOME"] = str(args.codex_home.resolve())
     args.state.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (args.state / "lock").open("a") as lock:
         try:
