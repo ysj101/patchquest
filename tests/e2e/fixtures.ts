@@ -1,4 +1,5 @@
 import { openExercisePhase, resetToInitial } from './exercise-phase';
+import { showObservation } from './observation-history';
 // E2E の通信制限と、演習の共通操作を提供する
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { MACHINE_TAG } from '../../playwright.config';
@@ -83,10 +84,6 @@ export async function readApproachCards(region: Locator): Promise<{ title: strin
   }
 }
 
-/** 調査タブの「調べ方」か、対策タブの「操作のしかた」のカードを 1 枚目から順に送り、出てきたコードの文字を集める */
-export async function guideCodes(page: Page, name: '調べ方' | '操作のしかた'): Promise<string[]> {
-  return (await readApproachCards(page.getByRole('region', { name }))).flatMap((card) => card.codes);
-}
 
 /** 端末の札の横の「端末の使い方」を開き、並んだ案内（1 文ずつ）を返す。開くまでは、案内は見えない */
 export async function openTerminalHelp(page: Page) {
@@ -394,6 +391,7 @@ export async function answerTransferCheck(page: Page, correct: Record<string, st
  * 一覧は観測ログの古い方を読む。送信の直後はプレビューの描き直しが新しい一覧を上に足すため、先頭は開く途中で入れ替わる */
 export async function reproduceNoteLeak(page: Page): Promise<void> {
   const entry = page.locator('.log-entry').filter({ hasText: /alice → GET \/notes(?!\/)/ }).last();
+  await showObservation(page, entry);
   await entry.locator('summary').click();
   const text = await entry.locator('.log-block').nth(1).locator('pre').textContent();
   if (!text) throw new Error('調査ログがありません');

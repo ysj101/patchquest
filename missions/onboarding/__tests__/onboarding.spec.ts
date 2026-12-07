@@ -2,6 +2,7 @@ import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // オンボーディング（練習用パック）。一覧の「まずは練習」から、操作ガイドに沿って
 // 体験する → なおす → たしかめる → ふりかえる を最後まで進められる
 import type { Page } from '@playwright/test';
+import { expectTargetMarkDrawn } from '../../../tests/support/guide-visibility.mjs';
 import { backToList, expect, launchButton, preview, startMission, test, ticketSeals as seals, verifyWith, openHome } from '../../../tests/e2e/fixtures';
 
 const guide = (page: Page) => page.getByRole('complementary', { name: '操作ガイド' });
@@ -25,6 +26,7 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
   await expect(target(page)).toHaveAttribute('data-anchor', 'briefing', { timeout: 15_000 });
   await guide(page).getByRole('button', { name: '場所を表示' }).click();
   await expect(page.locator('[data-anchor="briefing"]')).toBeFocused();
+  await expectTargetMarkDrawn(page);
   await launchButton(page).click();
   await expect(page.locator('.stage-progress')).toBeHidden();
 
@@ -42,6 +44,7 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
   await guide(page).getByRole('button', { name: '場所を表示' }).click();
   await expect(page.getByRole('region', { name: '対策', exact: true })).toBeVisible();
   await expect(page.locator('[data-anchor="defense-panel"]')).toBeFocused();
+  await expectTargetMarkDrawn(page);
 
   // 不十分な対策では「おしい！」と次の手を示し、正しい対策で次へ進む
   await verifyWith(page, '入力欄で 41 文字目を打てなくする');

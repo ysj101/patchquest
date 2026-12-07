@@ -1,0 +1,51 @@
+# pstack と独立した PR レビュー
+
+Mac 上の実行環境で、実装とレビューを別々の Codex セッションとして起動する。どちらも同じ ChatGPT ログインを使う。利用枠を使い切ったり、ログインが失効したりした場合は、呼び出し元で停止として扱う。
+
+PatchQuest のリポジトリ直下で専用環境を準備する。以下の版は配布元のタグ `v0.9.177` とコミット `12c312016126ccb7243fb2e8103580ffbb1e0dde` が一致することを確認したもの。
+
+```sh
+export CODEX_HOME="$PWD/.worktrees/pstack-codex-home"
+mkdir -p "$CODEX_HOME"
+codex plugin marketplace add michael-denyer/pstack-claude --ref v0.9.177
+codex plugin add pstack@pstack-claude
+codex login
+codex login status
+```
+
+ログイン時は ChatGPT を選ぶ。実行サービスにも同じ `CODEX_HOME` の絶対パスを渡す。認証情報は専用環境に保存し、リポジトリに追加しない。
+
+Issue ごとの作業コピーを用意し、そこで次のコマンドを実行する。依頼ファイルには合意済みの変更範囲と受入条件を書く。実装が終わったら変更をコミットする。
+
+```sh
+bash scripts/pstack-codex.sh implement /path/to/issue.md
+bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
+```
+
+`base_sha` は PR のマージ先のコミット、`head_sha` は PR の対象コミットの完全な識別子。レビューは対象コミットをチェックアウトした、追跡ファイルに変更のない作業コピーで起動する。二つの起動は会話を引き継がない。レビュー担当のファイル操作は読み取り専用とする。
+
+出力は行ごとの JSON。呼び出し元は、レビュー結果を対象コミットと一緒に保存し、PR の先頭が変わったら再レビューする。プロセスが正常に終了しただけではレビュー合格と扱わない。マージの判定には、証拠付きの指摘が解決されていることと、同じコミットに対する必須 CI の合格が必要。
+
+## Issue から文書修正を自動で流す
+
+所有者が新しく作る Issue の題名を `[auto-docs] ` で始め、本文を次のように書く。対象にできるのは `README.md` と `docs/local-readme.md` の利用案内だけ。
+
+```markdown
+対象: docs/local-readme.md
+
+## 完了条件
+
+何を確かめれば変更が完了と言えるかを記す。
+```
+
+Mac の実行環境で、専用の `CODEX_HOME`、認証済みの `gh`、`git`、`pnpm`、`node` を使えるようにしておく。次のコマンドをユーザーの `launchd` から定期的に実行する。
+
+```sh
+python3 scripts/pstack-issues.py --state /path/to/private-state \
+  --codex-home /path/to/private-codex \
+  --after 342 --machine-cache /path/to/patchquest/.machine/cache
+```
+
+`--after` には運用開始前の最後の Issue 番号を指定する。状態の保存先は汎用の作業領域と分け、アクセスできる利用者を絞る。`--machine-cache` は既存の取得済みファイルを使う場合に指定する。常駐サービス用には、実行ファイル・状態や認証の保存先を macOS のユーザーサービスが読み取れる場所に置く。
+
+対象外や保留中の Issue は実装に渡さない。処理は一件ずつ行う。内容が変わった場合や、独立レビューまたは CI が合格しなかった場合はマージを止める。実装中に付いた保留のラベルは、外したときに同じ PR のマージ判定を再開する。実行結果と停止理由は状態の保存先に残る。マージするときはレビューを受けたコミットを GitHub に指定して squash マージする。

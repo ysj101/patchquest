@@ -1,10 +1,9 @@
 // RuntimeAdapter と基盤の検証専用の小さな教材アプリ。配布物には含めない
 import * as zod from 'zod/mini';
-import { Hook, isObj, type AppRequest, type AppResponse } from '../../platform/contract';
+import { Hook, isObj, random, type AppRequest, type AppResponse } from '../../platform/contract';
 import { checked } from '../../apps/shared/checked';
 import { el } from '../../apps/shared/dom';
 import { json } from '../../apps/shared/http';
-import { random } from '../../apps/shared/random';
 import type { AppModule, ServerContext, ViewContext } from '../../runtimes/browser/app-module';
 
 const Note = zod.object({ id: zod.number(), owner: zod.string(), body: zod.string() });

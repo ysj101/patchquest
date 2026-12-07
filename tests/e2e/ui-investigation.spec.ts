@@ -1,4 +1,5 @@
 import { openExercisePhase } from './exercise-phase';
+import { showObservation } from './observation-history';
 // 学習UI：演習画面と調査パネル（Issue #12）
 import type { Page } from '@playwright/test';
 import { expect, openRawRequest, preview, startMission, test, openHome } from './fixtures';
@@ -14,6 +15,7 @@ async function startExercise(page: Page): Promise<void> {
 /** 観測ログに記録された、alice の一覧取得の応答からノート ID を読む */
 async function aliceNoteId(page: Page): Promise<number> {
   const entry = page.locator('.log-entry').filter({ hasText: /alice → GET \/notes(?!\/)/ }).first();
+  await showObservation(page, entry);
   await entry.locator('summary').click();
   const body = await entry.locator('.log-block').nth(1).locator('pre').textContent();
   const note = checked(NotesBody, JSON.parse(body ?? ''), 'GET /notes').notes?.[0];
@@ -79,7 +81,8 @@ test('調査タブでは生の編集欄が畳まれ、上級者向けを開く�
   await expect(editor.getByLabel('メソッド')).toHaveValue('GET');
   await expect(editor.getByLabel('パス')).toHaveValue('/notes/7');
   await editor.getByRole('button', { name: 'このリクエストを送る' }).click();
-  await expect(page.locator('.log-entry').filter({ hasText: 'alice → GET /notes/7' }).locator('summary')).toBeVisible();
+  const sent = page.locator('.log-entry').filter({ hasText: 'alice → GET /notes/7' });
+  await showObservation(page, sent);
 });
 
 test('操作の説明と入力欄の補足は ⓘ に畳んであり、マウスを乗せるか押すと読める', async ({ page }) => {
@@ -151,6 +154,7 @@ test('教材由来の文字列は観測ログでも文字のまま表示され�
   // 送信後にプレビューが描き直され、保存した本文が一覧へ出る。ログもその一覧取得を開く
   await expect(preview(page).getByText(payload)).toBeVisible();
   const listing = page.locator('.log-entry').filter({ hasText: /alice → GET \/notes(?!\/)/ }).first();
+  await showObservation(page, listing);
   await listing.locator('summary').click();
   await expect(listing).toContainText(payload.replaceAll('"', '\\"'));
   await expect(page.locator('.log img, .log b')).toHaveCount(0);
@@ -161,7 +165,8 @@ test('調べ方・操作のしかたを持たない課題では調査タブ・�
   const investigation = page.getByRole('region', { name: '調査' });
   await openExercisePhase(page, '調査');
   await expect(investigation.getByRole('heading', { name: '調べ方' })).toHaveCount(0);
-  await expect(investigation.getByRole('region', { name: 'ヒント' })).toBeVisible();
+  await expect(investigation.getByRole('region', { name: 'ヒント' })).toBeHidden();
+  await investigation.getByText('困ったときは', { exact: true }).click();
 
   await investigation.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await expect(investigation.locator('.hint')).toHaveCount(1);
@@ -197,6 +202,7 @@ test('対策タブでは、見るところ・調べ方のヒントを開いて�
   await openExercisePhase(page, '調査');
   await expect(investigation.locator('.hint .eyebrow')).toHaveText('ヒント 3：直し方');
   await expect(investigation.getByRole('button', { name: '解法を見る' })).toHaveCount(0);
+  await investigation.getByText('困ったときは', { exact: true }).click();
   await investigation.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await investigation.getByRole('button', { name: 'ヒント 2（調べ方）を見る' }).click();
   await expect(investigation.locator('.hint .eyebrow')).toHaveText(['ヒント 1：見るところ', 'ヒント 2：調べ方', 'ヒント 3：直し方']);

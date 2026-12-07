@@ -39,6 +39,7 @@ test('IDOR の導入から調査・再現・対策・理解確認まで五段階
   await count(page, 4);
   await expect(ticketSeals(page)).toContainText('防御：未達成');
   await page.getByRole('button', { name: '対策を外す' }).click();
+  await expect(page.getByText('対策は使っていません（セキュリティホールが残った状態）')).toBeVisible();
   await count(page, 4);
   await verifyWith(page, '取り出すときに、ログイン中の利用者が持ち主かを確かめる');
   await expect(ticketSeals(page)).toContainText('防御：達成');

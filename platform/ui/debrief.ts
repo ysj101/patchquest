@@ -4,6 +4,7 @@ import { catalog } from '@catalog';
 import { askedQuestions, isOneOf } from '../contract';
 import type { AttemptRecord, TransferQuestion, VulnerabilityDef } from '../contract';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
+import { questionPlace, seededOrder } from './choice-order';
 import { confirmDialog, radioOption, status, withCode } from './components';
 import { fill, h, renderGuard, sentenceLines } from './dom';
 import { headingWithInfo } from './info-popover';
@@ -193,7 +194,8 @@ export class DebriefPanel {
 
   private transferForm(snapshot: ExerciseSnapshot): HTMLFormElement {
     const transferCheck = askedQuestions(snapshot.pack.manifest, snapshot.attempt);
-    const { answers } = snapshot.attempt;
+    const { answers, seed } = snapshot.attempt;
+    const definedQuestions = snapshot.pack.manifest.transferCheck;
     const form = h(
       'form',
       { class: 'transfer', on: { submit: (e) => (e.preventDefault(), this.submit(form, transferCheck)) } },
@@ -205,7 +207,7 @@ export class DebriefPanel {
           { class: 'question' },
           h('legend', {}, q.prompt),
           h('p', { class: 'situation' }, `状況：${q.situation}`),
-          ...q.choices.map((c) =>
+          ...seededOrder(q.choices, seed, questionPlace(definedQuestions.indexOf(q))).map((c) =>
             radioOption(
               { name: q.id, value: c.id, checked: answers[q.id] === c.id, className: 'choice', required: true },
               h('span', {}, c.label),

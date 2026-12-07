@@ -1,8 +1,7 @@
 // 架空の機械の初期データ。seed からホスト名・利用者名・プログラム名を決める（spec §5.4）。時刻は固定で、同じ seed なら同じ機械になる
-import type { Hook, JsonPrimitive } from '../../platform/contract';
+import { random, type Hook, type JsonPrimitive } from '../../platform/contract';
 import type { FixtureGenerator, HookAccessor } from '../../runtimes/browser/app-module';
 import type { Database } from '../../runtimes/browser/sqlite';
-import { random } from '../shared/random';
 import { COMMANDS } from './exec';
 import { PROVISION_SUDOERS, type ProvisionSudoers } from './hooks';
 import { ROOT, SUDOERS_DIR, SUDOERS_FILE, type FileNode } from './model';

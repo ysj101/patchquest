@@ -28,17 +28,18 @@ test('再現・正しい対策・理解確認をそろえると解決になり�
   await verifyWith(page, '所有者を照合する');
   await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
   await expect(seals(page)).toContainText('防御：達成');
+  const history = verifyResults(page).locator('.security-history');
+  await expect(history).not.toHaveAttribute('open');
+  await expect(history.locator('summary')).toHaveText('改善履歴');
 
   await openExercisePhase(page, '振り返り');
   await expect(page.getByRole('region', { name: '振り返り' })).toContainText('所有者を照合していない');
-  // 原因と効く理由は開いたままにし、覚えておくこと・改善履歴は畳んでおく
+  // 原因と効く理由は開いたままにし、覚えておくことは畳んでおく
   const debrief = page.getByRole('region', { name: '振り返り' });
   await expect(debrief).toContainText('取得時に照合する');
   await expect(debrief.getByText('画面ではなく処理で守る')).toBeHidden();
   await debrief.locator('.debrief-takeaway summary').click();
   await expect(debrief.getByText('画面ではなく処理で守る')).toBeVisible();
-  await expect(debrief.locator('.security-history')).not.toHaveAttribute('open');
-  await expect(debrief.locator('.security-history summary')).toHaveText('改善履歴');
   await page.getByRole('radio', { name: '一覧のリンクを隠す' }).check();
   await page.getByRole('button', { name: '答える' }).click();
   await expect(page.locator('.question')).toContainText('不正解');
@@ -68,9 +69,12 @@ test('キーボードで対策を選ぶとその場で使われ、説明は選�
   await expect(page.getByRole('button', { name: 'この対策を使う' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '対策を外す' })).toBeHidden();
   await expect(page.locator('.reference-code')).toBeHidden();
-  await page.getByRole('radio', { name: /所有者を照合する/ }).focus();
-  await page.keyboard.press('ArrowDown');
+  // 候補の並びは演習ごとに変わるので、選びたい候補の 1 つ前（先頭なら末尾）から下へ移る
   const chosen = page.getByRole('radio', { name: /すべて拒否する/ });
+  const labels = await options.locator('strong').allTextContents();
+  const before = (labels.indexOf('すべて拒否する') + labels.length - 1) % labels.length;
+  await options.nth(before).getByRole('radio').focus();
+  await page.keyboard.press('ArrowDown');
   await expect(chosen).toBeChecked();
   await expect(page.getByText('使っている対策：すべて拒否する')).toBeVisible();
   // 切り替えのあとも、フォーカスは選んだ対策に残る
@@ -91,6 +95,8 @@ test('キーボードで対策を選ぶとその場で使われ、説明は選�
 
 test('ヒントは段階的に開け、解法は確認してから表示する', async ({ page }) => {
   const hints = page.getByRole('region', { name: '調査' }).locator('[data-anchor="hints"]');
+  await expect(hints).toBeHidden();
+  await page.getByText('困ったときは', { exact: true }).press('Enter');
   await hints.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await expect(hints).toContainText('ID を変えると何が返るか');
   await expect(hints.getByRole('button', { name: 'ヒント 2（調べ方）を見る' })).toBeFocused();
@@ -265,4 +271,19 @@ test('テストの間に教材アプリへ移っていたら、終わっても�
   await expect(verifyResults(page)).toContainText('まだ合格ではありません', { timeout: 15_000 });
   await expect(appFrame).toBeFocused();
   await expect(page.getByRole('heading', { name: 'テストの結果' })).not.toBeFocused();
+});
+
+test('対策の候補は、続きから始めても同じ順に並ぶ', async ({ page }) => {
+  await openExercisePhase(page, '調査');
+  await reproduceNoteLeak(page);
+  await openExercisePhase(page, '対策');
+  const labels = page.locator('.defense-option strong');
+  const shown = await labels.allTextContents();
+  expect([...shown].sort()).toEqual(['すべて拒否する', '所有者を照合する', '表示だけ変える']);
+
+  await backToList(page).click();
+  await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '続きから始める' }).click();
+  await enterWorkbench(page);
+  await openExercisePhase(page, '対策');
+  await expect(labels).toHaveText(shown);
 });
