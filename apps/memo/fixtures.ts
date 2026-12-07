@@ -1,8 +1,7 @@
 // 架空の初期データ。seed から利用者の ID、メモの ID・内容を決める（spec §5.4）。利用者の表示名はキー（alice など）と同じ
-import type { JsonPrimitive } from '../../platform/contract';
+import { random, type JsonPrimitive } from '../../platform/contract';
 import type { FixtureGenerator } from '../../runtimes/browser/app-module';
 import type { Database } from '../../runtimes/browser/sqlite';
-import { random } from '../shared/random';
 import { SERVER_FILES } from './import-xml';
 import { TOKEN_HEADER, composeToken, toBase64Url } from './jwt';
 

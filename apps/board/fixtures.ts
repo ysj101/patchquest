@@ -1,7 +1,6 @@
 // 架空の初期データ。seed から、コメントの ID・並び・内容を決める（spec §5.4）。応答ヘッダの初期値は交換点が決める
-import type { JsonPrimitive } from '../../platform/contract';
+import { random, type JsonPrimitive } from '../../platform/contract';
 import type { FixtureGenerator } from '../../runtimes/browser/app-module';
-import { random } from '../shared/random';
 import { PROVISION_HEADERS } from './hooks';
 
 /** alice・bob は利用者。admin は掲示板の管理者（サーバの設定を変えられる）。演習は、先頭の利用者の画面から始まる */

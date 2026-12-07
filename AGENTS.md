@@ -93,7 +93,7 @@
 | 文を句点で区切る | `platform/contract`（`splitSentences`） |
 | 教材アプリの JSON 応答・断られた応答の理由 | `apps/shared/http.ts`（`json`・`errorText`） |
 | 教材アプリが、データベースの行や応答の本文の形を確かめる | `apps/shared/checked.ts`（`checked`。スキーマは `zod/mini` を `import * as zod` で読む） |
-| seed から決まる乱数 | `apps/shared/random.ts`（`random`） |
+| seed から決まる乱数 | `platform/contract`（`random`） |
 | 契約の型と検証 | `platform/contract`（`index.ts` から import する） |
 | テスト用の記録・パック・アプリ・実行環境 | `tests/support/`（`makeAttempt`・`testPack`・`testApp`・`EngineRuntime`・`requestOnly`・`forNode`） |
 | 課題パックの開発用の検証データ | `tests/support/verification-data.ts`（`PackVerificationData`）。各パックの `__tests__/verification.ts` に書き、`tests/support/catalog.ts` で登録する |

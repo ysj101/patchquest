@@ -1,7 +1,6 @@
 // 架空の初期データ。seed から、お知らせの番号と並びを決める（spec §5.4）。利用者は、はじめは全員サインインしていない
-import type { JsonPrimitive } from '../../platform/contract';
+import { random, type JsonPrimitive } from '../../platform/contract';
 import type { FixtureGenerator } from '../../runtimes/browser/app-module';
-import { random } from '../shared/random';
 
 export const USERS = ['bob', 'alice'] as const;
 

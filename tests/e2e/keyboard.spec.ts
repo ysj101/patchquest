@@ -57,8 +57,12 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await tabTo(page, '振り返りへ進む');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: '振り返り', exact: true })).toBeFocused();
-  await tabTo(page, page.getByRole('radio', { name: '取得時に所有者を照合する', exact: true }));
+  // 選択肢の並びは演習ごとに変わる。Tab では最初の選択肢に入り、矢印で正解まで移る
+  const answer = page.getByRole('radio', { name: '取得時に所有者を照合する', exact: true });
+  await tabTo(page, page.locator('.transfer .choice input').first());
   await page.keyboard.press('Space');
+  for (let moved = 0; moved < 5 && !(await answer.isChecked()); moved++) await page.keyboard.press('ArrowDown');
+  await expect(answer).toBeChecked();
   await tabTo(page, '答える');
   await page.keyboard.press('Enter');
   for (const seal of ['再現：達成', '防御：達成', '理解：達成']) await expect(ticketSeals(page)).toContainText(seal);

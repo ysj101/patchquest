@@ -2,7 +2,7 @@
 // 本物の adduser・addgroup での動きは linux-app.machine.test.ts が確かめる
 import { describe, expect, it } from 'vitest';
 import { accountCommands, type AccountRow, type MembershipRow } from '../../apps/shell/linux/accounts';
-import { random } from '../../apps/shared/random';
+import { random } from '../../platform/contract';
 
 const GROUPS = ['operators', 'admin', 'deploy', 'wheel'];
 
