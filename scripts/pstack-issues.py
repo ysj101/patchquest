@@ -97,12 +97,14 @@ def ready_by_owner(number):
 def existing_pulls(number, own_branch=None):
     found = json.loads(run(
         "gh", "pr", "list", "--repo", REPO, "--state", "open",
-        "--search", f'"#{number}" in:title,body', "--json", "number,title,body,headRefName,isCrossRepository",
+        "--search", f'"{number}" in:title,body', "--limit", "100",
+        "--json", "number,title,body,headRefName,isCrossRepository",
     ))
-    reference = re.compile(rf"(?<!\w)#{number}\b")
+    local_reference = rf"(?:{re.escape(REPO)}#|https://github\.com/{re.escape(REPO)}/issues/){number}\b"
+    reference = re.compile(rf"(?:{local_reference}|(?<![\w/])#{number}\b)", re.IGNORECASE)
     closing = re.compile(
         rf"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+"
-        rf"(?:#|{re.escape(REPO)}#|https://github\.com/{re.escape(REPO)}/issues/){number}\b",
+        rf"(?:{local_reference}|#{number}\b)",
         re.IGNORECASE,
     )
     return [
