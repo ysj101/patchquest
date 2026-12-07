@@ -57,6 +57,30 @@ class IssueGateTest(unittest.TestCase):
         with self.assertRaises(STOP):
             ELIGIBILITY(dict(self.issue, body=body + "\n隔離の変更も含む。"))
 
+    def test_確認先の課題IDは画面の修正依頼に含めない(self):
+        conditions = "\n## 完了条件\n説明がボタンに重ならない。\n"
+        for target_line, targets in (
+            ("", sorted(RUNNER["TARGETS"])),
+            ("対象: platform/styles.css\n", ["platform/styles.css"]),
+        ):
+            with self.subTest(target_line=target_line):
+                body = target_line + "確認した課題: csp, sql-where\n" + conditions
+                self.assertEqual(ELIGIBILITY(dict(self.issue, body=body)), targets)
+                self.assertEqual(RUNNER["request_body"](body), target_line + conditions)
+
+    def test_確認先に課題ID以外があるか依頼本文が対象外なら止める(self):
+        conditions = "\n## 完了条件\n説明がボタンに重ならない。\n"
+        body = "確認した課題: csp\n" + conditions
+        for issue in (
+            dict(self.issue, body="確認した課題: csp, 描画の修正\n" + conditions),
+            dict(self.issue, body="確認した課題: \n" + conditions),
+            dict(self.issue, body=body + "アクセス制御も変更する。"),
+            dict(self.issue, title="アクセス制御の変更", body=body),
+            dict(self.issue, body=conditions + "確認した課題: csp\n"),
+        ):
+            with self.subTest(issue=issue), self.assertRaises(STOP):
+                ELIGIBILITY(issue)
+
     def test_進行中のPRは正しいIssue番号で照合する(self):
         existing = RUNNER["existing_pulls"]
         pulls = ('[{"number":347,"title":"画面の修正 (#285)","body":"","headRefName":"work","isCrossRepository":false},'

@@ -32,6 +32,8 @@ REQUIRED_JOBS = {"品質ゲート・ビルド", "配布物の確認（Chrome）"
 SCRIPT = Path(__file__).resolve().with_name("pstack-codex.sh")
 MAX_PATCH_BYTES = 16384
 MAX_TARGETS = 5
+MISSION_REFERENCE = "確認した課題:"
+MISSION_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MANUAL_SCOPE = re.compile(
     r"攻撃|脆弱|侵入|隔離|アクセス制御|ペイロード|exploit|payload|postmessage|xxe|redos|\bcsp\b",
     re.IGNORECASE,
@@ -56,12 +58,27 @@ def github(*args):
     return json.loads(run("gh", "api", *args))
 
 
+def request_body(body):
+    first, newline, rest = body.partition("\n")
+    target_line = ""
+    if first.startswith("対象: "):
+        target_line = first + newline
+        first, _, rest = rest.partition("\n")
+    if not first.startswith(MISSION_REFERENCE):
+        return body
+
+    identifiers = first.removeprefix(MISSION_REFERENCE).split(",")
+    if any(not MISSION_ID.fullmatch(identifier.strip()) for identifier in identifiers):
+        raise Stop("「確認した課題」には課題 ID だけを半角コンマで区切って書いてください。")
+    return target_line + rest
+
+
 def eligibility(issue):
     if (
         issue["state"] != "open" or issue["user"]["login"] != OWNER or held(issue)
     ):
         return None
-    body = issue.get("body") or ""
+    body = request_body(issue.get("body") or "")
     if MANUAL_SCOPE.search(issue["title"] + "\n" + body):
         raise Stop("教材や安全性の判断を含むため、通常の不具合修正としては扱えません。")
     if not body.replace("\r\n", "\n").partition("## 完了条件\n")[2].strip():
@@ -206,8 +223,9 @@ def build(directory, job, cache):
     branch = job["branch"]
     targets = job["targets"]
     request = directory / "request.md"
+    title, body = job["input"]
     request.write_text(
-        f"# {job['input'][0]}\n\n{job['input'][1]}\n\n"
+        f"# {title}\n\n{request_body(body)}\n\n"
         f"変更できるのは {', '.join(targets)} だけです。対象は通常の画面表示、操作、起動と表示の不具合です。"
         "攻撃の開発・再現、隔離やアクセス制御の変更、教材の問題や解き方の変更、外部システムを対象とする操作は扱いません。"
         "該当するときや受入条件を特定できないときは変更せず停止理由を返してください。"
