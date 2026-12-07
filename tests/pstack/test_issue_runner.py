@@ -8,6 +8,7 @@ RUNNER = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/pstac
 ELIGIBILITY = RUNNER["eligibility"]
 UNCHANGED_ISSUE = RUNNER["unchanged_issue"]
 SUCCESSFUL_CI = RUNNER["successful_ci"]
+MERGE = RUNNER["merge"]
 STOP = RUNNER["Stop"]
 
 
@@ -74,3 +75,21 @@ class CiGateTest(unittest.TestCase):
             run["conclusion"] = "failure"
             with self.assertRaises(STOP):
                 SUCCESSFUL_CI(job, 12)
+
+    def test_mainが進んだ下書きPRは変更しない(self):
+        repo = RUNNER["REPO"]
+        job = {"pull": 12, "head": "reviewed", "base": "reviewed-base", "branch": "work"}
+        pr = {"state": "open", "merged": False, "draft": True,
+              "head": {"sha": "reviewed", "repo": {"full_name": repo}, "ref": "work"},
+              "base": {"repo": {"full_name": repo}, "ref": "main"}}
+        commands = []
+        stubs = {
+            "save": lambda *_: None,
+            "unchanged_issue": lambda *_: True,
+            "successful_ci": lambda *_: True,
+            "github": lambda url: pr if "/pulls/" in url else {"commit": {"sha": "new-base"}},
+            "run": lambda *args: commands.append(args),
+        }
+        with patch.dict(MERGE.__globals__, stubs), self.assertRaises(STOP):
+            MERGE(None, job, 10)
+        self.assertEqual(commands, [])

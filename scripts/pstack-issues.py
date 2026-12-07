@@ -224,6 +224,11 @@ def successful_ci(job, pull):
     return REQUIRED_JOBS <= {job["name"] for job in jobs["jobs"] if job["conclusion"] == "success"}
 
 
+def ensure_base(job):
+    if github(f"repos/{REPO}/branches/main")["commit"]["sha"] != job["base"]:
+        raise Stop("マージ先が進んだため、新しい基準でのレビューが必要です。")
+
+
 def merge(directory, job, after):
     pull = job.get("pull")
     if not pull:
@@ -251,11 +256,11 @@ def merge(directory, job, after):
             raise Stop("制限時間内に対象コミットの必須検査を確認できませんでした。")
         return
     if pr["draft"]:
+        ensure_base(job)
         run("gh", "pr", "ready", str(pull), "--repo", REPO)
     if not unchanged_issue(job, after):
         return
-    if github(f"repos/{REPO}/branches/main")["commit"]["sha"] != job["base"]:
-        raise Stop("マージ先が進んだため、新しい基準でのレビューが必要です。")
+    ensure_base(job)
     run("gh", "pr", "merge", str(pull), "--repo", REPO, "--squash", "--match-head-commit", job["head"])
     merged = github(f"repos/{REPO}/pulls/{pull}")
     if not merged["merged"]:
