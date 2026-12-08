@@ -45,6 +45,8 @@ test('IDOR の導入から調査・再現・対策・理解確認まで五段階
   await expect(ticketSeals(page)).toContainText('防御：達成');
   await count(page, 4);
   await openExercisePhase(page, '振り返り');
+  await expect(ticketSeals(page)).toBeVisible();
+  await expect(ticketSeals(page)).toContainText('防御：達成');
   await page.getByRole('radio', { name: /^請求書を取り出す処理が/ }).check();
   await page.getByRole('radio', { name: /^編集する処理で、ログイン中/ }).check();
   await page.getByRole('button', { name: '答える' }).click();
@@ -62,6 +64,9 @@ test('到達記録は再開・再読み込み・別環境への取り込みで�
   const before = await stages(page).allTextContents();
   await backToList(page).click();
   await openMission(page, 'idor', { resume: true });
+  await expect(ticketSeals(page)).toBeVisible();
+  await expect(ticketSeals(page).getByText('再', { exact: true })).toBeVisible();
+  await expect(ticketSeals(page)).toContainText('防御：記録あり（もう一度テストすると確定）');
   await count(page, 2);
   await expect(stages(page)).toHaveText(before);
   await expect(stages(page).locator('.stage-arrived')).toHaveCount(0);

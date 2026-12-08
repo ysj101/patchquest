@@ -2,7 +2,7 @@ import { openExercisePhase } from './exercise-phase';
 import { showObservation } from './observation-history';
 // 学習UI：演習画面と調査パネル（Issue #12）
 import type { Page } from '@playwright/test';
-import { expect, openRawRequest, preview, startMission, test, openHome } from './fixtures';
+import { expect, openRawRequest, preview, startMission, test, ticketSeals, openHome } from './fixtures';
 import { showAdvancedMissions } from './mission-settings';
 import { checked } from '../../apps/shared/checked';
 import { NotesBody } from '../support/test-app';
@@ -62,8 +62,7 @@ test('キーボードで利用者を切り替え、定型の操作で事故を�
   const entry = page.locator('.log-entry').filter({ hasText: `bob → GET /notes/${id}` });
   await expect(entry.locator('summary')).toContainText(`bob → GET /notes/${id}`);
   await expect(entry.locator('.status')).toHaveText(/200/);
-  await page.getByText('達成印', { exact: true }).press('Enter');
-  await expect(page.getByRole('list', { name: 'スタンプ' })).toContainText('再現：達成');
+  await expect(ticketSeals(page)).toContainText('再現：達成');
 });
 
 test('調査タブでは生の編集欄が畳まれ、上級者向けを開くと編集して送れ、開いている間だけ出るコピーも入る', async ({ page }) => {
