@@ -80,6 +80,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       callout: resultEffects.element,
     },
     say,
+    effects,
   );
   const onStaleBuild = updateNotifier(() => location.reload());
   const exercise = new BrowserRuntimeAdapter({

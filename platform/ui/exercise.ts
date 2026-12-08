@@ -3,6 +3,7 @@ import { sealStates, stageStates } from '../progress/stages';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { radioOption, seals, settingsButton } from './components';
 import { fill, h, renderGuard } from './dom';
+import type { EffectSettingsStore } from './effect-settings';
 import { InvestigationPanel, describersOf, type DescribingApp } from './investigation';
 import { AchievementToast } from './achievement-toast';
 import { requesterVoice } from './characters';
@@ -74,10 +75,12 @@ export class ExerciseView {
     /** 調査に続けて並べるタブと、調査タブの末尾に置く要素（ヒントなど） */
     extras: { repair: HTMLElement; debrief: HTMLElement; investigationFooter: HTMLElement; callout: HTMLElement },
     private readonly announce: (message: string) => void,
+    private readonly settings: EffectSettingsStore,
   ) {
     this.achievements = new AchievementToast(announce);
     this.stages = new StageProgress(announce);
     this.investigation = new InvestigationPanel({ send: actions.send }, extras.investigationFooter);
+    settings.onChange(() => this.investigation.updateEditorVisibility(settings.effectSettings().showRequestEditor));
     this.panels = new ExercisePanels({
       investigate: this.investigation.element,
       repair: extras.repair,
@@ -142,7 +145,7 @@ export class ExerciseView {
     );
     this.setBriefingVisible(showBriefing);
     this.showResumed(snapshot);
-    this.investigation.setup({ ...snapshot.pack.manifest, workedExample: story.workedExample }, snapshot.refs, describersOf(app));
+    this.investigation.setup({ ...snapshot.pack.manifest, workedExample: story.workedExample }, snapshot.refs, describersOf(app), this.settings.effectSettings().showRequestEditor);
     this.investigation.setViewer(actorLabel(viewer));
     this.panels.start(snapshot, showBriefing);
   }

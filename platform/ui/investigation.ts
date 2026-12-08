@@ -8,6 +8,7 @@ import { fill, h } from './dom';
 import { eventNameOf } from './event-names';
 import { headingWithInfo, inlineInfo } from './info-popover';
 import { LogHistory } from './log-history';
+import { isRequestEditorVisible } from './request-editor-visibility';
 
 /** 操作履歴の上限（初期案 1000 件、spec §14） */
 const MAX_LOG_ENTRIES = 1000;
@@ -155,6 +156,7 @@ export class InvestigationPanel {
     h('div', { class: 'actions' }, h('button', { type: 'button', class: 'button button-primary', on: { click: () => void this.sendEditor() } }, 'このリクエストを送る')),
     this.editorMessage,
   );
+  private hasActions = false;
   private readonly actionList = h('div', { class: 'action-list' });
   /** 定型の操作の区画。操作も編集欄もない課題（教材アプリの画面だけで調べる課題）では出さない */
   private readonly actionSection = h('section', { class: 'tool-section', 'aria-labelledby': 'actions-title', 'data-anchor': 'actions' }, h('h3', { id: 'actions-title' }, '操作'), this.actionList);
@@ -187,18 +189,23 @@ export class InvestigationPanel {
   }
 
   /** 演習を始めたときに、仕組みの例・調べ方・操作の定義・fixture の値・アプリによる観測ログと調査タブの見せ方を受け取る */
-  setup({ workedExample: example, approach, actions }: { workedExample?: WorkedExample; approach?: ApproachDef; actions: ActionDef[] }, refs: Scope, describers: AppDescribers): void {
+  setup({ workedExample: example, approach, actions }: { workedExample?: WorkedExample; approach?: ApproachDef; actions: ActionDef[] }, refs: Scope, describers: AppDescribers, showRequestEditor: boolean): void {
     fill(this.example, example ? workedExample(example) : null);
-    this.showApproach(approach, actions.length > 0);
+    this.hasActions = actions.length > 0;
+    this.showApproach(approach, this.hasActions);
     this.refs = refs;
     this.describers = describers;
     fill(this.actionList, ...actions.map((a) => this.actionForm(a)));
-    this.editor.hidden = !describers.requestEditor;
-    // 決まった操作がない課題では、編集欄が送る手段のすべてなので、初めから開く
-    this.editor.open = actions.length === 0;
-    this.actionSection.hidden = actions.length === 0;
+    this.editor.open = !this.hasActions;
+    this.updateEditorVisibility(showRequestEditor);
+    this.actionSection.hidden = !this.hasActions;
     this.log.reset();
     this.count = 0;
+  }
+
+  updateEditorVisibility(showRequestEditor: boolean): void {
+    this.editor.hidden = !isRequestEditorVisible({ showRequestEditor, hasActions: this.hasActions, requestEditor: this.describers.requestEditor });
+    if (this.editor.hidden) this.editor.open = false;
   }
 
   private showApproach(approach: ApproachDef | undefined, hasActions: boolean): void {

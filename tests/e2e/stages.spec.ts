@@ -2,6 +2,7 @@ import { openExercisePhase } from './exercise-phase';
 // ステージの到達・取り消し・再開・別環境への復元を確かめる。
 import type { Page } from '@playwright/test';
 import { backToList, currentStage, expect, launchButton, openMission, openRawRequest, preview, reopenBriefing, startMission, test, ticketSeals, verifyWith, openHome } from './fixtures';
+import { showRequestEditor } from './mission-settings';
 
 const stages = (page: Page) => page.getByRole('list', { name: 'ステージ', exact: true });
 /** 済んだステージの数。数の見出しは出さないので、ステージの色（状態）で数える */
@@ -24,6 +25,7 @@ test('IDOR の導入から調査・再現・対策・理解確認まで五段階
   await count(page, 1);
   await expect(stages(page).locator('li').first()).toContainText('事件を確認済');
   await openExercisePhase(page, '調査');
+  await showRequestEditor(page);
   await openRawRequest(page);
   await page.locator('[data-anchor="request-editor"]').getByRole('button', { name: 'このリクエストを送る' }).click();
   await count(page, 2);

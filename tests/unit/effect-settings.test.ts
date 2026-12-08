@@ -2,17 +2,17 @@
 import { describe, expect, it } from 'vitest';
 import { EffectSettingsStore, onMissionFilterChange, readEffectSettings, type EffectSettings } from '../../platform/ui/effect-settings';
 
-const defaults: EffectSettings = { motion: 'system', sound: false, volume: 0.5, showBeta: false, showAdvanced: false };
-const chosen = { motion: 'off', sound: true, volume: 0.8, showBeta: true, showAdvanced: true } as const;
+const defaults: EffectSettings = { motion: 'system', sound: false, volume: 0.5, showBeta: false, showAdvanced: false, showRequestEditor: false };
+const chosen = { motion: 'off', sound: true, volume: 0.8, showBeta: true, showAdvanced: true, showRequestEditor: true } as const;
 
 describe('演出設定', () => {
-  it('未保存なら OS に従い、効果音はオフ、音量は半分にし、ベータ版の課題も応用の課題も表示しない', () => {
+  it('未保存なら OS に従い、効果音はオフ、音量は半分にし、ベータ版の課題も応用の課題も調査の編集欄も表示しない', () => {
     expect(readEffectSettings(null)).toEqual({ settings: defaults, reason: null });
   });
 
   it.each(['system', 'on', 'off'])('動きの指定 %s と音量の両端を読み取る', (motion) => {
     for (const volume of [0, 1]) {
-      const settings = { motion, sound: true, volume, showBeta: true, showAdvanced: true };
+      const settings = { motion, sound: true, volume, showBeta: true, showAdvanced: true, showRequestEditor: true };
       expect(readEffectSettings(JSON.stringify(settings))).toEqual({ settings, reason: null });
     }
   });
@@ -23,15 +23,23 @@ describe('演出設定', () => {
     '{"motion":"on","sound":true,"volume":1.1}',
     '{"motion":"on","sound":true,"volume":1e999}',
     '{"motion":"on","sound":true,"volume":0.5,"showBeta":"true"}',
-    '{"motion":"on","sound":true,"volume":0.5,"showAdvanced":"true"}'])('不正な保存値 %s は理由を付けて既定値に戻す', (raw) => {
+    '{"motion":"on","sound":true,"volume":0.5,"showAdvanced":"true"}',
+    '{"motion":"on","sound":true,"volume":0.5,"showRequestEditor":"true"}'])('不正な保存値 %s は理由を付けて既定値に戻す', (raw) => {
     const result = readEffectSettings(raw);
     expect(result.settings).toEqual(defaults);
     expect(result.reason, '既定値に戻した理由').toBeTruthy();
   });
 
   it('課題の表示の項目がない保存値（項目を足す前の保存）は、ほかの設定を残して、表示しないとして読む', () => {
-    expect(readEffectSettings('{"motion":"off","sound":true,"volume":0.8}')).toEqual({ settings: { ...chosen, showBeta: false, showAdvanced: false }, reason: null });
-    expect(readEffectSettings('{"motion":"off","sound":true,"volume":0.8,"showBeta":true}')).toEqual({ settings: { ...chosen, showAdvanced: false }, reason: null });
+    expect(readEffectSettings('{"motion":"off","sound":true,"volume":0.8}')).toEqual({ settings: { ...chosen, showBeta: false, showAdvanced: false, showRequestEditor: false }, reason: null });
+    expect(readEffectSettings('{"motion":"off","sound":true,"volume":0.8,"showBeta":true}')).toEqual({ settings: { ...chosen, showAdvanced: false, showRequestEditor: false }, reason: null });
+  });
+
+  it('調査の編集欄の項目がない保存値は、ほかの設定を残して編集欄を表示しない', () => {
+    expect(readEffectSettings('{"motion":"off","sound":true,"volume":0.8,"showBeta":true,"showAdvanced":true}')).toEqual({
+      settings: { ...chosen, showRequestEditor: false },
+      reason: null,
+    });
   });
 
   it.each(['showBeta', 'showAdvanced'] as const)('課題の表示 %s の切り替えは、表示が変わったときだけ伝え、演出だけの変更では伝えない', (key) => {
@@ -40,6 +48,8 @@ describe('演出設定', () => {
     const unsubscribe = onMissionFilterChange(store, () => { calls += 1; });
     store.update({ ...defaults, sound: true });
     expect(calls, '演出だけの変更').toBe(0);
+    store.update({ ...defaults, showRequestEditor: true });
+    expect(calls, '調査の編集欄だけの変更').toBe(0);
     store.update({ ...defaults, [key]: true });
     store.update({ ...defaults, [key]: true, volume: 1 });
     expect(calls, '有効にした').toBe(1);
