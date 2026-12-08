@@ -24,8 +24,16 @@ test('正常系を壊す対策は、検証結果に理由と期待・実測が�
 
 test('再現・正しい対策・理解確認をそろえると解決になり、対策を変えると防御は再検証待ちになる', async ({ page }) => {
   await openExercisePhase(page, '調査');
+  const previewBar = page.locator('.preview-bar');
+  const reload = previewBar.getByRole('button', { name: '最初の画面を開き直す', exact: true, includeHidden: true });
+  await expect(reload).toHaveCount(0);
+  await previewBar.getByRole('radio', { name: /^bob/ }).check();
+  await expect(preview(page).getByRole('heading', { name: 'ノート（bob）' })).toBeVisible();
+  await previewBar.getByRole('radio', { name: /^alice/ }).check();
+  await expect(preview(page).getByRole('heading', { name: 'ノート（alice）' })).toBeVisible();
   await reproduceNoteLeak(page);
   await verifyWith(page, '所有者を照合する');
+  await expect(reload).toHaveCount(0);
   await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
   await expect(seals(page)).toContainText('防御：達成');
   const history = verifyResults(page).locator('.security-history');
@@ -33,6 +41,7 @@ test('再現・正しい対策・理解確認をそろえると解決になり�
   await expect(history.locator('summary')).toHaveText('改善履歴');
 
   await openExercisePhase(page, '振り返り');
+  await expect(reload).toHaveCount(0);
   await expect(page.getByRole('region', { name: '振り返り' })).toContainText('所有者を照合していない');
   // 原因と効く理由は開いたままにし、覚えておくことは畳んでおく
   const debrief = page.getByRole('region', { name: '振り返り' });
@@ -124,12 +133,12 @@ test('最初の状態に戻すと対策とデータが戻り、課題一覧か�
   await editor.getByLabel('パス').fill('/notes');
   await editor.getByLabel('本文（JSON）').fill('{"body":"あとで消えるノート"}');
   await editor.getByRole('button', { name: 'このリクエストを送る' }).click();
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await expect(preview(page).getByText('あとで消えるノート')).toBeVisible();
   await verifyWith(page, '所有者を照合する');
   await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
 
   await resetToInitial(page);
+  await expect(page.getByRole('status').filter({ hasText: '最初の状態に戻しました' })).toBeAttached();
   await expect(page.getByText('対策は使っていません（セキュリティホールが残った状態）')).toBeVisible();
   await expect(preview(page).getByRole('heading', { name: 'ノート（alice）' })).toBeVisible();
   await expect(preview(page).getByText('あとで消えるノート')).toHaveCount(0);

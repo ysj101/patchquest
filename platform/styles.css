@@ -270,7 +270,7 @@ main > section > * + * { margin-top: 16px; }
 .repair-goals dt { font-weight: 700; color: var(--muted); }
 .repair-goals dd { margin: 0 12px 0 0; }
 .app-pane { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.preview-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.preview-bar { padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .preview-slot { padding: 10px; }
 .preview-slot iframe { display: block; width: 100%; height: clamp(440px, 56vh, 620px); border: 0; border-radius: 6px; background: #fff; }
 .log-section { border-top: 1px solid var(--line); padding: 12px; display: grid; gap: 6px; }

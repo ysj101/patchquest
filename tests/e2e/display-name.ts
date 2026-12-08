@@ -3,9 +3,8 @@ import { showObservation } from './observation-history';
 import type { Locator, Page } from '@playwright/test';
 import { expect, preview } from './fixtures';
 
-/** メモ帳の「表示名」の画面を開き直して、表示名を送る */
+/** メモ帳の「表示名」の画面を開いて、表示名を送る */
 export async function changeDisplayName(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   const app = preview(page);
   await app.getByRole('button', { name: '表示名', exact: true }).click();
   await app.getByLabel('新しい表示名').fill(name);

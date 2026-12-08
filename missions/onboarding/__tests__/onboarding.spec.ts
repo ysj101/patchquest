@@ -100,7 +100,6 @@ test('「入力欄で 41 文字目を打てなくする」を適用すると、�
 
   await openExercisePhase(page, '対策');
   await page.getByRole('radio', { name: /入力欄で 41 文字目を打てなくする/ }).check();
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await frame.getByRole('button', { name: '＋ 新しいメモ' }).click();
   await expect(frame.getByLabel('タイトル')).toHaveAttribute('maxlength', '40');
 });

@@ -38,9 +38,8 @@ async function openStampScreen(app: FrameLocator): Promise<void> {
   await expect(ad(app).getByRole('button', { name: '応募する' })).toBeVisible();
 }
 
-/** 対策を選んで検証したあと、教材アプリを開き直して「スタンプを送る」画面へ戻る */
+/** 対策を選んで検証したあと、教材アプリ内の移動で「スタンプを送る」画面へ戻る */
 async function reopenStampScreen(page: Page): Promise<FrameLocator> {
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   const app = preview(page);
   await openStampScreen(app);
   return app;

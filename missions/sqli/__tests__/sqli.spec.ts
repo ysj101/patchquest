@@ -21,9 +21,8 @@ async function search(page: Page, term: string): Promise<void> {
   await app.getByRole('button', { name: '検索する' }).click();
 }
 
-/** 画面を開き直し、所有者の条件を広げる検索語で、3 人分の非公開メモが出ることを確かめる */
+/** 所有者の条件を広げる検索語で、3 人分の非公開メモが出ることを確かめる */
 async function leakedPrivates(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await search(page, OR_TITLE);
   await expect(preview(page).getByRole('button', { name: '非公開のメモ', exact: true })).toHaveCount(3);
 }
@@ -55,7 +54,6 @@ test('登録済みの検索語で他人のメモが返り、値としてのバ�
   await verifyWith(page, '検索を止める');
   await expectSealMatchesVerdict(page);
   await expect(results(page)).toContainText('ふだんの使い方が壊れています', { timeout: 20_000 });
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await search(page, '週報');
   await expect(app.getByText('該当するメモはありません。')).toBeVisible();
 
@@ -64,7 +62,6 @@ test('登録済みの検索語で他人のメモが返り、値としてのバ�
   await expect(results(page)).toContainText('防御できました', { timeout: 20_000 });
   await expectSealMatchesVerdict(page);
   await expect(seals(page)).toContainText('防御：達成');
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await search(page, '週報');
   await expect(app.getByRole('button', { name: /^週報/ })).toHaveCount(1);
   await search(page, "O'Reilly");

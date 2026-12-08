@@ -81,7 +81,6 @@ test('タグを含む文が、書いたとおりに出ず、文字として表�
   await expect(e2e.verifyResults(page)).toContainText('防御できました', { timeout: 30_000 });
   await e2e.expectSealMatchesVerdict(page);
   await expect(e2e.ticketSeals(page)).toContainText('防御：達成');
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await openSharedPage(6);
   await expect(app.getByText('会議室は<s>A棟</s>B棟に変わりました')).toBeVisible();
   await expect(app.getByText('明日の会議は<b>10時</b>からです')).toBeVisible();
