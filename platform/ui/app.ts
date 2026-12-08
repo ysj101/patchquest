@@ -60,7 +60,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   });
   const exerciseView = new ExerciseView(
     {
-      back: () => void showList(),
       openSettings,
       briefed: () => {
         orchestrator.markBriefed();
@@ -97,17 +96,18 @@ export async function startApp(root: HTMLElement): Promise<void> {
   });
 
   const address = new AddressBar((route) => void openRoute(route));
+  const returnToList = () => { if (screen !== 'list') void showList(); };
   fill(
     root,
     h('a', { href: '#main', class: 'skip-link' }, '本文へ移動'),
     h(
       'header',
       { class: 'site-header' },
-      // どの画面からでも課題一覧へ戻す。一覧のときは描き直さない。検証中も「課題一覧へ戻る」と同じ showList を使う
       h('button', {
         type: 'button', class: 'brand', 'aria-label': 'PatchQuest（課題一覧へ戻る）',
-        on: { click: () => { if (screen !== 'list') void showList(); } },
+        on: { click: returnToList },
       }, h('img', { class: 'brand-mark', src: './assets/brand/mark.svg', alt: '' }), 'PatchQuest'),
+      h('button', { type: 'button', class: 'button button-quiet', on: { click: returnToList } }, '課題'),
     ),
     effectWarning,
     main,

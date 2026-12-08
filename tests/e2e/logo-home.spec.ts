@@ -1,6 +1,6 @@
 // ヘッダーの PatchQuest ロゴから課題一覧へ戻る（#123）
 import type { Page } from '@playwright/test';
-import { enterAndReproduce, enterWorkbench, expect, openHome, openRecords, preflightHeading, tabTo, test } from './fixtures';
+import { backToList, enterAndReproduce, enterWorkbench, expect, openHome, openRecords, preflightHeading, tabTo, test } from './fixtures';
 
 const logo = (page: Page) => page.getByRole('button', { name: 'PatchQuest（課題一覧へ戻る）' });
 const missionHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'PatchQuest', exact: true });
@@ -82,6 +82,16 @@ test('課題一覧を表示しているときにロゴを押しても一覧を�
   await markList(page);
   await logo(page).click();
   await expect(logo(page)).toBeFocused();
+  await expectListKept(page);
+});
+
+test('課題一覧で「課題」をキーボードで押しても一覧を描き直さない', async ({ page }) => {
+  await openHome(page);
+  await markList(page);
+  await tabTo(page, backToList(page));
+  await page.keyboard.press('Enter');
+  await expect(backToList(page)).toBeFocused();
+  await expect(missionHeading(page)).toBeVisible();
   await expectListKept(page);
 });
 
