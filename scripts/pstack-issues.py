@@ -35,6 +35,7 @@ MAX_E2E_REPORT_BYTES = 16 * 1024 * 1024
 E2E_LOG_TAIL_LINES = 20
 FAILURE_EXCERPT_LINES = 200
 MAX_FIX_ROUNDS = 1
+MAX_REVIEW_ROUNDS = 1
 CI_TIMEOUT_MINUTES = 20
 
 
@@ -227,8 +228,27 @@ def staged_paths(checkout):
     return paths
 
 
+def committed_paths(checkout, base):
+    raw = git(checkout, "diff", "--raw", "--no-renames", "-z", base, raw=True)
+    fields = raw.split(b"\0")[:-1]
+    paths = []
+    for metadata, filename in zip(fields[::2], fields[1::2]):
+        old_mode, new_mode, *_ = metadata[1:].split()
+        path = os.fsdecode(filename)
+        if (old_mode, new_mode) not in {
+            (b"100644", b"100644"), (b"100755", b"100755"),
+            (b"000000", b"100644"), (b"100644", b"000000"), (b"100755", b"000000"),
+        }:
+            raise Stop(f"ファイルの種類またはモードが変わっています: {path!r}")
+        validate_path(checkout.resolve(), path)
+        paths.append(path)
+    return paths
+
+
 def validate_change(checkout, base):
-    if git(checkout, "rev-parse", "HEAD") != base:
+    head = git(checkout, "rev-parse", "HEAD")
+    parent = git(checkout, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
+    if head != base and parent != [base]:
         raise Stop("実装前のコミットから HEAD が変わっています。")
     status = git(
         checkout, "-c", "core.fileMode=true", "status", "--porcelain", "-z",
@@ -243,8 +263,9 @@ def validate_change(checkout, base):
             unstaged.append(path)
     if unstaged:
         git(checkout, "-c", "core.fileMode=true", "--literal-pathspecs", "add", "-A", "--", *unstaged)
-    paths = staged_paths(checkout)
-    patch = git(checkout, "diff", "--cached", "--binary", "HEAD", raw=True)
+    staged_paths(checkout)
+    paths = committed_paths(checkout, base)
+    patch = git(checkout, "diff", "--binary", base, raw=True)
     if not paths or not patch or len(patch) > MAX_PATCH_BYTES:
         raise Stop("差分が空か、差分の上限を超えています。")
     git(checkout, "diff", "--cached", "--check", "HEAD")
@@ -392,16 +413,47 @@ def build(directory, job, cache):
             )
             implementation, result = codex_events(directory, f"fix-{attempt + 1}", "implement", str(fix_request))
     kind = "docs" if all(path.endswith(".md") for path in paths) else "fix"
-    git(checkout, "commit", "-m", f"{kind}: Issue #{job['number']} の不具合を直す")
-    head = git(checkout, "rev-parse", "HEAD")
-    review_request = directory / "review-request.md"
-    review_request.write_text(request.read_text() + "\n## 実装担当が報告した確認結果\n" + result + e2e)
-    review, message = codex_events(directory, "review", "review-json", str(review_request), main, head)
-    verdict = json.loads(message)
-    if (
-        implementation == review or verdict.get("head") != head
-        or verdict.get("approved") is not True or not verdict.get("summary", "").strip()
-    ):
+    amend = False
+    for review_round in range(MAX_REVIEW_ROUNDS + 1):
+        git(checkout, "commit", *(["--amend"] if amend else []), "-m", f"{kind}: Issue #{job['number']} の不具合を直す")
+        head = git(checkout, "rev-parse", "HEAD")
+        review_request = directory / ("review-request.md" if review_round == 0 else f"review-request-{review_round + 1}.md")
+        review_request.write_text(request.read_text() + "\n## 実装担当が報告した確認結果\n" + result + e2e)
+        review, message = codex_events(directory, "review" if review_round == 0 else f"review-{review_round + 1}",
+                                       "review-json", str(review_request), main, head)
+        verdict = json.loads(message)
+        approved = (
+            implementation != review and verdict.get("head") == head
+            and verdict.get("approved") is True and bool(verdict.get("summary", "").strip())
+        )
+        if approved or review_round == MAX_REVIEW_ROUNDS:
+            break
+        fix_request = directory / f"review-fix-{review_round + 1}.md"
+        fix_request.write_text(
+            request.read_text() + "\n## 独立レビューの差し戻し\n\n"
+            "前回の実装は作業ツリーに残っています。独立レビューが次の理由で合格にしませんでした。"
+            "指摘が受入条件の検証不足なら、その受入条件を確かめる Playwright 検査を tests/e2e に追加または更新してください。"
+            "実装の不具合なら直してください。保護対象のパスは変更しないでください。\n\n"
+            + str(verdict.get("summary", "")) + "\n"
+        )
+        implementation, result = codex_events(directory, f"review-fix-{review_round + 1}", "implement", str(fix_request))
+        amend = True
+        for attempt in range(MAX_FIX_ROUNDS + 1):
+            validate_change(checkout, plan_head)
+            prune_suppressions(directory)
+            paths = validate_change(checkout, plan_head)
+            try:
+                local_check(directory)
+                e2e = local_e2e(directory)
+                break
+            except (Stop, subprocess.CalledProcessError) as error:
+                if attempt == MAX_FIX_ROUNDS:
+                    raise
+                again = directory / f"review-fix-{review_round + 1}-retry.md"
+                again.write_text(fix_request.read_text() + "\n## 直したあとに失敗した検査\n\n"
+                                 + failure_excerpt(directory, error))
+                implementation, result = codex_events(directory, f"review-fix-{review_round + 1}-retry", "implement", str(again))
+    if not approved:
         raise Stop("独立レビューの合格を確認できません。")
     job.update(phase="publish", base=main, head=head, implement=implementation, review=review,
                paths=paths, kind=kind)

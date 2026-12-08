@@ -59,6 +59,6 @@ python3 scripts/pstack-issues.py --state /path/to/private-state \
 
 状態の保存先は汎用の作業領域と分け、アクセスできる利用者を絞る。`--machine-cache` は既存の取得済みファイルを使う場合に指定する。常駐サービス用には、実行ファイル・状態や認証の保存先を macOS のユーザーサービスが読み取れる場所に置く。
 
-実装後、呼び出し元は `pnpm run lint:prune` で不要になった抑制を整理し、最終差分を検査してコミットする。`pnpm run check` のあとに `node scripts/build.mjs --test` と `pnpm exec playwright test --project chrome --project chrome-quiet --retries=2` を Codex のサンドボックス外で実行する。負荷で揺れる検査は再試行し、再試行で合格した件数は集計に残す。`pnpm run check` か E2E が失敗したら、失敗の抜粋を添えて実装担当の Codex に一度だけ直させ、検査をやり直す。2 回目も失敗したら停止する。コミットは検査が通ってから行う。出力は `e2e.log` に残し、失敗または時間切れなら停止する。成功したら、実行した検査ファイル、合否の集計、ログ末尾を独立レビューに渡す。演習用の機械を起動する `chrome-machine` はマージ後の CI で実行する。
+実装後、呼び出し元は `pnpm run lint:prune` で不要になった抑制を整理し、最終差分を検査してコミットする。`pnpm run check` のあとに `node scripts/build.mjs --test` と `pnpm exec playwright test --project chrome --project chrome-quiet --retries=2` を Codex のサンドボックス外で実行する。負荷で揺れる検査は再試行し、再試行で合格した件数は集計に残す。`pnpm run check` か E2E が失敗したら、失敗の抜粋を添えて実装担当の Codex に一度だけ直させ、検査をやり直す。2 回目も失敗したら停止する。コミットは検査が通ってから行う。独立レビューが合格にしなかったら、その指摘を添えて実装担当の Codex に一度だけ戻し、検査をやり直して同じコミットを `--amend` で置き換えてから、別のレビュー担当に再レビューさせる。ここでも合格しなければ停止する。出力は `e2e.log` に残し、失敗または時間切れなら停止する。成功したら、実行した検査ファイル、合否の集計、ログ末尾を独立レビューに渡す。演習用の機械を起動する `chrome-machine` はマージ後の CI で実行する。
 
 対応中の PR がある Issue、対象外の Issue、保留中の Issue は実装に渡さない。処理は一件ずつ行う。内容が変わった場合や、独立レビューまたは CI が合格しなかった場合はマージを止める。実装中に付いた保留のラベルは、外したときに同じ PR のマージ判定を再開する。実行結果と停止理由は状態の保存先に残る。マージするときはレビューを受けたコミットを GitHub に指定して squash マージする。

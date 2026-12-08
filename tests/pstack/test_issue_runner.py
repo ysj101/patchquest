@@ -337,6 +337,44 @@ class BuildChecksTest(unittest.TestCase):
         self.assertEqual(self.job["implement"], "fix")
 
 
+    def test_レビューが差し戻したら指摘を実装担当に一度だけ戻して再レビューする(self):
+        for second, phase in (('true', "publish"), ('false', None)):
+            with self.subTest(second=second):
+                self.codex.reset_mock()
+                self.codex.side_effect = [
+                    ("implementation", "実装済み"),
+                    ("review", '{"head":"commit","approved":false,"summary":"矢印の向きの検査がない"}'),
+                    ("review-fix", "検査を足した"),
+                    ("review-2", '{"head":"commit","approved":' + second + ',"summary":"確認済み"}'),
+                ]
+                self.checked_paths.side_effect = [["docs/spec.md"]] * 6
+                self.job.pop("phase", None)
+
+                def run(*args, **options):
+                    if args[:3] == ("pnpm", "exec", "playwright"):
+                        Path(options["env"]["PLAYWRIGHT_JSON_OUTPUT_FILE"]).write_text(json.dumps({
+                            "stats": {"expected": 1, "unexpected": 0, "flaky": 0, "skipped": 0},
+                            "suites": [{"specs": [{"file": "tests/e2e/screen.spec.ts", "tests": [
+                                {"projectName": "chrome", "results": [{"status": "passed"}]},
+                            ]}]}],
+                        }))
+
+                self.commands.side_effect = run
+                with patch.dict(RUNNER["build"].__globals__, self.stubs):
+                    if phase:
+                        RUNNER["build"](self.directory, self.job, None)
+                    else:
+                        with self.assertRaisesRegex(STOP, "独立レビュー"):
+                            RUNNER["build"](self.directory, self.job, None)
+                phases = [call.args[1] for call in self.codex.call_args_list]
+                self.assertEqual(phases, ["implement", "review", "review-fix-1", "review-2"])
+                self.assertIn("矢印の向きの検査がない", (self.directory / "review-fix-1.md").read_text())
+                commits = [call.args[1:] for call in self.git.call_args_list if call.args[1] == "commit"]
+                amended = [command for command in commits if "--amend" in command]
+                self.assertEqual(len(amended), 1 if second == "true" else 2)
+                self.assertEqual(self.job.get("phase"), phase)
+
+
 class CiGateTest(unittest.TestCase):
     def test_同じPRとコミットで必須ジョブが成功した場合だけ通す(self):
         run = {
