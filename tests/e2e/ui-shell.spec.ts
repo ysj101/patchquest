@@ -156,7 +156,9 @@ test('狭い画面では演習票が折り返し、達成印と操作が重な�
   await openMission(page, 'test-pack');
   const header = page.locator('.ticket');
   await expect(ticketSeals(page)).toBeInViewport({ ratio: 1 });
-  await expect(header.getByRole('button', { name: '課題一覧へ戻る' })).toBeInViewport({ ratio: 1 });
+  await expect(backToList(page)).toHaveText('課題');
+  await expect(backToList(page)).toBeInViewport({ ratio: 1 });
+  await expect(header.getByRole('button', { name: /課題一覧へ戻る/ })).toHaveCount(0);
   await expect(header.getByRole('button', { name: '設定' })).toBeInViewport({ ratio: 1 });
   const rows = await header.evaluate((ticket) => {
     const boxes = Array.from(ticket.children, (child) => child.getBoundingClientRect());
@@ -177,7 +179,7 @@ test('攻撃が成立しない課題は開始できず、理由と次の操作�
   await expect(page.locator('.check').filter({ hasText: 'セキュリティホールを入れると' }).locator('.status')).toHaveText(/不合格/);
   await page.getByRole('button', { name: 'もう一度試す' }).click();
   await expect(page.getByRole('alert')).toBeVisible({ timeout: 15_000 });
-  await backToList(page).click();
+  await page.locator('[data-anchor="preflight"]').getByRole('button', { name: '課題一覧へ戻る', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'PatchQuest', exact: true })).toBeVisible();
 });
 
@@ -192,7 +194,8 @@ test('進捗を保存し、続きから始め、書き出し・読み込み・�
   // 再開ができる課題では、最初から始める操作を畳む
   await card(page, 'test-pack').getByRole('button', { name: '始める', exact: true }).click();
   const ticket = await enterAndReproduce(page);
-  await backToList(page).click();
+  await backToList(page).focus();
+  await page.keyboard.press('Space');
   await expect(card(page, 'test-pack').getByRole('list', { name: 'スタンプ' })).toHaveCount(0);
   const inProgress = card(page, 'test-pack');
   await expect(inProgress.getByRole('button', { name: '続きから始める' })).toBeVisible();

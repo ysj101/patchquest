@@ -11,7 +11,6 @@ import { ExercisePanels } from './exercise-panels';
 
 export interface ExerciseActions {
   openSettings(): void;
-  back(): void;
   /** 導入を閉じたことを知らせる。到達済みの出来事はガイド側で無視する */
   briefed(): void;
   /** 信頼された演習ハーネスとして、表示する利用者を切り替える */
@@ -98,7 +97,6 @@ export class ExerciseView {
       h(
         'header',
         { class: 'ticket' },
-        h('button', { type: 'button', class: 'button button-quiet ticket-back', on: { click: actions.back } }, '課題一覧へ戻る'),
         h('div', { class: 'ticket-main' }, this.title),
         this.sealSlot,
         h('div', { class: 'ticket-actions' }, this.request, settingsButton(() => actions.openSettings())),

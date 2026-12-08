@@ -3,7 +3,7 @@ import { showObservation } from '../../../tests/e2e/observation-history';
 // 外のサイトへの移動を再現し、文字の並びだけを見る対策は不合格、URL として読む対策だけが合格することを確かめる。
 // ページは Service Worker が本物の HTTP 応答として配り、302 の Location に従って移動するのは Chrome
 import type { Page } from '@playwright/test';
-import { START_BUTTON, answerTransferCheck, expect, expectSealMatchesVerdict, openHome, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
+import { START_BUTTON, answerTransferCheck, backToList, expect, expectSealMatchesVerdict, openHome, preview, startMission, test, ticketSeals as seals, verifyResults as results, verifyWith } from '../../../tests/e2e/fixtures';
 import { showBetaMissions } from '../../../tests/e2e/mission-settings';
 import { clickInPages } from '../../../tests/e2e/pages-frame';
 
@@ -155,7 +155,7 @@ test('画面を隔離 iframe に描く課題と、ページを返す課題を行
   await start(page);
   await expect(topPage(page)).toBeVisible();
 
-  await page.getByRole('button', { name: /課題一覧へ戻る$/ }).first().click();
+  await backToList(page).click();
   await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '始める', exact: true }).click();
   await expect(page.locator('.exercise')).toBeVisible();
   await page.getByRole('button', { name: 'ミッション開始', exact: true }).click();

@@ -216,7 +216,7 @@
   },
   "platform/ui/exercise.ts": {
     "@typescript-eslint/unbound-method": {
-      "count": 2
+      "count": 1
     }
   },
   "platform/ui/guide.ts": {
