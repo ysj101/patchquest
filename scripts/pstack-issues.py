@@ -33,6 +33,8 @@ COMMAND_TIMEOUT_SECONDS = 600
 E2E_TIMEOUT_SECONDS = 1800
 MAX_E2E_REPORT_BYTES = 16 * 1024 * 1024
 E2E_LOG_TAIL_LINES = 20
+FAILURE_EXCERPT_LINES = 200
+MAX_FIX_ROUNDS = 1
 CI_TIMEOUT_MINUTES = 20
 
 
@@ -300,6 +302,17 @@ def e2e_summary(report_path, log_path):
     )
 
 
+def failure_excerpt(directory, error):
+    log = directory / ("check.log" if isinstance(error, subprocess.CalledProcessError) else "e2e.log")
+    try:
+        lines = [line for line in log.read_text(errors="replace").splitlines() if "[WebServer]" not in line]
+    except OSError:
+        return ""
+    start = next((index for index, line in enumerate(lines) if line.strip().startswith("1) ")), None)
+    picked = lines[start:start + FAILURE_EXCERPT_LINES] if start is not None else lines[-FAILURE_EXCERPT_LINES:]
+    return f"{log.name} の抜粋\n\n" + "".join(f"    {line}\n" for line in picked)
+
+
 def local_e2e(directory):
     checkout = directory / "checkout"
     log = directory / "e2e.log"
@@ -357,14 +370,30 @@ def build(directory, job, cache):
     plan_head = git(checkout, "rev-parse", "HEAD")
     prepare_checkout(directory, cache)
     implementation, result = codex_events(directory, "implement", "implement", str(request))
-    validate_change(checkout, plan_head)
-    prune_suppressions(directory)
-    paths = validate_change(checkout, plan_head)
+    for attempt in range(MAX_FIX_ROUNDS + 1):
+        validate_change(checkout, plan_head)
+        prune_suppressions(directory)
+        paths = validate_change(checkout, plan_head)
+        try:
+            local_check(directory)
+            e2e = local_e2e(directory)
+            break
+        except (Stop, subprocess.CalledProcessError) as error:
+            if attempt == MAX_FIX_ROUNDS:
+                raise
+            fix_request = directory / f"fix-request-{attempt + 1}.md"
+            fix_request.write_text(
+                request.read_text() + "\n## 前回の実装で失敗した検査\n\n"
+                "前回の実装は作業ツリーに残っています。下の失敗を読み、完了条件を保ったまま実装か検査を直してください。"
+                "既存の検査が意図した仕様変更と食い違うなら、その検査を新しい仕様に合わせて更新してください。"
+                "負荷で揺れるだけの検査なら、その根拠を報告してください。\n\n"
+                f"停止理由: {error if isinstance(error, Stop) else 'pnpm run check が失敗しました。'}\n\n"
+                + failure_excerpt(directory, error)
+            )
+            implementation, result = codex_events(directory, f"fix-{attempt + 1}", "implement", str(fix_request))
     kind = "docs" if all(path.endswith(".md") for path in paths) else "fix"
     git(checkout, "commit", "-m", f"{kind}: Issue #{job['number']} の不具合を直す")
     head = git(checkout, "rev-parse", "HEAD")
-    local_check(directory)
-    e2e = local_e2e(directory)
     review_request = directory / "review-request.md"
     review_request.write_text(request.read_text() + "\n## 実装担当が報告した確認結果\n" + result + e2e)
     review, message = codex_events(directory, "review", "review-json", str(review_request), main, head)

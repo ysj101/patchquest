@@ -286,8 +286,8 @@ class BuildChecksTest(unittest.TestCase):
         ):
             with self.subTest(failure=failure):
                 self.codex.reset_mock()
-                self.codex.side_effect = [("implementation", "実装済み")]
-                self.checked_paths.side_effect = [["docs/spec.md"], ["docs/spec.md"]]
+                self.codex.side_effect = [("implementation", "実装済み"), ("fix", "直した")]
+                self.checked_paths.side_effect = [["docs/spec.md"]] * 4
 
                 def run(*args, **options):
                     if args[:3] == ("pnpm", "exec", "playwright"):
@@ -297,10 +297,44 @@ class BuildChecksTest(unittest.TestCase):
                 self.commands.side_effect = run
                 with patch.dict(RUNNER["build"].__globals__, self.stubs), self.assertRaisesRegex(STOP, reason):
                     RUNNER["build"](self.directory, self.job, None)
-                self.assertEqual(self.codex.call_count, 1)
+                self.assertEqual(self.codex.call_count, 2)
+                fix = self.codex.call_args.args
+                self.assertEqual(fix[1:3], ("fix-1", "implement"))
+                self.assertIn("Playwright の診断", Path(fix[3]).read_text())
                 self.assertIn("Playwright の診断", (self.directory / "e2e.log").read_text())
                 self.assertFalse((self.directory / "review-request.md").exists())
                 self.assertNotIn("phase", self.job)
+
+    def test_検査が失敗したら一度だけ実装担当に直させてからレビューに進む(self):
+        self.codex.side_effect = [
+            ("implementation", "実装済み"), ("fix", "検査を直した"),
+            ("review", '{"head":"commit","approved":true,"summary":"確認済み"}'),
+        ]
+        self.checked_paths.side_effect = [["docs/spec.md"]] * 4
+        checks = iter([subprocess.CalledProcessError(1, "pnpm"), None])
+
+        def run(*args, **options):
+            if args[:3] == ("pnpm", "run", "check"):
+                options["output"].write("check の診断\n")
+                failure = next(checks)
+                if failure:
+                    raise failure
+            if args[:3] == ("pnpm", "exec", "playwright"):
+                Path(options["env"]["PLAYWRIGHT_JSON_OUTPUT_FILE"]).write_text(json.dumps({
+                    "stats": {"expected": 1, "unexpected": 0, "flaky": 0, "skipped": 0},
+                    "suites": [{"specs": [{"file": "tests/e2e/screen.spec.ts", "tests": [
+                        {"projectName": "chrome", "results": [{"status": "passed"}]},
+                    ]}]}],
+                }))
+
+        self.commands.side_effect = run
+        with patch.dict(RUNNER["build"].__globals__, self.stubs):
+            RUNNER["build"](self.directory, self.job, None)
+        phases = [call.args[1] for call in self.codex.call_args_list]
+        self.assertEqual(phases, ["implement", "fix-1", "review"])
+        self.assertIn("check の診断", (self.directory / "fix-request-1.md").read_text())
+        self.assertEqual(self.job["phase"], "publish")
+        self.assertEqual(self.job["implement"], "fix")
 
 
 class CiGateTest(unittest.TestCase):
