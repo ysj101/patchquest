@@ -1,6 +1,7 @@
 // 練習の全5項目で、操作ガイドと案内先が画面サイズやスクロールに隠れないことを確かめる。
 import type { Page } from '@playwright/test';
 import { expectGuide } from '../support/guide-visibility.mjs';
+import { openExercisePhase } from './exercise-phase';
 import { expect, launchButton, openHome, test, ticketSeals } from './fixtures';
 
 /** 案内文を読み、案内先を表示しても同じ文が読めることを確かめる。 */
@@ -34,6 +35,16 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 1024, height: 600
     await page.getByRole('button', { name: '攻撃とふだんの使い方をテストする' }).click();
     await expect(ticketSeals(page)).toContainText('防御：達成', { timeout: 20_000 });
 
+    await expectGuide(page, 'ふりかえろう');
+    await openExercisePhase(page, '調査');
+    await expectGuide(page, 'ふりかえろう');
+    const repairArrow = page.getByRole('button', { name: '対策へ進む', exact: true });
+    await expect(repairArrow).toBeVisible();
+    await expect(repairArrow).toHaveAttribute('data-guide-target', '');
+    await repairArrow.click();
+    const debriefArrow = page.getByRole('button', { name: '振り返りへ進む', exact: true });
+    await expect(debriefArrow).toBeVisible();
+    await expect(debriefArrow).toHaveAttribute('data-guide-target', '');
     await readGuide(page, 'ふりかえろう', 'debrief');
     await page.getByRole('radio', { name: 'コメントを保存するときに文字数を確かめる' }).check();
     await page.getByRole('button', { name: '答える' }).click();

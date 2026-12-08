@@ -255,8 +255,10 @@ main > section > * + * { margin-top: 16px; }
   display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
   background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 12px;
 }
-.ticket-main { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; flex: 1 1 280px; min-width: 0; }
-.ticket h1 { font-size: 1.1rem; }
+.ticket-main { display: flex; gap: 12px; align-items: center; flex: 1 1 280px; min-width: 0; }
+.ticket h1 { font-size: 1.1rem; min-width: 0; overflow-wrap: anywhere; }
+.work-navigation { display: flex; flex: none; gap: 8px; }
+.work-navigation .button { min-width: 40px; padding-inline: 8px; }
 .ticket-seals .seals { flex-wrap: wrap; }
 .ticket-actions { display: flex; align-items: center; gap: 8px; }
 .desk-status { margin-top: auto; padding: 24px 12px 8px; font-size: 0.72rem; color: var(--muted); text-align: center; }
@@ -318,7 +320,6 @@ h1[tabindex='-1']:focus, h3[tabindex='-1']:focus { outline: none; }
 }
 .work-phase { padding: 16px; display: grid; gap: 16px; align-content: start; }
 .work-heading { font-size: 1.1rem; margin: 0; }
-.work-phase-actions { justify-content: space-between; }
 .tool-section { display: grid; gap: 8px; }
 .tool-section h3 { font-size: 0.95rem; }
 .worked-example { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }

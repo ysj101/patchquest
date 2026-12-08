@@ -40,7 +40,11 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
   // 「場所を表示」は、案内先の作業を開いてフォーカスを移す
   await expectStep(page, '2 / 5', 'なおし方を選ぼう');
   await expect(guide(page)).toContainText('保存できてしまいました');
-  await expect(target(page)).toHaveText('対策へ進む');
+  const ticket = page.locator('.ticket');
+  const repairArrow = ticket.getByRole('button', { name: '対策へ進む' });
+  await expect(repairArrow).toHaveAttribute('data-guide-target', '');
+  await repairArrow.scrollIntoViewIfNeeded();
+  await expectTargetMarkDrawn(page);
   await guide(page).getByRole('button', { name: '場所を表示' }).click();
   await expect(page.getByRole('region', { name: '対策', exact: true })).toBeVisible();
   await expect(page.locator('[data-anchor="defense-panel"]')).toBeFocused();
@@ -56,7 +60,10 @@ test('「まずは練習」から、操作ガイドに沿って最後まで進�
 
   await expectStep(page, '4 / 5', 'ふりかえろう');
   await expect(guide(page)).toContainText('合格！ 攻撃を防げました');
-  await openExercisePhase(page, '振り返り');
+  await expect(ticket.getByRole('button', { name: '振り返りへ進む' })).toHaveAttribute('data-guide-target', '');
+  await guide(page).getByRole('button', { name: '場所を表示' }).click();
+  await expect(page.getByRole('region', { name: '振り返り', exact: true })).toBeVisible();
+  await expect(page.locator('[data-anchor="debrief"]')).toBeFocused();
   await page.getByRole('radio', { name: 'コメントを保存するときに文字数を確かめる' }).check();
   await page.getByRole('button', { name: '答える' }).click();
   await expect(seals(page)).toContainText('理解：達成');
