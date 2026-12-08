@@ -1,4 +1,5 @@
 import { openExercisePhase, resetToInitial } from './exercise-phase';
+import { showRequestEditor } from './mission-settings';
 import { showObservation } from './observation-history';
 // 擬似シェル（ターミナル）と、操作で直す課題の学習UI。端末で調べて再現し、visudo で設定を書き換えた操作が記録され、検証の前に再生されることを確かめる
 import type { Page } from '@playwright/test';
@@ -13,6 +14,14 @@ const commentOut = (page: Page, ...lines: number[]) => commentOutWithVisudo(page
 test.beforeEach(async ({ page }) => {
   await startMission(page, 'shell-test-pack');
   await expect(commandInput(page)).toBeVisible();
+});
+
+test('編集欄の表示設定を有効にしても端末の課題では編集欄が出ない', async ({ page }) => {
+  await showRequestEditor(page);
+  await openExercisePhase(page, '調査');
+  const investigation = page.getByRole('region', { name: '調査' });
+  await expect(investigation).toBeVisible();
+  await expect(investigation.locator('[data-anchor="request-editor"]')).toBeHidden();
 });
 
 test('端末でコマンドを実行でき、未実装のコマンドや対応していない書き方は理由を示して断る', async ({ page }) => {

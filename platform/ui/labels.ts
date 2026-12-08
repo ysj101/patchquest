@@ -100,3 +100,5 @@ export const ADVANCED_NOTE = '応用は、SQL や Linux などの知識が要る
 export const BETA_LABEL = 'ベータ版';
 /** ベータ版が何かの説明。設定の切り替えに添える */
 export const BETA_NOTE = 'ベータ版は、作っている途中の課題です。内容が変わったり、うまく動かなかったりすることがあります。一覧では「ベータ版」の札が付きます。';
+
+export const SHOW_REQUEST_EDITOR_LABEL = '調査に「上級者向け」の編集欄を表示する';

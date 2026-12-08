@@ -2,6 +2,7 @@ import { openExercisePhase } from './exercise-phase';
 // XP の段階報酬・再挑戦・改変した進捗の照合をブラウザで確かめる。XP は演習画面に出さず、記録ページにだけ出す。
 import type { Page } from '@playwright/test';
 import { TEST_PACK_ANSWERS, answerTransferCheck, applyDefense, backToList, expect, importProgressFile, reproduceNoteLeak, launchButton, openMission, openRawRequest, openRecords, openTestPage, test, ticketSeals, openHome } from './fixtures';
+import { showRequestEditor } from './mission-settings';
 import * as zod from 'zod/mini';
 import { checked } from '../../apps/shared/checked';
 
@@ -14,6 +15,7 @@ async function expectXp(page: Page, text: string): Promise<void> {
 
 async function investigate(page: Page): Promise<void> {
   await openExercisePhase(page, '調査');
+  await showRequestEditor(page);
   await openRawRequest(page);
   await page.locator('[data-anchor="request-editor"]').getByRole('button', { name: 'このリクエストを送る' }).click();
   // 観測ログは直前の記録だけを出すので、記録が増えきる前に次へ進むと、開こうとした記録が隠れる

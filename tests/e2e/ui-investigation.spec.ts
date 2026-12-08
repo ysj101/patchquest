@@ -3,7 +3,7 @@ import { showObservation } from './observation-history';
 // 学習UI：演習画面と調査パネル（Issue #12）
 import type { Page } from '@playwright/test';
 import { expect, openRawRequest, preview, startMission, test, ticketSeals, openHome } from './fixtures';
-import { showAdvancedMissions } from './mission-settings';
+import { hideRequestEditor, showAdvancedMissions, showBetaMissions, showRequestEditor } from './mission-settings';
 import { checked } from '../../apps/shared/checked';
 import { NotesBody } from '../support/test-app';
 
@@ -67,7 +67,9 @@ test('キーボードで利用者を切り替え、定型の操作で事故を�
 
 test('調査タブでは生の編集欄が畳まれ、上級者向けを開くと編集して送れ、開いている間だけ出るコピーも入る', async ({ page }) => {
   await openExercisePhase(page, '調査');
+  await showRequestEditor(page);
   const editor = page.locator('[data-anchor="request-editor"]');
+  await expect(editor).toBeVisible();
   await expect(editor).not.toHaveAttribute('open');
   await expect(editor.getByRole('button', { name: 'このリクエストを送る' })).toBeHidden();
   await expect(page.getByRole('button', { name: '送る', exact: true })).toBeVisible();
@@ -102,21 +104,23 @@ test('操作の説明と入力欄の補足は ⓘ に畳んであり、マウス
   await expect(help.locator('xpath=..').getByRole('note')).toBeVisible();
 });
 
-test('どの課題の調査タブでも、生の編集欄は畳まれたまま操作が見える', async ({ page }) => {
+test('表示設定が有効なら、定型の操作と畳まれた編集欄が見える', async ({ page }) => {
   await openHome(page);
   await showAdvancedMissions(page);
+  await showRequestEditor(page);
   for (const missionId of ['test-pack', 'idor', 'onboarding', 'sqli', 'stored-xss']) {
     await startMission(page, missionId);
     await openExercisePhase(page, '調査');
     const editor = page.locator('[data-anchor="request-editor"]');
     await expect(editor, missionId).not.toHaveAttribute('open');
-    await expect(editor.locator('summary'), missionId).toHaveText('上級者向け');
+    await expect(editor.getByRole('button', { name: '上級者向け' }), missionId).toBeVisible();
     await expect(page.locator('[data-anchor="actions"]'), missionId).toBeVisible();
   }
 });
 
 test('リクエスト編集欄は入力の誤りと大きすぎる入力を理由付きで知らせる', async ({ page }) => {
   await openExercisePhase(page, '調査');
+  await showRequestEditor(page);
   await openRawRequest(page);
   const editor = page.locator('[data-anchor="request-editor"]');
   const send = editor.getByRole('button', { name: 'このリクエストを送る' });
@@ -142,6 +146,7 @@ test('教材由来の文字列は観測ログでも文字のまま表示され�
   const dialogs: string[] = [];
   page.on('dialog', (d) => (dialogs.push(d.message()), void d.dismiss()));
   await openExercisePhase(page, '調査');
+  await showRequestEditor(page);
   await openRawRequest(page);
   const editor = page.locator('[data-anchor="request-editor"]');
   const payload = '<img src="x" onerror="alert(1)"><b>太字</b>';
@@ -208,4 +213,46 @@ test('対策タブでは、見るところ・調べ方のヒントを開いて�
   await investigation.getByRole('button', { name: 'ヒント 2（調べ方）を見る' }).click();
   await expect(investigation.locator('.hint .eyebrow')).toHaveText(['ヒント 1：見るところ', 'ヒント 2：調べ方', 'ヒント 3：直し方']);
   await expect(investigation.getByRole('button', { name: '解法を見る' })).toBeFocused();
+});
+
+test('定型の操作がある課題は、演習中に編集欄を切り替えても書きかけの入力を保つ', async ({ page }) => {
+  await startMission(page, 'idor');
+  await openExercisePhase(page, '調査');
+  const editor = page.locator('[data-anchor="request-editor"]');
+  const copy = page.getByRole('button', { name: '編集欄にコピー' });
+  await expect(editor).toBeHidden();
+  await expect(copy).toBeHidden();
+
+  await showRequestEditor(page);
+  await expect(editor).toBeVisible();
+  await expect(editor).not.toHaveAttribute('open');
+  await openRawRequest(page);
+  const path = editor.getByLabel('パス');
+  await path.fill('/draft');
+
+  await hideRequestEditor(page);
+  await expect(editor).toBeHidden();
+  await expect(copy).toBeHidden();
+
+  await showRequestEditor(page);
+  await openRawRequest(page);
+  await expect(path).toHaveValue('/draft');
+
+  await startMission(page, 'idor');
+  await openExercisePhase(page, '調査');
+  await expect(editor).toBeVisible();
+  await expect(editor).not.toHaveAttribute('open');
+});
+
+test('定型の操作がない課題では、表示設定を切り替えても編集欄が開いている', async ({ page }) => {
+  await openHome(page);
+  await showBetaMissions(page);
+  await startMission(page, 'jwt-signature');
+  await openExercisePhase(page, '調査');
+  const send = page.locator('[data-anchor="request-editor"]').getByRole('button', { name: 'このリクエストを送る' });
+  await expect(send).toBeVisible();
+  await showRequestEditor(page);
+  await expect(send).toBeVisible();
+  await hideRequestEditor(page);
+  await expect(send).toBeVisible();
 });

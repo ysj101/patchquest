@@ -1,6 +1,7 @@
 import { openExercisePhase, resetToInitial } from './exercise-phase';
 // 学習UI：対策パネル・検証結果・ヒント・振り返り（Issue #13）
 import { attemptOf, backToList, enterWorkbench, expect, openMission, openRawRequest, reproduceNoteLeak, preview, repairPanel, startMission, test, ticketSeals as seals, verifyResults, verifyWith } from './fixtures';
+import { showRequestEditor } from './mission-settings';
 
 test.beforeEach(async ({ page }) => {
   await startMission(page, 'test-pack');
@@ -128,6 +129,7 @@ test('ヒントは段階的に開け、解法は確認してから表示する',
 test('最初の状態に戻すと対策とデータが戻り、課題一覧から最初から始めると新しい演習票になる', async ({ page }) => {
   const editor = page.locator('[data-anchor="request-editor"]');
   await openExercisePhase(page, '調査');
+  await showRequestEditor(page);
   await openRawRequest(page);
   await editor.getByLabel('メソッド').selectOption('POST');
   await editor.getByLabel('パス').fill('/notes');

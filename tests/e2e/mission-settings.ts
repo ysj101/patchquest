@@ -1,4 +1,4 @@
-// 一覧に出す課題を絞る設定（ベータ版・応用の表示）を、E2E から切り替える
+// 課題一覧と調査の表示設定を切り替える
 import type { Page } from '@playwright/test';
 import { expect, openHome, settingsButton } from './fixtures';
 
@@ -13,14 +13,18 @@ export async function openSettingsFromList(page: Page): Promise<number> {
   return shownRows;
 }
 
-async function checkMissionSetting(page: Page, name: string): Promise<void> {
+async function checkSetting(page: Page, name: string, checked = true): Promise<void> {
   await settingsButton(page).click();
-  await page.getByRole('dialog', { name: '設定' }).getByRole('checkbox', { name }).check();
+  await page.getByRole('dialog', { name: '設定' }).getByRole('checkbox', { name }).setChecked(checked);
   await page.getByRole('button', { name: '閉じる', exact: true }).click();
 }
 
 /** 設定で「ベータ版の課題を表示する」を有効にする。ベータ版の課題を開く E2E の最初に呼ぶ */
-export const showBetaMissions = (page: Page): Promise<void> => checkMissionSetting(page, 'ベータ版の課題を表示する');
+export const showBetaMissions = (page: Page): Promise<void> => checkSetting(page, 'ベータ版の課題を表示する');
 
 /** 設定で「応用の課題を表示する」を有効にする。応用の課題を開く E2E の最初に呼ぶ */
-export const showAdvancedMissions = (page: Page): Promise<void> => checkMissionSetting(page, '応用の課題を表示する');
+export const showAdvancedMissions = (page: Page): Promise<void> => checkSetting(page, '応用の課題を表示する');
+
+export const showRequestEditor = (page: Page): Promise<void> => checkSetting(page, '調査に「上級者向け」の編集欄を表示する');
+
+export const hideRequestEditor = (page: Page): Promise<void> => checkSetting(page, '調査に「上級者向け」の編集欄を表示する', false);
