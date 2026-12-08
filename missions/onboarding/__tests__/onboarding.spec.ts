@@ -3,7 +3,7 @@ import { openExercisePhase } from '../../../tests/e2e/exercise-phase';
 // 体験する → なおす → たしかめる → ふりかえる を最後まで進められる
 import type { Page } from '@playwright/test';
 import { expectTargetMarkDrawn } from '../../../tests/support/guide-visibility.mjs';
-import { backToList, expect, launchButton, preview, startMission, test, ticketSeals as seals, verifyWith, openHome } from '../../../tests/e2e/fixtures';
+import { backToList, expect, launchButton, openMission, preview, startMission, test, ticketSeals as seals, verifyWith, openHome } from '../../../tests/e2e/fixtures';
 
 const guide = (page: Page) => page.getByRole('complementary', { name: '操作ガイド' });
 const target = (page: Page) => page.locator('[data-guide-target]');
@@ -113,7 +113,7 @@ test('ガイドのステップは飛ばせる。練習用でない課題を始�
   await expect(guide(page).getByRole('list', { name: '練習の手順' })).toContainText('不具合を体験してみよう：飛ばした');
 
   await backToList(page).click();
-  await expect(guide(page)).toBeVisible();
+  await expect(guide(page)).toBeHidden();
   await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '始める', exact: true }).click();
   await expect(guide(page)).toBeHidden();
   await expect(target(page)).toHaveCount(0);
@@ -127,4 +127,21 @@ test('練習の操作ガイドを閉じると通常の進行と次の一手を�
   await expect(guide(page)).toBeHidden();
   await expect(page.locator('.stage-instruction')).toBeVisible();
   await expect(page.locator('.stage-instruction')).toContainText('手がかりを集めます');
+});
+
+test('課題のページを離れると操作ガイドと案内先の印が消え、続きから戻ると同じステップでまた出る', async ({ page }) => {
+  await startMission(page, 'onboarding');
+  await page.getByRole('button', { name: '送る', exact: true }).click();
+  await expectStep(page, '2 / 5', 'なおし方を選ぼう');
+  await expect(target(page)).toHaveCount(1);
+
+  await backToList(page).click();
+  await expect(page.locator('[data-mission="onboarding"]')).toBeVisible();
+  await expect(guide(page)).toBeHidden();
+  await expect(target(page)).toHaveCount(0);
+
+  await openMission(page, 'onboarding', { resume: true });
+  await expectStep(page, '2 / 5', 'なおし方を選ぼう');
+  await expect(guide(page)).toBeVisible();
+  await expect(target(page)).toHaveCount(1);
 });

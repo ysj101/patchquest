@@ -30,7 +30,7 @@ import { updateNotifier } from './update-notice';
 import { ResultEffects } from './result-effects';
 import { verificationEffect } from './result-effect-model';
 import { serialLatest } from './serial';
-import { nextScreen, type Screen } from './screen';
+import { isMissionScreen, nextScreen, type Screen } from './screen';
 
 export async function startApp(root: HTMLElement): Promise<void> {
   const effectWarning = h('p', { class: 'banner banner-warn', role: 'status' });
@@ -44,7 +44,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const listView = h('section', { class: 'list-view' }), recordsView = h('section', { class: 'records-view' }), main = h('main', { id: 'main' });
 
   let orchestrator: Orchestrator;
-  /** 練習用パックの操作ガイド。演習が始まるたびにそのパックのガイドで始め直し、課題一覧へ戻っても表示し続ける */
+  /** 練習用パックの操作ガイド。演習が始まるたびにそのパックのガイドで始め直す。課題のページを離れている間は隠す */
   const guide = new GuidePanel({ announce: say, finish: () => void showList() });
   const preflightView = new PreflightView({ retry: () => void orchestrator.retryPreflight().then(enterIfReady), back: () => void showList() });
   /** プレビューと調査パネルで、いま操作している利用者 */
@@ -124,7 +124,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     recordsView.hidden = next !== 'records';
     preflightView.element.hidden = next !== 'preflight';
     exerciseView.element.hidden = next !== 'exercise';
-    guide.refresh();
+    guide.place(isMissionScreen(next));
     if (next === 'preflight') preflightView.focus();
     if (next === 'exercise') exerciseView.focus();
   }
