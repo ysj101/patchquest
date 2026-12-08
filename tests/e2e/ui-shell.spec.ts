@@ -4,6 +4,7 @@ import { backToList, blockIndexedDb, enterAndReproduce, enterWorkbench, expect, 
 import { showAdvancedMissions } from './mission-settings';
 
 const card = (page: Page, id: string) => page.locator(`[data-mission="${id}"]`);
+const exerciseNotice = '学習用に、わざとセキュリティホールを入れた架空のサービスです。このブラウザの中だけで動いています。';
 
 /** 課題一覧で test-pack の開始ボタンの文言（進捗の有無）を確かめる */
 async function expectTestPackButton(page: Page, name: string): Promise<void> {
@@ -145,11 +146,31 @@ test('キーボードだけで課題一覧から始めると、開始前チェ�
   await expect(preflightHeading(page)).toBeHidden();
   await page.keyboard.press('Enter');
   await expect(page.locator('#exercise-title')).toBeFocused();
-  await expect(page.locator('footer .fictional-label')).toContainText('学習用に、わざとセキュリティホールを入れた架空のサービスです。');
+  await expect(page.locator('footer').getByRole('note')).toHaveText(exerciseNotice);
   await expect(ticketSeals(page)).toBeVisible();
   await expect(ticketSeals(page).getByRole('listitem')).toContainText(['再現：未達成', '防御：未達成', '理解：未達成']);
   await expect(page.getByText('達成印', { exact: true })).toHaveCount(0);
 });
+
+for (const width of [1280, 320]) {
+  test(`横幅 ${width} では長い作業画面の末尾に注記があり、作業台に重ならない`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 480 });
+    const notice = page.getByText(exerciseNotice, { exact: true });
+    await expect(notice).toBeHidden();
+    await openMission(page, 'test-pack');
+    await enterWorkbench(page);
+    const footer = page.locator('footer');
+    await expect(notice).toHaveCount(1);
+    await expect(footer.getByRole('note')).toHaveText(exerciseNotice);
+    await expect(footer).not.toBeInViewport();
+    await page.keyboard.press('End');
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => footer.evaluate((element) => Math.abs(window.innerHeight - element.getBoundingClientRect().bottom))).toBeLessThanOrEqual(1);
+    const workbenchBottom = await page.locator('.workbench').evaluate((element) => element.getBoundingClientRect().bottom);
+    const footerTop = await footer.evaluate((element) => element.getBoundingClientRect().top);
+    expect(footerTop).toBeGreaterThanOrEqual(workbenchBottom);
+  });
+}
 
 test('狭い画面では演習票が折り返し、達成印と操作が重ならない', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });

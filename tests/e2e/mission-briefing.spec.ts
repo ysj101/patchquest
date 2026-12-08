@@ -6,6 +6,22 @@ import { showAdvancedMissions } from './mission-settings';
 
 const briefing = (page: Page) => page.locator('[data-anchor="briefing"]');
 
+test('短い依頼画面では注記が開始ボタンより下にあり、フッターがウィンドウ下端にそろう', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openHome(page);
+  await openMission(page, 'idor');
+  const footer = page.locator('footer');
+  await expect(footer).toBeInViewport({ ratio: 1 });
+  const startButtonBottom = await launchButton(page).evaluate((button) => button.getBoundingClientRect().bottom);
+  const distances = await footer.evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return { top, bottomGap: Math.abs(window.innerHeight - bottom), scrollOffset: window.scrollY };
+  });
+  expect(distances.top).toBeGreaterThan(startButtonBottom);
+  expect(distances.bottomGap).toBeLessThanOrEqual(1);
+  expect(distances.scrollOffset).toBe(0);
+});
+
 test('初回の事件と依頼、フッターの注意書きを表示し、Escで閉じて同じiframeのまま読み直せる', async ({ page }) => {
   await openHome(page);
   await openMission(page, 'idor');
@@ -15,7 +31,7 @@ test('初回の事件と依頼、フッターの注意書きを表示し、Esc�
   await expect(briefing(page)).toContainText('非公開メモは、書いた本人（持ち主）だけが読めるようにします。');
   // 架空のサービスであることは、フッターに 1 か所だけ示す
   await expect(page.locator('.fictional-label')).toHaveCount(1);
-  await expect(page.locator('footer .fictional-label')).toContainText('架空のサービスです');
+  await expect(page.locator('footer').getByRole('note')).toHaveText('学習用に、わざとセキュリティホールを入れた架空のサービスです。このブラウザの中だけで動いています。');
   await expect(page.locator('.ticket')).not.toContainText('架空');
   await expect(backToList(page)).toBeVisible();
   await expect(page.locator('.ticket')).toContainText('非公開メモを守る');
