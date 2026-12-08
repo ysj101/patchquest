@@ -1,4 +1,5 @@
 import argparse
+from collections import deque
 from datetime import datetime, timedelta, timezone
 import fcntl
 import json
@@ -13,18 +14,16 @@ REPO = "ysj101/patchquest"
 OWNER = "ysj101"
 REMOTE = f"https://github.com/{REPO}.git"
 READY = "Ready"
-DOC_TARGETS = {"README.md", "docs/local-readme.md"}
-OTHER_TARGETS = DOC_TARGETS | {
-    "runtimes/browser/build.ts", "platform/styles.css", "tests/e2e/stale-build.spec.ts",
-    "tests/unit/popover-model.test.ts", "tests/unit/route.test.ts",
-    "tests/unit/screen.test.ts", "tests/unit/stages.test.ts",
-}
-UI_SOURCE = re.compile(r"platform/ui/([a-z0-9]+(?:-[a-z0-9]+)*)\.ts")
+LEGACY_DOC_TARGETS = {"README.md", "docs/local-readme.md"}
+PROTECTED_DIRECTORIES = {".github", ".githooks", ".machine", "apps", "catalog", "missions"}
+PROTECTED_FILES = {"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"}
+PROTECTED_PREFIXES = {"scripts/pstack-", "platform/ui/security-"}
+MISSION_TEST = re.compile(r"missions/[a-z0-9]+(?:-[a-z0-9]+)*/__tests__/[^/]+\.spec\.ts")
 MANUAL_UI = {"request-sender", "repair", "repair-record", "verdict", "vulnerability-terms"}
 REQUIRED_JOBS = {"品質ゲート・ビルド", "配布物の確認（Chrome）"}
 SCRIPT = Path(__file__).resolve().with_name("pstack-codex.sh")
-MAX_PATCH_BYTES = 16384
-MAX_TARGETS = 5
+MAX_PATCH_BYTES = 256 * 1024
+TARGET_HINT = "対象:"
 MISSION_REFERENCE = "確認した課題:"
 MISSION_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MANUAL_SCOPE = re.compile(
@@ -32,6 +31,12 @@ MANUAL_SCOPE = re.compile(
     re.IGNORECASE,
 )
 COMMAND_TIMEOUT_SECONDS = 600
+E2E_TIMEOUT_SECONDS = 1800
+MAX_E2E_REPORT_BYTES = 16 * 1024 * 1024
+E2E_LOG_TAIL_LINES = 20
+FAILURE_EXCERPT_LINES = 200
+MAX_FIX_ROUNDS = 1
+MAX_REVIEW_ROUNDS = 1
 CI_TIMEOUT_MINUTES = 20
 
 
@@ -39,11 +44,14 @@ class Stop(Exception):
     pass
 
 
-def run(*args, cwd=None, output=None, env=None):
+def run(*args, cwd=None, output=None, env=None, timeout=COMMAND_TIMEOUT_SECONDS, raw=False, combine=False):
     result = subprocess.run(
-        args, cwd=cwd, stdout=output or subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, timeout=COMMAND_TIMEOUT_SECONDS, env=env, check=True,
+        args, cwd=cwd, stdout=output if output is not None else subprocess.PIPE,
+        stderr=subprocess.STDOUT if combine else subprocess.PIPE,
+        text=not raw, timeout=timeout, env=env, check=True,
     )
+    if raw:
+        return result.stdout
     return result.stdout.strip() if output is None else None
 
 
@@ -54,7 +62,7 @@ def github(*args):
 def request_body(body):
     first, newline, rest = body.partition("\n")
     target_line = ""
-    if first.startswith("対象: "):
+    if first.startswith(TARGET_HINT):
         target_line = first + newline
         first, _, rest = rest.partition("\n")
     if not first.startswith(MISSION_REFERENCE):
@@ -66,32 +74,24 @@ def request_body(body):
     return target_line + rest
 
 
-def allowed_target(path):
-    if path in OTHER_TARGETS:
-        return True
-    match = UI_SOURCE.fullmatch(path)
-    if not match:
-        return False
-    name = match[1]
-    return name not in MANUAL_UI and not name.startswith("security-")
-
-
 def eligibility(issue):
     if (
         issue["state"] != "open" or issue["user"]["login"] != OWNER or held(issue)
     ):
         return None
     body = request_body(issue.get("body") or "")
-    if MANUAL_SCOPE.search(issue["title"] + "\n" + body):
+    first, _, rest = body.partition("\n")
+    has_hint = first.startswith(TARGET_HINT)
+    issue_content = rest if has_hint else body
+    if MANUAL_SCOPE.search(issue["title"] + "\n" + issue_content):
         raise Stop("教材や安全性の判断を含むため、通常の不具合修正としては扱えません。")
-    if not body.replace("\r\n", "\n").partition("## 完了条件\n")[2].strip():
+    if not issue_content.replace("\r\n", "\n").partition("## 完了条件\n")[2].strip():
         raise Stop("「完了条件」を確認できないため着手できません。")
-    first = body.partition("\n")[0]
-    if not first.startswith("対象: "):
+    if not has_hint:
         return []
-    paths = [path.strip() for path in first.removeprefix("対象: ").split(",")]
-    if len(paths) > MAX_TARGETS or len(paths) != len(set(paths)) or not all(map(allowed_target, paths)):
-        raise Stop("指定された対象が自動修正の範囲に収まりません。")
+    paths = [path.strip() for path in first.removeprefix(TARGET_HINT).split(",")]
+    if not all(paths) or len(paths) != len(set(paths)):
+        raise Stop("「対象」には空欄や重複のないパスを半角コンマで区切って書いてください。")
     return paths
 
 
@@ -149,8 +149,7 @@ def unchanged_issue(job):
     if issue["state"] == "open" and fingerprint(issue) == job["input"]:
         if held(issue) or not ready_by_owner(job["number"]):
             return False
-    targets = eligibility(issue)
-    if fingerprint(issue) != job["input"] or targets is None or (targets and targets != job["targets"]):
+    if fingerprint(issue) != job["input"] or eligibility(issue) is None:
         raise Stop("Issue が編集されたか、起票時の着手条件を満たさなくなりました。")
     return True
 
@@ -161,8 +160,8 @@ def save(directory, job):
     temporary.replace(directory / "state.json")
 
 
-def git(checkout, *args):
-    return run("git", *args, cwd=checkout)
+def git(checkout, *args, raw=False):
+    return run("git", *args, cwd=checkout, raw=raw)
 
 
 def codex_events(directory, phase, *args):
@@ -190,22 +189,89 @@ def codex_events(directory, phase, *args):
     return thread, message
 
 
-def validate_change(checkout, base, targets):
-    paths = git(checkout, "diff", "--no-renames", "--name-only", "-z", "HEAD").strip("\0").split("\0")
-    if (
-        git(checkout, "rev-parse", "HEAD") != base
-        or (targets and not set(paths) <= set(targets))
-        or not all(map(allowed_target, paths))
-        or len(paths) > MAX_TARGETS
-        or git(checkout, "ls-files", "--others", "--exclude-standard")
-        or any((checkout / path).is_symlink() or not (checkout / path).is_file() for path in paths)
-        or git(checkout, "diff", "--summary", "HEAD")
+def protected_paths():
+    return PROTECTED_DIRECTORIES | PROTECTED_FILES | {f"platform/ui/{name}.ts" for name in MANUAL_UI}
+
+
+def validate_path(root, name):
+    path = Path(name)
+    if not path.parts or path.is_absolute() or ".." in path.parts:
+        raise Stop(f"リポジトリ内のパスを確認できません: {name!r}")
+    normalized = path.as_posix().casefold()
+    if MISSION_TEST.fullmatch(path.as_posix()):
+        pass
+    elif any(normalized.startswith(prefix) for prefix in PROTECTED_PREFIXES) or any(
+        normalized == protected or normalized.startswith(protected + "/")
+        for protected in protected_paths()
     ):
-        raise Stop("指定された既存ファイルだけの編集として確認できません。")
-    patch = git(checkout, "diff", "HEAD")
-    if not patch or len(patch.encode()) > MAX_PATCH_BYTES:
-        raise Stop("差分が空か、初期運用の上限を超えています。")
-    git(checkout, "diff", "--check", "HEAD")
+        raise Stop(f"保護対象のパスが変更されています: {name!r}")
+    candidate = root / path
+    for parent in (candidate, *candidate.parents):
+        if parent == root:
+            break
+        if parent.is_symlink():
+            raise Stop(f"シンボリックリンクを含む変更です: {name!r}")
+    if candidate.exists() and not (candidate.is_file() or candidate.is_dir()):
+        raise Stop(f"通常のファイルの変更として確認できません: {name!r}")
+
+
+def staged_paths(checkout):
+    raw = git(checkout, "diff", "--cached", "--raw", "--no-renames", "-z", "HEAD", raw=True)
+    fields = raw.split(b"\0")[:-1]
+    paths = []
+    for metadata, filename in zip(fields[::2], fields[1::2]):
+        old_mode, new_mode, *_ = metadata[1:].split()
+        path = os.fsdecode(filename)
+        if (old_mode, new_mode) not in {
+            (b"100644", b"100644"), (b"100755", b"100755"),
+            (b"000000", b"100644"), (b"100644", b"000000"), (b"100755", b"000000"),
+        }:
+            raise Stop(f"ファイルの種類またはモードが変わっています: {path!r}")
+        paths.append(path)
+    return paths
+
+
+def committed_paths(checkout, base):
+    raw = git(checkout, "diff", "--raw", "--no-renames", "-z", base, raw=True)
+    fields = raw.split(b"\0")[:-1]
+    paths = []
+    for metadata, filename in zip(fields[::2], fields[1::2]):
+        old_mode, new_mode, *_ = metadata[1:].split()
+        path = os.fsdecode(filename)
+        if (old_mode, new_mode) not in {
+            (b"100644", b"100644"), (b"100755", b"100755"),
+            (b"000000", b"100644"), (b"100644", b"000000"), (b"100755", b"000000"),
+        }:
+            raise Stop(f"ファイルの種類またはモードが変わっています: {path!r}")
+        validate_path(checkout.resolve(), path)
+        paths.append(path)
+    return paths
+
+
+def validate_change(checkout, base):
+    head = git(checkout, "rev-parse", "HEAD")
+    parent = git(checkout, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
+    if head != base and parent != [base]:
+        raise Stop("実装前のコミットから HEAD が変わっています。")
+    status = git(
+        checkout, "-c", "core.fileMode=true", "status", "--porcelain", "-z",
+        "--untracked-files=all", "--no-renames", raw=True,
+    )
+    root = checkout.resolve()
+    unstaged = []
+    for entry in filter(None, status.split(b"\0")):
+        path = os.fsdecode(entry[3:])
+        validate_path(root, path)
+        if entry[1:2] != b" ":
+            unstaged.append(path)
+    if unstaged:
+        git(checkout, "-c", "core.fileMode=true", "--literal-pathspecs", "add", "-A", "--", *unstaged)
+    staged_paths(checkout)
+    paths = committed_paths(checkout, base)
+    patch = git(checkout, "diff", "--binary", base, raw=True)
+    if not paths or not patch or len(patch) > MAX_PATCH_BYTES:
+        raise Stop("差分が空か、差分の上限を超えています。")
+    git(checkout, "diff", "--cached", "--check", "HEAD")
     return paths
 
 
@@ -223,22 +289,112 @@ def local_check(directory):
         run("pnpm", "run", "check", cwd=checkout, output=output)
 
 
+def prune_suppressions(directory):
+    with (directory / "lint-prune.log").open("w") as output:
+        run("pnpm", "run", "lint:prune", cwd=directory / "checkout", output=output, combine=True)
+
+
+def executed_specs(suites):
+    for suite in suites:
+        for spec in suite["specs"]:
+            for test in spec["tests"]:
+                if any(result["status"] != "skipped" for result in test["results"]):
+                    yield f"[{test['projectName']}] {spec['file']}"
+        yield from executed_specs(suite.get("suites", []))
+
+
+def e2e_summary(report_path, log_path):
+    with report_path.open("rb") as output:
+        data = output.read(MAX_E2E_REPORT_BYTES + 1)
+    if len(data) > MAX_E2E_REPORT_BYTES:
+        raise Stop("E2E の結果が大きすぎます。e2e.log と e2e-results.json を確認してください。")
+    report = json.loads(data)
+    stats = report["stats"]
+    specs = sorted(set(executed_specs(report["suites"])))
+    if not specs or stats["unexpected"] or not (stats["expected"] or stats["flaky"]):
+        raise Stop("実行済みの E2E の合格を確認できません。e2e.log を確認してください。")
+    with log_path.open(errors="replace") as output:
+        tail = "".join(deque(output, maxlen=E2E_LOG_TAIL_LINES))
+    return (
+        "\n\n## 呼び出し元が実行した E2E の結果\n\n"
+        "`node scripts/build.mjs --test` と `pnpm exec playwright test --project chrome --project chrome-quiet --retries=2` が成功。\n\n"
+        "Playwright の集計（件数）\n\n"
+        f"- 期待どおり {stats['expected']}、失敗 {stats['unexpected']}、"
+        f"再試行で成功 {stats['flaky']}、未実行 {stats['skipped']}\n\n"
+        "実行した検査ファイル\n\n" + "\n".join(f"- {spec}" for spec in specs)
+        + "\n\ne2e.log の末尾\n\n" + "".join(f"    {line}\n" for line in tail.splitlines())
+    )
+
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def check_summary(directory):
+    try:
+        text = ANSI.sub("", (directory / "check.log").read_text(errors="replace"))
+    except OSError:
+        return ""
+    picked = [line.strip() for line in text.splitlines()
+              if line.strip().startswith(("Test Files", "Tests "))]
+    return (
+        "\n\n## 呼び出し元が実行した品質検査の結果\n\n"
+        "`pnpm run check`（型、lint、依存の境界、重複、未使用コード、ユニットテスト）が成功。\n\n"
+        + "".join(f"    {line}\n" for line in picked[-40:])
+    )
+
+
+def failure_excerpt(directory, error):
+    log = directory / ("check.log" if isinstance(error, subprocess.CalledProcessError) else "e2e.log")
+    try:
+        lines = [line for line in log.read_text(errors="replace").splitlines() if "[WebServer]" not in line]
+    except OSError:
+        return ""
+    start = next((index for index, line in enumerate(lines) if line.strip().startswith("1) ")), None)
+    picked = lines[start:start + FAILURE_EXCERPT_LINES] if start is not None else lines[-FAILURE_EXCERPT_LINES:]
+    return f"{log.name} の抜粋\n\n" + "".join(f"    {line}\n" for line in picked)
+
+
+def local_e2e(directory):
+    checkout = directory / "checkout"
+    log = directory / "e2e.log"
+    report = directory / "e2e-results.json"
+    env = dict(os.environ, CI="true", PLAYWRIGHT_JSON_OUTPUT_FILE=str(report))
+    try:
+        with log.open("w") as output:
+            options = dict(cwd=checkout, output=output, timeout=E2E_TIMEOUT_SECONDS, combine=True)
+            run("node", "scripts/build.mjs", "--test", **options)
+            run("pnpm", "exec", "playwright", "test", "--project", "chrome", "--project", "chrome-quiet",
+                "--retries=2", "--reporter=list,json", env=env, **options)
+    except subprocess.TimeoutExpired as error:
+        raise Stop("E2E が制限時間を超えました。e2e.log を確認してください。") from error
+    except subprocess.CalledProcessError as error:
+        raise Stop("E2E のビルドまたは画面検査が失敗しました。e2e.log を確認してください。") from error
+    try:
+        return e2e_summary(report, log)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise Stop("E2E の結果を読み取れません。e2e.log を確認してください。") from error
+
+
 def build(directory, job, cache):
     checkout = directory / "checkout"
     branch = job["branch"]
-    targets = job["targets"]
     request = directory / "request.md"
     title, body = job["input"]
-    scope = ", ".join(targets) if targets else (
-        f"platform/ui/ の画面表示・操作の既存ファイル。ほかに変更できるのは {', '.join(sorted(OTHER_TARGETS))}"
-    )
     request.write_text(
         f"# {title}\n\n{request_body(body)}\n\n"
-        f"変更範囲: {scope}。対象は通常の画面表示、操作、起動と表示の不具合です。"
+        "変更範囲の「対象」は参考情報です。示されたファイルを中心に、完了条件に必要な"
+        "関連テスト（tests/e2e を含む）、文書、新規ファイルも変更できます。"
+        f"次のパスや配下は変更しないでください: {', '.join(sorted(protected_paths()))}。"
+        f"次で始まるパスも変更しないでください: {', '.join(sorted(PROTECTED_PREFIXES))}。"
+        "ただし画面の変更で壊れる課題の Playwright 検査（missions/<課題>/__tests__/*.spec.ts）は、確認内容を保ったまま更新できます。"
+        "シンボリックリンク、ファイルモード、リポジトリ外のパスも変更しないでください。\n"
+        "対象は利用案内と通常の画面表示、操作、起動と表示の不具合です。"
         "攻撃の開発・再現、通信を送信する処理、対策を適用する処理、安全性の判定、隔離やアクセス制御、"
         "教材の問題や解き方の変更、外部システムを対象とする操作は扱いません。"
         "該当するときや受入条件を特定できないときは変更せず停止理由を返してください。"
-        "実装担当は実際の入口と修正の根拠を確認し、画面や共通の入口の確認が必要なら実行結果を報告してください。"
+        "実装担当は実際の入口と修正の根拠を確認し、実行できた検査の結果を報告してください。"
+        "画面の受入条件に対応する Playwright 検査を tests/e2e に追加または更新してください。"
+        "サンドボックス内でブラウザを起動できなくても構いません。呼び出し元がサンドボックス外で実行し、結果をレビューに渡します。"
         "計画のコミットと pnpm run check、"
         "依存の準備、最終コミット、PR の操作は呼び出し元が担当します。"
         "この一時クローンで Git のコミットや外部操作、他のエージェントの起動を行わないでください。\n"
@@ -256,20 +412,71 @@ def build(directory, job, cache):
     plan_head = git(checkout, "rev-parse", "HEAD")
     prepare_checkout(directory, cache)
     implementation, result = codex_events(directory, "implement", "implement", str(request))
-    paths = validate_change(checkout, plan_head, targets)
-    git(checkout, "add", "--", *paths)
-    kind = "docs" if set(paths) <= DOC_TARGETS else "fix"
-    git(checkout, "commit", "-m", f"{kind}: Issue #{job['number']} の不具合を直す")
-    head = git(checkout, "rev-parse", "HEAD")
-    local_check(directory)
-    review_request = directory / "review-request.md"
-    review_request.write_text(request.read_text() + "\n## 実装担当が報告した確認結果\n" + result)
-    review, message = codex_events(directory, "review", "review-json", str(review_request), main, head)
-    verdict = json.loads(message)
-    if (
-        implementation == review or verdict.get("head") != head
-        or verdict.get("approved") is not True or not verdict.get("summary", "").strip()
-    ):
+    for attempt in range(MAX_FIX_ROUNDS + 1):
+        validate_change(checkout, plan_head)
+        prune_suppressions(directory)
+        paths = validate_change(checkout, plan_head)
+        try:
+            local_check(directory)
+            e2e = local_e2e(directory)
+            break
+        except (Stop, subprocess.CalledProcessError) as error:
+            if attempt == MAX_FIX_ROUNDS:
+                raise
+            fix_request = directory / f"fix-request-{attempt + 1}.md"
+            fix_request.write_text(
+                request.read_text() + "\n## 前回の実装で失敗した検査\n\n"
+                "前回の実装は作業ツリーに残っています。下の失敗を読み、完了条件を保ったまま実装か検査を直してください。"
+                "既存の検査が意図した仕様変更と食い違うなら、その検査を新しい仕様に合わせて更新してください。"
+                "負荷で揺れるだけの検査なら、その根拠を報告してください。\n\n"
+                f"停止理由: {error if isinstance(error, Stop) else 'pnpm run check が失敗しました。'}\n\n"
+                + failure_excerpt(directory, error)
+            )
+            implementation, result = codex_events(directory, f"fix-{attempt + 1}", "implement", str(fix_request))
+    kind = "docs" if all(path.endswith(".md") for path in paths) else "fix"
+    amend = False
+    for review_round in range(MAX_REVIEW_ROUNDS + 1):
+        git(checkout, "commit", *(["--amend"] if amend else []), "-m", f"{kind}: Issue #{job['number']} の不具合を直す")
+        head = git(checkout, "rev-parse", "HEAD")
+        review_request = directory / ("review-request.md" if review_round == 0 else f"review-request-{review_round + 1}.md")
+        review_request.write_text(
+            request.read_text() + "\n## 実装担当が報告した確認結果\n" + result + check_summary(directory) + e2e
+        )
+        review, message = codex_events(directory, "review" if review_round == 0 else f"review-{review_round + 1}",
+                                       "review-json", str(review_request), main, head)
+        verdict = json.loads(message)
+        approved = (
+            implementation != review and verdict.get("head") == head
+            and verdict.get("approved") is True and bool(verdict.get("summary", "").strip())
+        )
+        if approved or review_round == MAX_REVIEW_ROUNDS:
+            break
+        fix_request = directory / f"review-fix-{review_round + 1}.md"
+        fix_request.write_text(
+            request.read_text() + "\n## 独立レビューの差し戻し\n\n"
+            "前回の実装は作業ツリーに残っています。独立レビューが次の理由で合格にしませんでした。"
+            "指摘が受入条件の検証不足なら、その受入条件を確かめる Playwright 検査を tests/e2e に追加または更新してください。"
+            "実装の不具合なら直してください。保護対象のパスは変更しないでください。\n\n"
+            + str(verdict.get("summary", "")) + "\n"
+        )
+        implementation, result = codex_events(directory, f"review-fix-{review_round + 1}", "implement", str(fix_request))
+        amend = True
+        for attempt in range(MAX_FIX_ROUNDS + 1):
+            validate_change(checkout, plan_head)
+            prune_suppressions(directory)
+            paths = validate_change(checkout, plan_head)
+            try:
+                local_check(directory)
+                e2e = local_e2e(directory)
+                break
+            except (Stop, subprocess.CalledProcessError) as error:
+                if attempt == MAX_FIX_ROUNDS:
+                    raise
+                again = directory / f"review-fix-{review_round + 1}-retry.md"
+                again.write_text(fix_request.read_text() + "\n## 直したあとに失敗した検査\n\n"
+                                 + failure_excerpt(directory, error))
+                implementation, result = codex_events(directory, f"review-fix-{review_round + 1}-retry", "implement", str(again))
+    if not approved:
         raise Stop("独立レビューの合格を確認できません。")
     job.update(phase="publish", base=main, head=head, implement=implementation, review=review,
                paths=paths, kind=kind)
@@ -394,7 +601,7 @@ def tick(root, cache):
         job = json.loads(file.read_text())
         if job["phase"] == "publish":
             if "targets" not in job:
-                if job.get("target") not in DOC_TARGETS:
+                if job.get("target") not in LEGACY_DOC_TARGETS:
                     stop_job(file.parent, job, "公開待ちの変更範囲を確認できません。")
                     continue
                 job.update(targets=[job["target"]], paths=[job["target"]], kind="docs")
@@ -453,7 +660,10 @@ def process(directory, job, cache):
         merge(directory, job)
     except (Stop, ValueError, OSError, subprocess.SubprocessError) as error:
         if isinstance(error, subprocess.CalledProcessError):
-            (directory / "command-error.log").write_text(error.stderr or str(error))
+            details = error.stderr or error.stdout
+            if isinstance(details, bytes):
+                details = details.decode(errors="replace")
+            (directory / "command-error.log").write_text(details or str(error))
         if job["phase"] == "publish" and isinstance(error, subprocess.SubprocessError):
             print(f"Issue #{job['number']}: GitHub の操作に失敗。次回再試行します。", flush=True)
             return
