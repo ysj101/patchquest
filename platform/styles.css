@@ -247,7 +247,7 @@ main > section > * + * { margin-top: 16px; }
 .preflight-details[open] > * + * { margin-top: 12px; }
 .preflight-outcome { display: grid; gap: 12px; }
 
-/* 演習票：戻る・課題名・検印・設定 */
+/* 演習票 */
 .ticket {
   display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
   background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 12px;
@@ -256,9 +256,10 @@ main > section > * + * { margin-top: 16px; }
 .ticket h1 { font-size: 1.1rem; }
 .ticket-back::before { content: '← '; }
 .ticket-seals .seals { flex-wrap: wrap; }
+.ticket-actions { display: flex; align-items: center; gap: 8px; }
 .desk-status { margin-top: 24px; padding: 0 12px; font-size: 0.72rem; color: var(--muted); text-align: center; }
 
-/* 作業台：上の帯に依頼（重ねて出す）・ステージ・守るものと壊さないこと、左に教材アプリと観測ログ、右に道具。教材アプリに幅を残すため、依頼は列にしない */
+/* 作業台：上の帯にステージ、左に教材アプリと観測ログ、右に道具 */
 .workbench { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px 16px; align-items: start; margin-top: 8px; }
 /* 広い画面では教材アプリを道具と同じ幅まで広げる。狭い画面では道具の操作が切れないよう、道具を広く保つ */
 @media (min-width: 1400px) { .workbench { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

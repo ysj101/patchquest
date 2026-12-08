@@ -45,6 +45,10 @@ test('IDOR の導入から調査・再現・対策・理解確認まで五段階
   await expect(ticketSeals(page)).toContainText('防御：達成');
   await count(page, 4);
   await openExercisePhase(page, '振り返り');
+  await reopenBriefing(page);
+  await expect(launchButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: '振り返り', exact: true })).toBeVisible();
   await expect(ticketSeals(page)).toBeVisible();
   await expect(ticketSeals(page)).toContainText('防御：達成');
   await page.getByRole('radio', { name: /^請求書を取り出す処理が/ }).check();

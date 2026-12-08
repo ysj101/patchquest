@@ -1,6 +1,3 @@
-// 演習画面（spec §10）。調査デスクの形で、上に演習票（課題・達成印）、
-// その下の帯に依頼を読み直す操作・ステージ、左に動く教材アプリと観測ログ、右に調査・対策・振り返りの道具、
-// 下に架空サービスの表示を置く
 import { ANONYMOUS, type ActorKey, type AppDescriptor, type AppRequest } from '../contract';
 import { sealStates, stageStates } from '../progress/stages';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
@@ -104,7 +101,7 @@ export class ExerciseView {
         h('button', { type: 'button', class: 'button button-quiet ticket-back', on: { click: actions.back } }, '課題一覧へ戻る'),
         h('div', { class: 'ticket-main' }, this.title),
         this.sealSlot,
-        settingsButton(() => actions.openSettings()),
+        h('div', { class: 'ticket-actions' }, this.request, settingsButton(() => actions.openSettings())),
       ),
       this.resumeNote,
       extras.callout,
@@ -157,7 +154,7 @@ export class ExerciseView {
   private buildWorkbench(): void {
     fill(
       this.workbench,
-      h('aside', { class: 'desk-brief', 'aria-label': '依頼とステージ' }, this.stages.element, this.request, this.achievements.element),
+      h('aside', { class: 'desk-brief', 'aria-label': 'ステージの進み具合' }, this.stages.element, this.achievements.element),
       h('div', { class: 'app-pane' },
         h('div', { class: 'preview-bar' }, this.users, h('button', { type: 'button', class: 'button button-quiet', on: { click: () => this.actions.reloadView() } }, '最初の画面を開き直す')),
         this.previewSlot,
@@ -170,6 +167,7 @@ export class ExerciseView {
   private setBriefingVisible(visible: boolean): void {
     this.briefing.hidden = !visible;
     this.workbench.hidden = visible;
+    this.request.hidden = visible;
   }
 
   private openBriefing(): void {

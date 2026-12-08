@@ -45,6 +45,33 @@ test('初回の事件と依頼、フッターの注意書きを表示し、Esc�
   expect(await frame.evaluate((element, previous) => element === previous, original)).toBe(true);
 });
 
+for (const phase of ['調査', '対策'] as const) {
+  test(`${phase}で「設定」の直前から依頼をキー操作で開き、元の作業に戻れる`, async ({ page }) => {
+    await openHome(page);
+    await openMission(page, 'idor');
+    const request = page.getByRole('button', { name: '依頼を読み直す', exact: true, includeHidden: true });
+    await expect(request).toHaveCount(1);
+    await expect(request).toBeHidden();
+    await launchButton(page).click();
+    await openExercisePhase(page, phase);
+
+    const header = page.locator('header.ticket');
+    await expect(header.getByRole('button', { name: '依頼を読み直す', exact: true })).toBeVisible();
+    await header.getByRole('button', { name: '設定', exact: true }).focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(request).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(briefing(page)).toBeVisible();
+    await expect(briefing(page)).toContainText('知らない人の非公開メモが出てきました');
+    await expect(request).toBeHidden();
+    await expect(launchButton(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expectWorkbench(page);
+    await expect(page.getByRole('region', { name: phase, exact: true })).toBeVisible();
+    await expect(request).toBeVisible();
+  });
+}
+
 test('同じ課題の再挑戦では導入を再び表示し、続きからは飛ばし、別の課題でも表示する', async ({ page }) => {
   await openHome(page);
   await openMission(page, 'test-pack');
