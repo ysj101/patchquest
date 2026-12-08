@@ -39,6 +39,15 @@ MAX_FIX_ROUNDS = 1
 MAX_REVIEW_ROUNDS = 1
 CI_TIMEOUT_MINUTES = 20
 BASE_MOVED = "マージ先が進んだため、新しい基準でのレビューが必要です。"
+LEGACY_RECOVERY_STOPS = {
+    BASE_MOVED,
+    "競合解消を停止しました。E2E のビルドまたは画面検査が失敗しました。e2e.log を確認してください。",
+    "競合解消を停止しました。E2E が制限時間を超えました。e2e.log を確認してください。",
+}
+RECOVERY_BROWSER_SPEC = "tests/e2e-dist/exercise-navigation.spec.ts"
+RECOVERY_CI_PATHS = {
+    RECOVERY_BROWSER_SPEC, "playwright.dist.config.ts", "scripts/test-dist.mjs", "tests/e2e/fixtures.ts",
+}
 
 
 class Stop(Exception):
@@ -607,12 +616,12 @@ def resolve_conflicts(directory, base, head, scope, request, implementation):
     return implementation, result
 
 
-def repair(directory, job, base, cache):
+def repair(directory, job, base):
     if job.get("previous_head") or job.get("recovered_at"):
         raise Stop("競合解消を試みたあとにマージ先が進みました。再レビューが必要です。")
     job.update(phase="repairing")
     save(directory, job)
-    recovery = directory / "recovery"
+    recovery = directory / "recovery-ci"
     recovery.mkdir(mode=0o700)
     checkout = recovery / "checkout"
     previous = job["head"]
@@ -631,24 +640,37 @@ def repair(directory, job, base, cache):
     head, *parents = git(checkout, "rev-list", "--parents", "-n", "1", "HEAD").split()
     if parents != [base, previous]:
         raise Stop("競合解消後のコミットを確認できません。")
-    prepare_checkout(recovery, cache)
-    local_check(recovery)
-    e2e = local_e2e(recovery)
+    if not (checkout / RECOVERY_BROWSER_SPEC).is_file() or RECOVERY_CI_PATHS.intersection(paths):
+        raise Stop("配布物の画面検査を最新の main から利用できません。")
+    (recovery / "resolution-summary.md").write_text(result)
+    job.pop("reason", None)
+    job.update(phase="publish", base=base, head=head, previous_head=previous,
+               implement=implementation, paths=paths, recovery_review_pending=True)
+    save(directory, job)
+
+
+def review_recovery(directory, job):
+    recovery = directory / "recovery-ci"
+    request = (directory / "request.md").read_text()
+    result = (recovery / "resolution-summary.md").read_text()
     review_request = recovery / "review-request.md"
     review_request.write_text(
         request + "\n## 競合解消の確認\n\n最新の main と元の PR の意図が両方保たれているか確認してください。\n"
-        + result + check_summary(recovery) + e2e
+        + result + "\n\n## GitHub の検査結果\n\n"
+        f"対象コミット `{job['head']}` の品質ゲート・ビルドと配布物の確認（Chrome）が合格しました。\n"
+        f"配布物の画面検査は `{RECOVERY_BROWSER_SPEC}` を含みます。\n"
+        "この検査と差分を照合し、依頼の動作を確かめる証拠が足りなければ差し戻してください。\n"
     )
-    review, message = codex_events(recovery, "review", "review-json", str(review_request), base, head)
+    review, message = codex_events(recovery, "review", "review-json", str(review_request),
+                                   job["base"], job["head"])
     verdict = json.loads(message)
     if (
-        review in {implementation, job["review"]} or verdict.get("head") != head
+        review in {job["implement"], job["review"]} or verdict.get("head") != job["head"]
         or verdict.get("approved") is not True or not verdict.get("summary", "").strip()
     ):
         raise Stop("競合解消後の独立レビューの合格を確認できません。")
-    job.pop("reason", None)
-    job.update(phase="publish", base=base, head=head, previous_head=previous,
-               implement=implementation, review=review, paths=paths)
+    job["review"] = review
+    job.pop("recovery_review_pending")
     save(directory, job)
 
 
@@ -656,7 +678,8 @@ def push_repair(directory, job, pr):
     if not pr["draft"]:
         run("gh", "pr", "ready", str(job["pull"]), "--repo", REPO, "--undo")
     if pr["head"]["sha"] == job["previous_head"]:
-        checkout = directory / "recovery" / "checkout"
+        recovery = "recovery-ci" if job.get("recovery_review_pending") else "recovery"
+        checkout = directory / recovery / "checkout"
         git(checkout, "push", "origin", f"{job['head']}:refs/heads/{job['branch']}")
         return
     job.pop("previous_head")
@@ -682,7 +705,7 @@ def ready_to_merge(pull, draft, job):
     return False
 
 
-def merge(directory, job, cache=None):
+def merge(directory, job):
     pull = job.get("pull")
     if not pull:
         if not unchanged_issue(job):
@@ -707,7 +730,7 @@ def merge(directory, job, cache=None):
     base = main_head()
     if base != job["base"]:
         ensure_no_other_pull(job["number"], job["branch"])
-        repair(directory, job, base, cache)
+        repair(directory, job, base)
         return
     if job.get("previous_head"):
         ensure_no_other_pull(job["number"], job["branch"])
@@ -720,6 +743,11 @@ def merge(directory, job, cache=None):
             raise Stop("制限時間内に対象コミットの必須検査を確認できませんでした。")
         return
     ensure_no_other_pull(job["number"], job["branch"])
+    if pr.get("mergeable") is False:
+        raise Stop("対象コミットに GitHub が解消できない競合を検出しました。")
+    if job.get("recovery_review_pending"):
+        review_recovery(directory, job)
+        return
     if not ready_to_merge(pull, pr["draft"], job):
         return
     run("gh", "pr", "merge", str(pull), "--repo", REPO, "--squash", "--match-head-commit", job["head"])
@@ -735,7 +763,7 @@ def tick(root, cache):
     for file in sorted(root.glob("*/state.json")):
         job = json.loads(file.read_text())
         if job["phase"] == "publish" or (
-            job["phase"] == "stopped" and job.get("reason") == BASE_MOVED and job.get("pull")
+            job["phase"] == "stopped" and job.get("reason") in LEGACY_RECOVERY_STOPS and job.get("pull")
         ):
             if "targets" not in job:
                 if job.get("target") not in LEGACY_DOC_TARGETS:
@@ -796,7 +824,7 @@ def process(directory, job, cache):
     try:
         if job["phase"] == "building":
             build(directory, job, cache)
-        merge(directory, job, cache)
+        merge(directory, job)
     except BaseMoved:
         print(f"Issue #{job['number']}: マージ先が進んだため、次回の定期確認で再判定します。", flush=True)
     except (Stop, ValueError, OSError, subprocess.SubprocessError) as error:

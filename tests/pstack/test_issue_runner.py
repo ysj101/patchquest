@@ -400,6 +400,10 @@ class ConflictRecoveryTest(unittest.TestCase):
         self.previous = self.git(self.remote, "rev-parse", "HEAD")
         self.git(self.remote, "switch", "-q", "main")
         (self.remote / "README.md").write_text("main の変更\n")
+        browser_spec = self.remote / RUNNER["RECOVERY_BROWSER_SPEC"]
+        browser_spec.parent.mkdir(parents=True)
+        browser_spec.write_text("// 配布物の画面検査\n")
+        self.git(self.remote, "add", "--", RUNNER["RECOVERY_BROWSER_SPEC"])
         self.commit("main の変更")
         self.base = self.git(self.remote, "rev-parse", "HEAD")
         (self.directory / "request.md").write_text("## 完了条件\n説明を更新する。\n")
@@ -423,7 +427,7 @@ class ConflictRecoveryTest(unittest.TestCase):
         self.git(self.remote, "add", "--", "README.md", "other.md")
         self.git(self.remote, "commit", "-qm", message)
 
-    def test_両方の変更を含むコミットを最新のmainに対して再レビューする(self):
+    def test_両方の変更を含むコミットを作ってCIの後で再レビューする(self):
         def codex(directory, phase, *args):
             checkout = directory / "checkout"
             if phase == "resolve":
@@ -432,19 +436,25 @@ class ConflictRecoveryTest(unittest.TestCase):
                 return "new-implementation", "両方の変更を維持"
             self.assertEqual(phase, "review")
             self.assertEqual(args[-2], self.base)
-            self.assertIn("E2E 合格", Path(args[1]).read_text())
+            self.assertIn("配布物の確認（Chrome）が合格", Path(args[1]).read_text())
+            self.assertIn(RUNNER["RECOVERY_BROWSER_SPEC"], Path(args[1]).read_text())
             return "new-review", json.dumps({"head": args[-1], "approved": True, "summary": "確認済み"})
 
         with patch.dict(self.repair.__globals__, dict(self.stubs, codex_events=codex)):
-            self.repair(self.directory, self.job, self.base, None)
-        checkout = self.directory / "recovery" / "checkout"
+            self.repair(self.directory, self.job, self.base)
+            self.assertTrue(self.job["recovery_review_pending"])
+            self.assertEqual(self.job["review"], "old-review")
+            RUNNER["review_recovery"](self.directory, self.job)
+        checkout = self.directory / "recovery-ci" / "checkout"
         self.assertEqual(self.git(checkout, "rev-list", "--parents", "-1", "HEAD").split(),
                          [self.job["head"], self.base, self.previous])
         self.assertEqual(self.job["previous_head"], self.previous)
         self.assertEqual(self.job["phase"], "publish")
         self.assertEqual(self.job["paths"], ["README.md"])
-        self.stubs["local_check"].assert_called_once()
-        self.stubs["local_e2e"].assert_called_once()
+        self.assertNotIn("recovery_review_pending", self.job)
+        self.assertEqual(self.job["review"], "new-review")
+        self.stubs["local_check"].assert_not_called()
+        self.stubs["local_e2e"].assert_not_called()
 
     def test_競合していないファイルを変更したら検査や公開に進まない(self):
         def codex(directory, *_):
@@ -453,7 +463,7 @@ class ConflictRecoveryTest(unittest.TestCase):
 
         with patch.dict(self.repair.__globals__, dict(self.stubs, codex_events=codex)):
             with self.assertRaisesRegex(STOP, "競合箇所以外"):
-                self.repair(self.directory, self.job, self.base, None)
+                self.repair(self.directory, self.job, self.base)
         self.stubs["local_check"].assert_not_called()
         self.assertNotIn("previous_head", self.job)
 
@@ -461,13 +471,14 @@ class ConflictRecoveryTest(unittest.TestCase):
         codex = Mock(return_value=("implementation", "未解消"))
         with patch.dict(self.repair.__globals__, dict(self.stubs, codex_events=codex)):
             with self.assertRaises(subprocess.CalledProcessError):
-                self.repair(self.directory, self.job, self.base, None)
+                self.repair(self.directory, self.job, self.base)
         self.stubs["local_check"].assert_not_called()
 
-    def test_過去にマージ先の更新で止まった管理下のPRを再判定する(self):
+    def test_過去にローカルの画面検査で止まった管理下のPRを再判定する(self):
         tick = RUNNER["tick"]
         cache = Path("/cache")
-        for number, reason in [(10, "独立レビューの合格を確認できません。"), (11, RUNNER["BASE_MOVED"])]:
+        local_failure = "競合解消を停止しました。E2E のビルドまたは画面検査が失敗しました。e2e.log を確認してください。"
+        for number, reason in [(10, "独立レビューの合格を確認できません。"), (11, local_failure)]:
             state = self.directory / str(number)
             state.mkdir()
             (state / "state.json").write_text(json.dumps(dict(
@@ -540,14 +551,14 @@ class CiGateTest(unittest.TestCase):
             pr["head"]["sha"] = "human-edit"
             with self.assertRaisesRegex(STOP, "PR のコミット"):
                 MERGE(None, job)
-        repair.assert_called_once_with(None, job, "new-base", None)
+        repair.assert_called_once_with(None, job, "new-base")
         check.assert_not_called()
         self.assertEqual(commands, [])
 
     def test_修正コミットがPRに届くまで新しいCIの判定を始めない(self):
         repo = RUNNER["REPO"]
         job = {"number": 11, "pull": 12, "head": "resolved", "previous_head": "reviewed",
-               "base": "current", "branch": "work"}
+               "base": "current", "branch": "work", "recovery_review_pending": True}
         pr = {"state": "open", "merged": False, "draft": True,
               "head": {"sha": "reviewed", "repo": {"full_name": repo}, "ref": "work"},
               "base": {"repo": {"full_name": repo}, "ref": "main"}}
@@ -563,10 +574,55 @@ class CiGateTest(unittest.TestCase):
             self.assertEqual(job["previous_head"], "reviewed")
             pr["head"]["sha"] = "resolved"
             MERGE(Path("/state/11"), job)
-        git.assert_called_once_with(Path("/state/11/recovery/checkout"), "push", "origin", "resolved:refs/heads/work")
+        git.assert_called_once_with(Path("/state/11/recovery-ci/checkout"), "push", "origin", "resolved:refs/heads/work")
         self.assertNotIn("previous_head", job)
         self.assertIn("recovered_at", job)
         check.assert_not_called()
+
+    def test_修正後のCIと独立レビューの両方が通った場合だけマージする(self):
+        repo = RUNNER["REPO"]
+        job = {"number": 11, "pull": 12, "head": "resolved", "base": "current", "branch": "work",
+               "recovered_at": "9999-01-01T00:00:00+00:00", "recovery_review_pending": True}
+        pr = {"state": "open", "merged": False, "draft": True, "mergeable": True,
+              "head": {"sha": "resolved", "repo": {"full_name": repo}, "ref": "work"},
+              "base": {"repo": {"full_name": repo}, "ref": "main"}}
+        commands = []
+        def approve(_, saved):
+            saved.pop("recovery_review_pending")
+
+        review = Mock(side_effect=approve)
+        check = Mock(side_effect=[False, True, True, True, False, True])
+
+        def run(*args):
+            commands.append(args)
+            pr.update(merged=True, merge_commit_sha="squashed")
+
+        stubs = {
+            "save": Mock(), "unchanged_issue": Mock(return_value=True), "main_head": Mock(return_value="current"),
+            "github": Mock(return_value=pr), "ensure_no_other_pull": Mock(), "run": run,
+            "successful_ci": check, "review_recovery": review, "ready_to_merge": Mock(return_value=True),
+        }
+        with patch.dict(MERGE.__globals__, stubs):
+            MERGE(None, job)
+            review.assert_not_called()
+            pr["mergeable"] = False
+            with self.assertRaisesRegex(STOP, "競合"):
+                MERGE(None, job)
+            review.assert_not_called()
+            pr["mergeable"] = True
+            review.side_effect = STOP("差し戻し")
+            with self.assertRaisesRegex(STOP, "差し戻し"):
+                MERGE(None, job)
+            self.assertEqual(commands, [])
+            review.side_effect = approve
+            MERGE(None, job)
+            self.assertEqual(commands, [])
+            MERGE(None, job)
+            self.assertEqual(commands, [])
+            MERGE(None, job)
+        self.assertEqual(commands, [("gh", "pr", "merge", "12", "--repo", repo,
+                                     "--squash", "--match-head-commit", "resolved")])
+        self.assertEqual(job["phase"], "merged")
 
     def test_下書き解除中にmainが進んだら下書きに戻す(self):
         main = iter(["reviewed-base", "new-base"])
