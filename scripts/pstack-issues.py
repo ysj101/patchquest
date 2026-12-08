@@ -38,9 +38,14 @@ FAILURE_EXCERPT_LINES = 200
 MAX_FIX_ROUNDS = 1
 MAX_REVIEW_ROUNDS = 1
 CI_TIMEOUT_MINUTES = 20
+BASE_MOVED = "マージ先が進んだため、新しい基準でのレビューが必要です。"
 
 
 class Stop(Exception):
+    pass
+
+
+class BaseMoved(Stop):
     pass
 
 
@@ -534,9 +539,129 @@ def successful_ci(job, pull):
     return REQUIRED_JOBS <= {job["name"] for job in jobs["jobs"] if job["conclusion"] == "success"}
 
 
+def main_head():
+    return github(f"repos/{REPO}/branches/main")["commit"]["sha"]
+
+
 def ensure_base(job):
-    if github(f"repos/{REPO}/branches/main")["commit"]["sha"] != job["base"]:
-        raise Stop("マージ先が進んだため、新しい基準でのレビューが必要です。")
+    if main_head() != job["base"]:
+        raise BaseMoved(BASE_MOVED)
+
+
+def diff_names(checkout, *revisions):
+    raw = git(checkout, "-c", "core.fileMode=true", "diff", "--name-only", "--no-renames", "-z", *revisions, raw=True)
+    return {os.fsdecode(path) for path in raw.split(b"\0") if path}
+
+
+def resolve_conflicts(directory, base, head, scope, request, implementation):
+    checkout = directory / "checkout"
+    try:
+        git(checkout, "-c", "rerere.enabled=false", "merge", "--no-ff", "--no-commit", head)
+    except subprocess.CalledProcessError:
+        if not diff_names(checkout, "--diff-filter=U"):
+            raise
+    if git(checkout, "rev-parse", "MERGE_HEAD") != head:
+        raise Stop("取り込むコミットを確認できません。")
+    conflicts = diff_names(checkout, "--diff-filter=U")
+    if not conflicts:
+        return implementation, "Git が変更を取り込みました。"
+    if not conflicts <= scope:
+        raise Stop("元の PR の範囲外で競合しています。")
+    for path in conflicts:
+        validate_path(checkout, path)
+        file = checkout / path
+        if MISSION_TEST.fullmatch(path) or not file.is_file():
+            raise Stop(f"自動で解消できる通常ファイルの競合ではありません: {path!r}")
+        with file.open("rb") as content:
+            if b"<<<<<<< " not in content.read(MAX_PATCH_BYTES):
+                raise Stop(f"テキストの競合箇所を確認できません: {path!r}")
+    entries = git(checkout, "ls-files", "--unmerged", "-z", raw=True)
+    if len(entries.split(b"\0")[:-1]) != len(conflicts) * 3 or any(
+        not entry.startswith((b"100644 ", b"100755 "))
+        for entry in entries.split(b"\0") if entry
+    ):
+        raise Stop("ファイルの追加・削除や種類の変更を含む競合は個別対応が必要です。")
+    index = git(checkout, "ls-files", "--stage", "-z", raw=True)
+    conflict_request = directory / "resolve-request.md"
+    conflict_request.write_text(
+        request + "\n## 競合の解消\n\n"
+        "作業コピーには最新の main と元の PR の競合箇所が残っています。両方の意図を保って、"
+        "次のファイルの競合箇所だけを編集してください。Git の追加、コミット、外部操作は行わないでください。"
+        "安全性に関わる処理や教材の内容は変更しないでください。判断できない場合は理由を報告してください。\n\n"
+        + "\n".join(f"- {path!r}" for path in sorted(conflicts)) + "\n"
+    )
+    implementation, result = codex_events(directory, "resolve", "implement", str(conflict_request))
+    if (
+        git(checkout, "rev-parse", "HEAD") != base
+        or git(checkout, "rev-parse", "MERGE_HEAD") != head
+        or git(checkout, "ls-files", "--stage", "-z", raw=True) != index
+        or not diff_names(checkout) <= conflicts
+        or git(checkout, "ls-files", "--others", "--exclude-standard")
+    ):
+        raise Stop("競合箇所以外の変更か、作業コピーの想定外の操作を検出しました。")
+    for path in conflicts:
+        validate_path(checkout, path)
+        if not (checkout / path).is_file():
+            raise Stop(f"競合の解消後にファイルを確認できません: {path!r}")
+    git(checkout, "--literal-pathspecs", "add", "--", *sorted(conflicts))
+    return implementation, result
+
+
+def repair(directory, job, base, cache):
+    if job.get("previous_head") or job.get("recovered_at"):
+        raise Stop("競合解消を試みたあとにマージ先が進みました。再レビューが必要です。")
+    job.update(phase="repairing")
+    save(directory, job)
+    recovery = directory / "recovery"
+    recovery.mkdir(mode=0o700)
+    checkout = recovery / "checkout"
+    previous = job["head"]
+    run("git", "clone", "--quiet", "--no-checkout", REMOTE, str(checkout))
+    if git(checkout, "rev-parse", "origin/main") != base:
+        raise Stop("競合解消の準備中にマージ先が進みました。")
+    git(checkout, "merge-base", "--is-ancestor", job["base"], previous)
+    scope = diff_names(checkout, job["base"], previous)
+    git(checkout, "switch", "--detach", base)
+    request = (directory / "request.md").read_text()
+    implementation, result = resolve_conflicts(recovery, base, previous, scope, request, job["implement"])
+    paths = validate_change(checkout, base)
+    if not set(paths) <= scope:
+        raise Stop("解消後の差分が元の PR の範囲を超えています。")
+    git(checkout, "commit", "-m", f"fix: Issue #{job['number']} の競合を解消する")
+    head, *parents = git(checkout, "rev-list", "--parents", "-n", "1", "HEAD").split()
+    if parents != [base, previous]:
+        raise Stop("競合解消後のコミットを確認できません。")
+    prepare_checkout(recovery, cache)
+    local_check(recovery)
+    e2e = local_e2e(recovery)
+    review_request = recovery / "review-request.md"
+    review_request.write_text(
+        request + "\n## 競合解消の確認\n\n最新の main と元の PR の意図が両方保たれているか確認してください。\n"
+        + result + check_summary(recovery) + e2e
+    )
+    review, message = codex_events(recovery, "review", "review-json", str(review_request), base, head)
+    verdict = json.loads(message)
+    if (
+        review in {implementation, job["review"]} or verdict.get("head") != head
+        or verdict.get("approved") is not True or not verdict.get("summary", "").strip()
+    ):
+        raise Stop("競合解消後の独立レビューの合格を確認できません。")
+    job.pop("reason", None)
+    job.update(phase="publish", base=base, head=head, previous_head=previous,
+               implement=implementation, review=review, paths=paths)
+    save(directory, job)
+
+
+def push_repair(directory, job, pr):
+    if not pr["draft"]:
+        run("gh", "pr", "ready", str(job["pull"]), "--repo", REPO, "--undo")
+    if pr["head"]["sha"] == job["previous_head"]:
+        checkout = directory / "recovery" / "checkout"
+        git(checkout, "push", "origin", f"{job['head']}:refs/heads/{job['branch']}")
+        return
+    job.pop("previous_head")
+    job["recovered_at"] = datetime.now(timezone.utc).isoformat()
+    save(directory, job)
 
 
 def ready_to_merge(pull, draft, job):
@@ -557,7 +682,7 @@ def ready_to_merge(pull, draft, job):
     return False
 
 
-def merge(directory, job):
+def merge(directory, job, cache=None):
     pull = job.get("pull")
     if not pull:
         if not unchanged_issue(job):
@@ -574,13 +699,23 @@ def merge(directory, job):
     if not unchanged_issue(job):
         return
     if (
-        pr["state"] != "open" or pr["head"]["sha"] != job["head"]
-        or pr["head"]["repo"]["full_name"] != REPO or pr["head"]["ref"] != job["branch"]
+        pr["state"] != "open" or pr["head"]["sha"] not in {job["head"], job.get("previous_head")}
+        or (pr["head"]["repo"] or {}).get("full_name") != REPO or pr["head"]["ref"] != job["branch"]
         or pr["base"]["repo"]["full_name"] != REPO or pr["base"]["ref"] != "main"
     ):
         raise Stop("PR のコミット、ブランチまたは状態が変わりました。")
+    base = main_head()
+    if base != job["base"]:
+        ensure_no_other_pull(job["number"], job["branch"])
+        repair(directory, job, base, cache)
+        return
+    if job.get("previous_head"):
+        ensure_no_other_pull(job["number"], job["branch"])
+        push_repair(directory, job, pr)
+        return
     if not successful_ci(job, pull):
-        opened = datetime.fromisoformat(pr["created_at"].replace("Z", "+00:00"))
+        ci_start = job.get("recovered_at") or pr["created_at"]
+        opened = datetime.fromisoformat(ci_start.replace("Z", "+00:00"))
         if datetime.now(timezone.utc) - opened > timedelta(minutes=CI_TIMEOUT_MINUTES):
             raise Stop("制限時間内に対象コミットの必須検査を確認できませんでした。")
         return
@@ -599,7 +734,9 @@ def merge(directory, job):
 def tick(root, cache):
     for file in sorted(root.glob("*/state.json")):
         job = json.loads(file.read_text())
-        if job["phase"] == "publish":
+        if job["phase"] == "publish" or (
+            job["phase"] == "stopped" and job.get("reason") == BASE_MOVED and job.get("pull")
+        ):
             if "targets" not in job:
                 if job.get("target") not in LEGACY_DOC_TARGETS:
                     stop_job(file.parent, job, "公開待ちの変更範囲を確認できません。")
@@ -614,6 +751,8 @@ def tick(root, cache):
             return
         if job["phase"] == "building":
             stop_job(file.parent, job, "実装中に終了したため、作業コピーを残して停止しました。")
+        if job["phase"] == "repairing":
+            stop_job(file.parent, job, "競合解消中に終了したため、作業コピーを残して停止しました。")
     issues = json.loads(run(
         "gh", "issue", "list", "--repo", REPO, "--state", "open", "--author", OWNER,
         "--label", READY, "--json", "number", "--limit", "100",
@@ -657,7 +796,9 @@ def process(directory, job, cache):
     try:
         if job["phase"] == "building":
             build(directory, job, cache)
-        merge(directory, job)
+        merge(directory, job, cache)
+    except BaseMoved:
+        print(f"Issue #{job['number']}: マージ先が進んだため、次回の定期確認で再判定します。", flush=True)
     except (Stop, ValueError, OSError, subprocess.SubprocessError) as error:
         if isinstance(error, subprocess.CalledProcessError):
             details = error.stderr or error.stdout
@@ -667,7 +808,10 @@ def process(directory, job, cache):
         if job["phase"] == "publish" and isinstance(error, subprocess.SubprocessError):
             print(f"Issue #{job['number']}: GitHub の操作に失敗。次回再試行します。", flush=True)
             return
-        stop_job(directory, job, str(error) if isinstance(error, Stop) else type(error).__name__)
+        reason = str(error) if isinstance(error, Stop) else type(error).__name__
+        if job["phase"] == "repairing":
+            reason = f"競合解消を停止しました。{reason}"
+        stop_job(directory, job, reason)
 
 
 def main():

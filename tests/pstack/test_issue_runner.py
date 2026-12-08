@@ -382,6 +382,110 @@ class BuildChecksTest(unittest.TestCase):
                 self.assertEqual(self.job.get("phase"), phase)
 
 
+class ConflictRecoveryTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        self.remote = self.directory / "repository"
+        self.remote.mkdir()
+        self.git(self.remote, "init", "-q", "-b", "main")
+        (self.remote / "README.md").write_text("旧版\n")
+        (self.remote / "other.md").write_text("変更しない行\n")
+        self.commit("共通の基準")
+        self.old_base = self.git(self.remote, "rev-parse", "HEAD")
+        self.git(self.remote, "switch", "-q", "-c", "codex/auto-ready-11")
+        (self.remote / "README.md").write_text("PR の変更\n")
+        self.commit("PR の変更")
+        self.previous = self.git(self.remote, "rev-parse", "HEAD")
+        self.git(self.remote, "switch", "-q", "main")
+        (self.remote / "README.md").write_text("main の変更\n")
+        self.commit("main の変更")
+        self.base = self.git(self.remote, "rev-parse", "HEAD")
+        (self.directory / "request.md").write_text("## 完了条件\n説明を更新する。\n")
+        self.job = {
+            "number": 11, "pull": 12, "phase": "publish", "branch": "codex/auto-ready-11",
+            "head": self.previous, "base": self.old_base, "implement": "old-implementation",
+            "review": "old-review",
+        }
+        self.repair = RUNNER["repair"]
+        self.stubs = {
+            "REMOTE": str(self.remote), "git": self.git, "prepare_checkout": Mock(),
+            "local_check": Mock(), "local_e2e": Mock(return_value="E2E 合格"),
+            "check_summary": Mock(return_value="ローカル検査合格"),
+        }
+
+    def git(self, directory, *args, **options):
+        return RUNNER["git"](directory, "-c", "user.name=Test", "-c",
+                             "user.email=test@example.invalid", *args, **options)
+
+    def commit(self, message):
+        self.git(self.remote, "add", "--", "README.md", "other.md")
+        self.git(self.remote, "commit", "-qm", message)
+
+    def test_両方の変更を含むコミットを最新のmainに対して再レビューする(self):
+        def codex(directory, phase, *args):
+            checkout = directory / "checkout"
+            if phase == "resolve":
+                self.assertIn("<<<<<<<", (checkout / "README.md").read_text())
+                (checkout / "README.md").write_text("main の変更\nPR の変更\n")
+                return "new-implementation", "両方の変更を維持"
+            self.assertEqual(phase, "review")
+            self.assertEqual(args[-2], self.base)
+            self.assertIn("E2E 合格", Path(args[1]).read_text())
+            return "new-review", json.dumps({"head": args[-1], "approved": True, "summary": "確認済み"})
+
+        with patch.dict(self.repair.__globals__, dict(self.stubs, codex_events=codex)):
+            self.repair(self.directory, self.job, self.base, None)
+        checkout = self.directory / "recovery" / "checkout"
+        self.assertEqual(self.git(checkout, "rev-list", "--parents", "-1", "HEAD").split(),
+                         [self.job["head"], self.base, self.previous])
+        self.assertEqual(self.job["previous_head"], self.previous)
+        self.assertEqual(self.job["phase"], "publish")
+        self.assertEqual(self.job["paths"], ["README.md"])
+        self.stubs["local_check"].assert_called_once()
+        self.stubs["local_e2e"].assert_called_once()
+
+    def test_競合していないファイルを変更したら検査や公開に進まない(self):
+        def codex(directory, *_):
+            (directory / "checkout" / "other.md").write_text("意図しない変更\n")
+            return "implementation", "変更"
+
+        with patch.dict(self.repair.__globals__, dict(self.stubs, codex_events=codex)):
+            with self.assertRaisesRegex(STOP, "競合箇所以外"):
+                self.repair(self.directory, self.job, self.base, None)
+        self.stubs["local_check"].assert_not_called()
+        self.assertNotIn("previous_head", self.job)
+
+    def test_競合の印が残っていたら検査や公開に進まない(self):
+        codex = Mock(return_value=("implementation", "未解消"))
+        with patch.dict(self.repair.__globals__, dict(self.stubs, codex_events=codex)):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.repair(self.directory, self.job, self.base, None)
+        self.stubs["local_check"].assert_not_called()
+
+    def test_過去にマージ先の更新で止まった管理下のPRを再判定する(self):
+        tick = RUNNER["tick"]
+        cache = Path("/cache")
+        for number, reason in [(10, "独立レビューの合格を確認できません。"), (11, RUNNER["BASE_MOVED"])]:
+            state = self.directory / str(number)
+            state.mkdir()
+            (state / "state.json").write_text(json.dumps(dict(
+                self.job, number=number, phase="stopped", reason=reason, targets=[], input=["題名", "本文"],
+            )))
+        issue = {"state": "open", "title": "題名", "body": "本文", "labels": [{"name": "Ready"}]}
+        process = Mock()
+        with patch.dict(tick.__globals__, {
+            "read_issue": Mock(return_value=issue), "ready_by_owner": Mock(return_value=True), "process": process,
+        }):
+            tick(self.directory, cache)
+        process.assert_called_once()
+        directory, job, cache_path = process.call_args.args
+        self.assertEqual(directory, self.directory / "11")
+        self.assertEqual(job["number"], 11)
+        self.assertEqual(cache_path, cache)
+
+
 class CiGateTest(unittest.TestCase):
     def test_同じPRとコミットで必須ジョブが成功した場合だけ通す(self):
         run = {
@@ -413,24 +517,56 @@ class CiGateTest(unittest.TestCase):
             with self.assertRaises(STOP):
                 SUCCESSFUL_CI(job, 12)
 
-    def test_mainが進んだ下書きPRは変更しない(self):
+    def test_mainが進んだ管理下のPRは古いCIを使わず競合解消に進む(self):
         repo = RUNNER["REPO"]
         job = {"number": 11, "pull": 12, "head": "reviewed", "base": "reviewed-base", "branch": "work"}
         pr = {"state": "open", "merged": False, "draft": True,
               "head": {"sha": "reviewed", "repo": {"full_name": repo}, "ref": "work"},
               "base": {"repo": {"full_name": repo}, "ref": "main"}}
         commands = []
+        repair = Mock()
+        check = Mock()
         stubs = {
             "save": lambda *_: None,
             "unchanged_issue": lambda *_: True,
-            "successful_ci": lambda *_: True,
+            "successful_ci": check,
+            "repair": repair,
             "ensure_no_other_pull": lambda *_: None,
             "github": lambda url: pr if "/pulls/" in url else {"commit": {"sha": "new-base"}},
             "run": lambda *args: commands.append(args),
         }
-        with patch.dict(MERGE.__globals__, stubs), self.assertRaises(STOP):
+        with patch.dict(MERGE.__globals__, stubs):
             MERGE(None, job)
+            pr["head"]["sha"] = "human-edit"
+            with self.assertRaisesRegex(STOP, "PR のコミット"):
+                MERGE(None, job)
+        repair.assert_called_once_with(None, job, "new-base", None)
+        check.assert_not_called()
         self.assertEqual(commands, [])
+
+    def test_修正コミットがPRに届くまで新しいCIの判定を始めない(self):
+        repo = RUNNER["REPO"]
+        job = {"number": 11, "pull": 12, "head": "resolved", "previous_head": "reviewed",
+               "base": "current", "branch": "work"}
+        pr = {"state": "open", "merged": False, "draft": True,
+              "head": {"sha": "reviewed", "repo": {"full_name": repo}, "ref": "work"},
+              "base": {"repo": {"full_name": repo}, "ref": "main"}}
+        git = Mock()
+        check = Mock()
+        stubs = {
+            "save": Mock(), "unchanged_issue": Mock(return_value=True), "main_head": Mock(return_value="current"),
+            "github": Mock(return_value=pr), "ensure_no_other_pull": Mock(), "git": git,
+            "successful_ci": check,
+        }
+        with patch.dict(MERGE.__globals__, stubs):
+            MERGE(Path("/state/11"), job)
+            self.assertEqual(job["previous_head"], "reviewed")
+            pr["head"]["sha"] = "resolved"
+            MERGE(Path("/state/11"), job)
+        git.assert_called_once_with(Path("/state/11/recovery/checkout"), "push", "origin", "resolved:refs/heads/work")
+        self.assertNotIn("previous_head", job)
+        self.assertIn("recovered_at", job)
+        check.assert_not_called()
 
     def test_下書き解除中にmainが進んだら下書きに戻す(self):
         main = iter(["reviewed-base", "new-base"])
