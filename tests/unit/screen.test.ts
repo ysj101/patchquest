@@ -1,7 +1,7 @@
 // 学習UIの画面の遷移表を確かめる。
 import { expect, it } from 'vitest';
 import { keysOf } from '../../platform/contract';
-import { SCREEN_MACHINE, nextScreen, type Screen } from '../../platform/ui/screen';
+import { SCREEN_MACHINE, isMissionScreen, nextScreen, type Screen } from '../../platform/ui/screen';
 
 const SCREENS = keysOf(SCREEN_MACHINE);
 const canShow = (from: Screen, to: Screen) => SCREEN_MACHINE[from].includes(to);
@@ -15,4 +15,8 @@ it('遷移表にある移り方では移った先を返し、ない移り方で�
   expect(nextScreen('preflight', 'exercise')).toBe('exercise');
   expect(nextScreen('exercise', 'list')).toBe('list');
   expect(() => nextScreen('list', 'exercise')).toThrow('画面 list から exercise へは移れません');
+});
+
+it('課題のページは、開始前チェックと演習画面だけ', () => {
+  expect(SCREENS.filter(isMissionScreen)).toEqual(['preflight', 'exercise']);
 });

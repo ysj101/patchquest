@@ -14,6 +14,9 @@ export const SCREEN_MACHINE: Readonly<Record<Screen, readonly Screen[]>> = {
   exercise: ['list', 'records', 'preflight'],
 };
 
+/** 課題のページ（URL が課題を指す画面）か。開始前チェックと演習画面がそう */
+export const isMissionScreen = (screen: Screen): boolean => screen === 'preflight' || screen === 'exercise';
+
 /** 画面を移り、移った先を返す。遷移表にない移り方なら失敗する */
 export function nextScreen(from: Screen, to: Screen): Screen {
   if (!SCREEN_MACHINE[from].includes(to)) throw new Error(`画面 ${from} から ${to} へは移れません`);
