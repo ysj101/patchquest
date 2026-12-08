@@ -165,8 +165,7 @@ test('調べ方・操作のしかたを持たない課題では調査タブ・�
   const investigation = page.getByRole('region', { name: '調査' });
   await openExercisePhase(page, '調査');
   await expect(investigation.getByRole('heading', { name: '調べ方' })).toHaveCount(0);
-  await expect(investigation.getByRole('region', { name: 'ヒント' })).toBeHidden();
-  await investigation.getByText('困ったときは', { exact: true }).click();
+  await expect(investigation.getByRole('button', { name: 'ヒント 1（見るところ）を見る' })).toBeVisible();
 
   await investigation.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await expect(investigation.locator('.hint')).toHaveCount(1);
@@ -192,8 +191,12 @@ test('対策タブでは、見るところ・調べ方のヒントを開いて�
   await openExercisePhase(page, '対策');
   const hints = repair.getByRole('region', { name: 'ヒント' });
   await expect(hints.getByRole('button', { name: /ヒント [12]/ })).toHaveCount(0);
-  await hints.getByRole('button', { name: 'ヒント 3（直し方）を見る' }).click();
-  await expect(hints.locator('.hint .eyebrow')).toHaveText('ヒント 3：直し方');
+  const fixHint = hints.getByRole('button', { name: 'ヒント 3（直し方）を見る' });
+  await expect(fixHint).toBeVisible();
+  await expect(hints.getByRole('heading', { name: 'ヒント', exact: true })).toHaveCount(0);
+  await expect(hints.getByRole('button', { name: 'ヒント の説明' })).toHaveCount(0);
+  await fixHint.press('Space');
+  await expect(hints.getByText('取得時（note.read）に所有者を照合する')).toBeVisible();
   // 直し方を開いたら、続けて解法を開ける
   await expect(hints.getByRole('button', { name: '解法を見る' })).toBeFocused();
 
@@ -202,7 +205,6 @@ test('対策タブでは、見るところ・調べ方のヒントを開いて�
   await openExercisePhase(page, '調査');
   await expect(investigation.locator('.hint .eyebrow')).toHaveText('ヒント 3：直し方');
   await expect(investigation.getByRole('button', { name: '解法を見る' })).toHaveCount(0);
-  await investigation.getByText('困ったときは', { exact: true }).click();
   await investigation.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
   await investigation.getByRole('button', { name: 'ヒント 2（調べ方）を見る' }).click();
   await expect(investigation.locator('.hint .eyebrow')).toHaveText(['ヒント 1：見るところ', 'ヒント 2：調べ方', 'ヒント 3：直し方']);

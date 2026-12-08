@@ -7,7 +7,6 @@ import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { questionPlace, seededOrder } from './choice-order';
 import { confirmDialog, radioOption, status, withCode } from './components';
 import { fill, h, renderGuard, sentenceLines } from './dom';
-import { headingWithInfo } from './info-popover';
 import { allBadgesAchieved } from '../progress/stages';
 import { nextMissions, solvedMissionIds, type NextMission } from './next-missions';
 import type { MissionFilter } from './effect-settings';
@@ -24,14 +23,12 @@ export interface HintActions {
  * （直している人に、調べるときのヒントを先に開かせない）
  */
 const HINT_SCOPE = {
-  all: { levels: [1, 2, 3], note: '困ったら、順番に開けます。見ても減点はありません。' },
-  repair: { levels: [3], note: '直し方のヒントです。調べるときのヒントは、調査へ戻ると見られます。見ても減点はありません。' },
+  all: [1, 2, 3],
+  repair: [3],
 } as const;
 type HintScope = keyof typeof HINT_SCOPE;
 
-/** ヒントの置き場所 1 つ。見出しの id は置き場所ごとに分ける */
 interface HintsPlace {
-  titleId: string;
   scope: HintScope;
   element: HTMLElement;
 }
@@ -44,10 +41,9 @@ export class HintsPanel {
 
   constructor(private readonly actions: HintActions) {}
 
-  /** 置き場所を 1 つ作り、その要素を返す。titleId は見出しの id で、置き場所ごとに違う値にする */
-  place(titleId: string, scope: HintScope = 'all'): HTMLElement {
-    if (this.places.some((place) => place.titleId === titleId)) throw new Error(`ヒントの置き場所「${titleId}」はすでにあります`);
-    const place = { titleId, scope, element: h('section', { class: 'tool-section hints', 'data-anchor': 'hints', 'aria-labelledby': titleId }) };
+  place(scope: HintScope): HTMLElement {
+    if (this.places.some((place) => place.scope === scope)) throw new Error(`ヒントの置き場所「${scope}」はすでにあります`);
+    const place = { scope, element: h('section', { class: 'tool-section hints', 'data-anchor': 'hints', 'aria-label': 'ヒント' }) };
     this.places.push(place);
     if (this.last) this.render(place, this.last);
     return place.element;
@@ -60,17 +56,16 @@ export class HintsPanel {
     for (const place of this.places) this.render(place, snapshot);
   }
 
-  private render({ titleId, scope, element }: HintsPlace, snapshot: ExerciseSnapshot): void {
+  private render({ scope, element }: HintsPlace, snapshot: ExerciseSnapshot): void {
     const { attempt, pack } = snapshot;
     const hadFocus = element.contains(document.activeElement);
-    const { levels, note } = HINT_SCOPE[scope];
+    const levels = HINT_SCOPE[scope];
     const hints = pack.manifest.hints.filter((hint) => isOneOf(levels, hint.level)).sort((a, b) => a.level - b.level);
     const next = hints.find((hint) => !attempt.hintsOpened.includes(hint.level));
     // 段階の順に並べる。開いた段階は本文を、まだの段階は最初の 1 つだけをボタンで出す（別の置き場所から、先の段階だけが開かれていることがある）
     const shown = hints.filter((hint) => hint === next || attempt.hintsOpened.includes(hint.level));
     fill(
       element,
-      headingWithInfo(h('h3', { id: titleId }, 'ヒント'), h('p', {}, note)),
       ...shown.map((hint) =>
         hint === next
           ? h('button', { type: 'button', class: 'button', on: { click: () => this.actions.openHint(hint.level) } }, `ヒント ${hint.level}（${HINT_LABEL[hint.level]}）を見る`)

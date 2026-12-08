@@ -94,15 +94,19 @@ test('キーボードで対策を選ぶとその場で使われ、説明は選�
 });
 
 test('ヒントは段階的に開け、解法は確認してから表示する', async ({ page }) => {
-  const hints = page.getByRole('region', { name: '調査' }).locator('[data-anchor="hints"]');
-  await expect(hints).toBeHidden();
-  await page.getByText('困ったときは', { exact: true }).press('Enter');
-  await hints.getByRole('button', { name: 'ヒント 1（見るところ）を見る' }).click();
-  await expect(hints).toContainText('ID を変えると何が返るか');
+  const hints = page.getByRole('region', { name: '調査' }).getByRole('region', { name: 'ヒント' });
+  const firstHint = hints.getByRole('button', { name: 'ヒント 1（見るところ）を見る' });
+  await expect(firstHint).toBeVisible();
+  await expect(hints.getByRole('heading', { name: 'ヒント', exact: true })).toHaveCount(0);
+  await expect(hints.getByRole('button', { name: 'ヒント の説明' })).toHaveCount(0);
+  await firstHint.press('Enter');
+  await expect(hints.getByText('ID を変えると何が返るか')).toBeVisible();
   await expect(hints.getByRole('button', { name: 'ヒント 2（調べ方）を見る' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await hints.getByRole('button', { name: 'ヒント 3（直し方）を見る' }).click();
-  await hints.getByRole('button', { name: '解法を見る' }).click();
+  await expect(hints.getByRole('button', { name: 'ヒント 3（直し方）を見る' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(hints.getByRole('button', { name: '解法を見る' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toContainText('記録に残ります');
   await page.getByRole('dialog').getByRole('button', { name: '解法を見る' }).click();
   await expect(hints).toContainText('note.read で所有者を照合する');
@@ -172,6 +176,8 @@ test('不合格のあと①に戻って、別の対策を選び直せる', async
 test('対策を適用した演習を続きから始めると、開始前チェックの後に前回の対策を適用し直して演習を始められる', async ({ page }) => {
   await verifyWith(page, '所有者を照合する');
   await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
+  const hints = repairPanel(page).getByRole('region', { name: 'ヒント' });
+  await hints.getByRole('button', { name: 'ヒント 3（直し方）を見る' }).click();
   await backToList(page).click();
 
   await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '続きから始める' }).click();
@@ -180,6 +186,8 @@ test('対策を適用した演習を続きから始めると、開始前チェ�
   await expect(resumed).toBeVisible();
   await openExercisePhase(page, '対策');
   await expect(page.getByText('使っている対策：所有者を照合する')).toBeVisible();
+  await expect(hints.getByText('取得時（note.read）に所有者を照合する')).toBeVisible();
+  await expect(hints.getByRole('button', { name: '解法を見る' })).toBeVisible();
   // 記録の合格は、再検証するまで現在の合格として扱わない
   await expect(seals(page)).toContainText('防御：記録あり（もう一度テストすると確定）');
   // 対策を外すと、使い直した知らせは合わなくなるので消える
@@ -230,20 +238,17 @@ test('見出しの ⓘ の説明は、下のボタンに重ならず、開いた
 test('区画の補足は ⓘ に畳んであり、キーボードで開いて読め、Esc で閉じる', async ({ page }) => {
   await openExercisePhase(page, '対策');
   const panel = page.getByRole('region', { name: '対策' });
-  await expect(panel).not.toContainText('直し方のヒントです。', { useInnerText: true });
   await expect(panel).not.toContainText('自動で確かめます', { useInnerText: true });
   await expect(panel).not.toContainText('スタンプは残ります', { useInnerText: true });
 
-  const hint = panel.getByRole('button', { name: 'ヒント の説明' });
-  await hint.focus();
-  await page.keyboard.press('Enter');
-  await expect(panel.getByRole('note').filter({ hasText: '直し方のヒントです。調べるときのヒントは、調査へ戻ると見られます。見ても減点はありません。' })).toBeVisible();
+  const verifyInfo = panel.getByRole('button', { name: '② テストする の説明' });
+  await verifyInfo.press('Enter');
+  const verifyNote = panel.getByRole('note').filter({ hasText: '攻撃を防げたか、ふだんの使い方ができるかを、自動で確かめます。' });
+  await expect(verifyNote).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(panel.getByRole('note').filter({ hasText: '直し方のヒントです。' })).toBeHidden();
-  await expect(hint).toBeFocused();
+  await expect(verifyNote).toBeHidden();
+  await expect(verifyInfo).toBeFocused();
 
-  await panel.getByRole('button', { name: '② テストする の説明' }).click();
-  await expect(panel.getByRole('note').filter({ hasText: '攻撃を防げたか、ふだんの使い方ができるかを、自動で確かめます。' })).toBeVisible();
   const reset = panel.locator('[data-anchor="reset"]');
   const resetButton = reset.getByRole('button', { name: '最初の状態に戻す' });
   await expect(resetButton).toBeHidden();
