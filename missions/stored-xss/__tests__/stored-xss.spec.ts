@@ -44,7 +44,6 @@ test('保存した攻撃コメントが別の利用者の画面で実行され�
   // 不合格の明細は、出来事を種類（dom.marker）ではなく、読める名前で呼ぶ
   await results(page).getByRole('button', { name: '詳しく見る', exact: true }).click();
   await expect(results(page)).toContainText('起きてはいけない出来事（画面でのスクリプトの実行）が起きた');
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await app.getByRole('button', { name: '共有ページ', exact: true }).click();
   await app.getByRole('button', { name: '共有ページ：今週の学習メモ' }).click();
   await expect(app.locator('.comment-body img')).toHaveCount(1);
@@ -53,7 +52,6 @@ test('保存した攻撃コメントが別の利用者の画面で実行され�
   await verifyWith(page, 'コメントをすべて表示しない');
   await expectSealMatchesVerdict(page);
   await expect(results(page)).toContainText('ふだんの使い方が壊れています', { timeout: 20_000 });
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await app.getByRole('button', { name: '共有ページ', exact: true }).click();
   await app.getByRole('button', { name: '共有ページ：今週の学習メモ' }).click();
   await expect(app.getByText(CAROL_COMMENT)).toHaveCount(0);
@@ -64,7 +62,6 @@ test('保存した攻撃コメントが別の利用者の画面で実行され�
   await expectSealMatchesVerdict(page);
   await expect(results(page)).toContainText('防御できました', { timeout: 20_000 });
   await expect(seals(page)).toContainText('防御：達成');
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
   await app.getByRole('button', { name: '共有ページ', exact: true }).click();
   await app.getByRole('button', { name: '共有ページ：今週の学習メモ' }).click();
   await expect(app.getByText(ATTACK)).toBeVisible();

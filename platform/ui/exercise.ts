@@ -15,8 +15,6 @@ export interface ExerciseActions {
   briefed(): void;
   /** 信頼された演習ハーネスとして、表示する利用者を切り替える */
   switchUser(actor: ActorKey): void;
-  /** 選んでいる利用者で、最初の画面を開き直す */
-  reloadView(): void;
   /** 現在の利用者として、ブラウザ内の呼び出しを送る。失敗したら理由を返す */
   send(request: AppRequest): Promise<string | null>;
 }
@@ -154,7 +152,7 @@ export class ExerciseView {
       this.workbench,
       h('aside', { class: 'desk-brief', 'aria-label': 'ステージの進み具合' }, this.stages.element, this.achievements.element),
       h('div', { class: 'app-pane' },
-        h('div', { class: 'preview-bar' }, this.users, h('button', { type: 'button', class: 'button button-quiet', on: { click: () => this.actions.reloadView() } }, '最初の画面を開き直す')),
+        h('div', { class: 'preview-bar' }, this.users),
         this.previewSlot,
         this.investigation.logSection,
       ),

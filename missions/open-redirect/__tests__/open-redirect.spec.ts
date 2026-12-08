@@ -26,13 +26,10 @@ const app = (page: Page) => preview(page);
 const leaving = (page: Page) => app(page).getByRole('heading', { name: '教材アプリの外へ移動するところでした' });
 const topPage = (page: Page) => app(page).getByRole('heading', { name: 'お知らせ', exact: true });
 
-/** 最初の画面を開き直し、「アドレスの入力」で next の値を入れて、サインインの画面を開く */
+/** 「アドレスの入力」で next の値を入れて、サインインの画面を開く */
 async function openSignIn(page: Page, next: string): Promise<void> {
-  // 描き直しを待たずに押すと、古い画面のリンクを押すことになり、あとから届く描き直しが、開いた画面を最初の画面に戻す
-  const latest = page.locator('.log-entry .log-no').first();
-  const before = await latest.innerText();
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
-  await expect(latest).not.toHaveText(before);
+  const backToTop = app(page).getByRole('link', { name: '教材アプリのトップへ戻る' });
+  if (await backToTop.isVisible()) await clickInPages(page, backToTop);
   await clickInPages(page, app(page).getByRole('link', { name: 'アドレスの入力' }));
   await app(page).getByRole('textbox', { name: /のあとに付ける値/ }).fill(next);
   await clickInPages(page, app(page).getByRole('button', { name: 'このアドレスを開く' }));

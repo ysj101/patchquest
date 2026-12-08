@@ -18,7 +18,7 @@ test('画面の「前のメモ」から事故を再現し、リンクを隠す�
   await verifyWith(page, '画面のリンクだけを隠す');
   await expectSealMatchesVerdict(page);
   await expect(results(page)).toContainText('まだ合格ではありません 攻撃をまだ防げていません。', { timeout: 15_000 });
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
+  await app.getByRole('button', { name: 'メモ', exact: true }).click();
   await openBobsFirstMemo(page);
   await expect(app.getByRole('button', { name: '← 前のメモ' })).toHaveCount(0);
 
@@ -32,7 +32,7 @@ test('画面の「前のメモ」から事故を再現し、リンクを隠す�
   await expectSealMatchesVerdict(page);
   await expect(results(page)).toContainText('防御できました', { timeout: 15_000 });
   await expect(seals(page)).toContainText('防御：達成');
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
+  await app.getByRole('button', { name: 'メモ', exact: true }).click();
   await openBobsFirstMemo(page);
   await app.getByRole('button', { name: '← 前のメモ' }).click();
   await expect(app.getByText('このメモを表示する権限がありません')).toBeVisible();

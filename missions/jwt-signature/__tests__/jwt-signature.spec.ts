@@ -87,9 +87,6 @@ test('トークンの中身を書き換えて他人のメモを取り出し、�
   await verifyWith(page, '鍵で署名を計算し直し、合ったトークンだけを受け付ける');
   await expectSealMatchesVerdict(page);
   await expectDefended(page);
-  await page.getByRole('button', { name: '最初の画面を開き直す' }).click();
-  // 描き直しが終わる前に画面を押すと、開いた「ログイントークン」の画面が最初の画面に戻される
-  await expect(page.getByText('bob として表示しています')).toBeAttached();
   await issueToken(page);
   await sendAs(page, 'alice');
   await expect(result(page)).toHaveText('トークンを受け付けられません（署名が合わない）');

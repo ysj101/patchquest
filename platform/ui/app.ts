@@ -71,7 +71,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
         viewer = actor;
         void showViewer(actor);
       },
-      reloadView: () => void showViewer(viewer),
       send: (request) => send(request),
     },
     {
@@ -275,7 +274,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   // 初期表示と利用者切り替えが同時に走ると描画要求がフレームへ逆順に届き、古い画面が後から上書きしうる。直列化して要求順に描画する。
-  // 同じ閲覧者の描き直しが実行中なら合流して 1 回にし、送った直後に「開き直す」を押しても画面が二度戻らないようにする。
   // fresh は状態を変えた直後（開始・初期化）の描き直しで、実行中の古い描画で代用できないので合流しない
   type ViewRequest = { actor: ActorKey; fresh?: boolean };
   const renderView = serialLatest(
