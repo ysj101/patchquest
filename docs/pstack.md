@@ -31,10 +31,12 @@ bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
 所有者は、自分の Issue の本文が以下の書式を満たしていることを確かめてから `Ready` ラベルを付ける。起票済みの Issue に付ける場合も同じ。
 
 - `## 完了条件` は必須。この見出しで、何を確かめれば完了と言えるかを書く。
-- `対象:` と `確認した課題:` は任意。`対象:` は変更範囲を絞りたいときに本文の先頭に書く。複数の対象は半角のコンマで区切る。
+- `対象:` と `確認した課題:` は任意。`対象:` は実装の手がかりになるパスがあるときに本文の先頭に書く。複数の対象は半角のコンマで区切る。
 
-対象は利用案内と、通常の画面操作やブラウザ実行環境の不具合。画面の修正は `platform/ui/` 直下の既存の TypeScript ファイルと `platform/styles.css` を扱える。通信の実行、対策の適用、安全性の判定、課題の作り直しは個別に扱う。利用案内・実行環境・テストの対象は `scripts/pstack-issues.py` の `OTHER_TARGETS` を参照する。
-`対象:` を書いた場合は、その指定と自動修正の範囲の両方に収まる変更だけを受け付ける。
+対象は利用案内と、通常の画面操作やブラウザ実行環境の不具合。完了条件を満たすために必要な実装・テスト・文書は、`対象:` の記載にかかわらず、新規ファイルも含めて変更できる。画面の受入条件に対応する Playwright の検査は `tests/e2e/` に追加または更新する。
+
+自動実装を動かす設定と依存を保護するため、`.github/`、`.githooks/`、`scripts/pstack-*`、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`.machine/` の差分は取り込まない。リポジトリ外のパス、シンボリックリンク、実行権限の変更や実行可能ファイルの追加も拒否する。
+課題の問題・解き方・教材の動作に関わる `missions/`、`catalog/`、`apps/` の変更は個別に扱う。通信の実行、対策の適用、安全性の判定は学習結果に直結するため、`platform/ui/security-*` と `scripts/pstack-issues.py` の `MANUAL_UI` が示す画面も保護する。依頼の題名・本文に教材や安全性の判断が含まれる場合も個別に扱う。
 
 ```markdown
 対象: platform/styles.css
@@ -47,7 +49,7 @@ bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
 
 画面不具合を確認した課題は、任意の `確認した課題:` 行に課題 ID だけを半角コンマで区切って書ける。行は本文の先頭か `対象:` の直後に置く。この行は、変更範囲の判定や実装・レビューへの依頼には含めない。
 
-Mac の実行環境で、専用の `CODEX_HOME`、認証済みの `gh`、`git`、`pnpm`、`node` を使えるようにしておく。次のコマンドをユーザーの `launchd` から定期的に実行する。
+Mac の実行環境で、専用の `CODEX_HOME`、認証済みの `gh`、`git`、`pnpm`、`node`、Chrome を使えるようにしておく。次のコマンドをユーザーの `launchd` から定期的に実行する。
 
 ```sh
 python3 scripts/pstack-issues.py --state /path/to/private-state \
@@ -56,5 +58,7 @@ python3 scripts/pstack-issues.py --state /path/to/private-state \
 ```
 
 状態の保存先は汎用の作業領域と分け、アクセスできる利用者を絞る。`--machine-cache` は既存の取得済みファイルを使う場合に指定する。常駐サービス用には、実行ファイル・状態や認証の保存先を macOS のユーザーサービスが読み取れる場所に置く。
+
+実装後、呼び出し元は `pnpm run lint:prune` で不要になった抑制を整理し、最終差分を検査してコミットする。`pnpm run check` のあとに `node scripts/build.mjs --test` と `pnpm exec playwright test --project chrome --project chrome-quiet` を Codex のサンドボックス外で実行する。出力は `e2e.log` に残し、失敗または時間切れなら停止する。成功したら、実行した検査ファイル、合否の集計、ログ末尾を独立レビューに渡す。演習用の機械を起動する `chrome-machine` はマージ後の CI で実行する。
 
 対応中の PR がある Issue、対象外の Issue、保留中の Issue は実装に渡さない。処理は一件ずつ行う。内容が変わった場合や、独立レビューまたは CI が合格しなかった場合はマージを止める。実装中に付いた保留のラベルは、外したときに同じ PR のマージ判定を再開する。実行結果と停止理由は状態の保存先に残る。マージするときはレビューを受けたコミットを GitHub に指定して squash マージする。

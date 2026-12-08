@@ -1,9 +1,10 @@
+import json
 from pathlib import Path
 import runpy
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 RUNNER = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/pstack-issues.py"))
@@ -33,7 +34,7 @@ class IssueGateTest(unittest.TestCase):
         self.assertIsNone(ELIGIBILITY(dict(self.issue, user={"login": "other"})))
         self.assertIsNone(ELIGIBILITY(dict(self.issue, state="closed")))
         with self.assertRaises(STOP):
-            ELIGIBILITY(dict(self.issue, body="対象: scripts/build.mjs\n\n## 完了条件\n修正"))
+            ELIGIBILITY(dict(self.issue, body="対象: docs/local-readme.md\n\n## 完了条件\n"))
 
     def test_保留は再判定できるが依頼内容の変更は止める(self):
         job = {"number": 11, "targets": ["docs/local-readme.md"],
@@ -57,19 +58,17 @@ class IssueGateTest(unittest.TestCase):
         with self.assertRaises(STOP):
             ELIGIBILITY(dict(self.issue, body=body + "\n隔離の変更も含む。"))
 
-    def test_画面のファイルは事前登録なしで指定できる(self):
-        targets = ["platform/ui/exercise.ts", "platform/ui/app.ts", "platform/styles.css"]
+    def test_対象欄はパスの種類や数を制限せず参考情報として受け付ける(self):
+        targets = [
+            "platform/ui/exercise.ts", "platform/ui/app.ts", "platform/styles.css",
+            "tests/e2e/new.spec.ts", "docs/spec.md", "missions/csp/manifest.ts", ".github/workflows/ci.yml",
+        ]
         conditions = "\n\n## 完了条件\n画面の案内を表示する。"
         body = "対象: " + ", ".join(targets) + conditions
         self.assertEqual(ELIGIBILITY(dict(self.issue, body=body)), targets)
-        for path in (
-            "platform/ui/request-sender.ts",
-            "platform/ui/security-status.ts",
-            "platform/ui/../orchestrator/orchestrator.ts",
-            "platform/ui/brand/mark.svg",
-        ):
-            with self.subTest(path=path), self.assertRaises(STOP):
-                ELIGIBILITY(dict(self.issue, body=f"対象: {path}" + conditions))
+        for hint in ("", "platform/ui/app.ts,", "platform/ui/app.ts, platform/ui/app.ts"):
+            with self.subTest(hint=hint), self.assertRaises(STOP):
+                ELIGIBILITY(dict(self.issue, body=f"対象: {hint}" + conditions))
 
     def test_対象の記載がない公開待ちの依頼も再判定できる(self):
         self.issue["body"] = "## 完了条件\n画面の案内を表示する。"
@@ -117,29 +116,6 @@ class IssueGateTest(unittest.TestCase):
             self.assertEqual(existing(285), [347, 348, 350, 351])
             self.assertEqual(existing(285, "work"), [348, 350, 351])
 
-    def test_指定ファイルの差分だけを通す(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            subprocess.run(["git", "init", "-q", directory], check=True)
-            git = lambda *args: RUNNER["git"](root, *args)
-            (root / "README.md").write_text("旧版\n")
-            (root / "other.md").write_text("現状\n")
-            screen = root / "platform/ui/exercise.ts"
-            screen.parent.mkdir(parents=True)
-            screen.write_text("旧版\n")
-            git("add", "--", "README.md", "other.md", "platform/ui/exercise.ts")
-            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test")
-            base = git("rev-parse", "HEAD")
-            (root / "README.md").write_text("新版\n")
-            self.assertEqual(VALIDATE_CHANGE(root, base, ["README.md"]), ["README.md"])
-            screen.write_text("新版\n")
-            self.assertEqual(VALIDATE_CHANGE(root, base, []), ["README.md", "platform/ui/exercise.ts"])
-            with self.assertRaises(STOP):
-                VALIDATE_CHANGE(root, base, ["README.md"])
-            (root / "other.md").write_text("対象外の変更\n")
-            with self.assertRaises(STOP):
-                VALIDATE_CHANGE(root, base, [])
-
     def test_最後にReadyを付けた人が所有者なら通す(self):
         check = RUNNER["ready_by_owner"]
         events = [
@@ -152,6 +128,178 @@ class IssueGateTest(unittest.TestCase):
             self.assertTrue(check(285))
             events[0]["event"] = "unlabeled"
             self.assertFalse(check(285))
+
+
+class ChangeGateTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.git("init", "-q")
+        self.write("README.md", "旧版\n")
+        self.write("platform/ui/exercise.ts", "旧版\n")
+        self.git("add", "--", "README.md", "platform/ui/exercise.ts")
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test")
+        self.base = self.git("rev-parse", "HEAD")
+
+    def git(self, *args):
+        return RUNNER["git"](self.root, *args)
+
+    def write(self, path, content="追加\n"):
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(content)
+        return file
+
+    def test_対象欄にない既存ファイルと新規のテストや文書を取り込む(self):
+        self.write("README.md", "新版\n")
+        self.write("platform/ui/exercise.ts", "新版\n")
+        paths = [
+            "README.md", "platform/ui/exercise.ts", "platform/ui/new.ts",
+            "tests/e2e/new.spec.ts", "tests/e2e/画面\n確認.spec.ts", "docs/new guide.md", "docs/new.md",
+        ]
+        for path in paths[2:]:
+            self.write(path)
+        self.assertCountEqual(VALIDATE_CHANGE(self.root, self.base), paths)
+        self.assertEqual(self.git("diff", "--name-only"), "")
+        self.assertEqual(self.git("ls-files", "--others", "--exclude-standard"), "")
+        self.assertCountEqual(VALIDATE_CHANGE(self.root, self.base), paths)
+
+    def test_削除と名前変更を差分に取り込む(self):
+        self.git("mv", "README.md", "guide.md")
+        (self.root / "platform/ui/exercise.ts").unlink()
+        paths = ["README.md", "guide.md", "platform/ui/exercise.ts"]
+        self.assertCountEqual(VALIDATE_CHANGE(self.root, self.base), paths)
+        self.assertCountEqual(VALIDATE_CHANGE(self.root, self.base), paths)
+
+    def test_保護対象は新規ファイルでもステージ済みでも拒む(self):
+        for path in (
+            ".GitHub/workflows/ci.yml", ".githooks/pre-commit", "scripts/pstack-new.py",
+            "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".machine/cache/asset",
+            "platform/ui/security-status.ts", "platform/ui/request-sender.ts",
+            "missions/onboarding/content.ts", "catalog/index.ts", "apps/notes/index.ts",
+        ):
+            with self.subTest(path=path):
+                file = self.write(path)
+                with self.assertRaisesRegex(STOP, "保護対象"):
+                    VALIDATE_CHANGE(self.root, self.base)
+                self.git("add", "--", path)
+                with self.assertRaisesRegex(STOP, "保護対象"):
+                    VALIDATE_CHANGE(self.root, self.base)
+                self.git("rm", "-f", "--", path)
+                self.assertFalse(file.exists())
+
+    def test_シンボリックリンクとファイルモードの変更を拒む(self):
+        link = self.root / "link"
+        link.symlink_to(self.root.parent)
+        with self.assertRaisesRegex(STOP, "シンボリックリンク"):
+            VALIDATE_CHANGE(self.root, self.base)
+        link.unlink()
+        (self.root / "README.md").chmod(0o755)
+        self.git("config", "core.fileMode", "false")
+        with self.assertRaisesRegex(STOP, "モード"):
+            VALIDATE_CHANGE(self.root, self.base)
+
+    def test_リポジトリ外のパスを拒む(self):
+        for path in ("../outside", "/tmp/outside", "docs/../../outside"):
+            with self.subTest(path=path), self.assertRaisesRegex(STOP, "リポジトリ内"):
+                RUNNER["validate_path"](self.root, path)
+
+    def test_HEADの移動と空の差分を拒む(self):
+        with self.assertRaisesRegex(STOP, "HEAD"):
+            VALIDATE_CHANGE(self.root, "別のコミット")
+        with self.assertRaisesRegex(STOP, "差分が空"):
+            VALIDATE_CHANGE(self.root, self.base)
+
+    def test_新規ファイルにも差分の上限と空白検査が適用される(self):
+        self.write("new.ts", "a" * RUNNER["MAX_PATCH_BYTES"] + "\n")
+        with self.assertRaisesRegex(STOP, "差分の上限"):
+            VALIDATE_CHANGE(self.root, self.base)
+        self.write("new.ts", "末尾に空白 \n")
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            VALIDATE_CHANGE(self.root, self.base)
+        self.assertIn("trailing whitespace", error.exception.stdout)
+
+
+class BuildChecksTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        (self.directory / "checkout" / "plans").mkdir(parents=True)
+        self.job = dict(number=11, branch="work", input=["画面の修正", "## 完了条件\n案内を確認"])
+        self.commands = Mock()
+        self.git = Mock(side_effect=lambda _, command, *args: "commit" if command == "rev-parse" else None)
+        self.codex = Mock(side_effect=[
+            ("implementation", "単体テストが成功。"),
+            ("review", '{"head":"commit","approved":true,"summary":"確認済み"}'),
+        ])
+        self.checked_paths = Mock(side_effect=[["docs/spec.md"], ["docs/spec.md", "eslint-suppressions.json"]])
+        self.stubs = {
+            "run": self.commands, "git": self.git, "codex_events": self.codex,
+            "validate_change": self.checked_paths, "prepare_checkout": Mock(), "save": Mock(),
+        }
+
+    def test_抑制を整理して差分を検査し直しE2Eの結果をレビューに渡す(self):
+        def run(*args, **options):
+            if args[:3] == ("pnpm", "exec", "playwright"):
+                self.assertIn("--project", args)
+                self.assertIn("chrome", args)
+                self.assertIn("chrome-quiet", args)
+                self.assertNotIn("chrome-machine", args)
+                self.assertEqual(options["timeout"], RUNNER["E2E_TIMEOUT_SECONDS"])
+                options["output"].write("画面の確認が成功\n")
+                Path(options["env"]["PLAYWRIGHT_JSON_OUTPUT_FILE"]).write_text(json.dumps({
+                    "stats": {"expected": 1, "unexpected": 0, "flaky": 0, "skipped": 1},
+                    "suites": [{"specs": [], "suites": [{"specs": [
+                        {"file": "tests/e2e/screen.spec.ts", "tests": [
+                            {"projectName": "chrome", "results": [{"status": "passed"}]},
+                            {"projectName": "chrome-quiet", "results": [{"status": "skipped"}]},
+                        ]},
+                    ]}]}],
+                }))
+
+        self.commands.side_effect = run
+        with patch.dict(RUNNER["build"].__globals__, self.stubs):
+            RUNNER["build"](self.directory, self.job, None)
+        self.assertEqual(self.checked_paths.call_count, 2)
+        self.assertEqual([call.args[:3] for call in self.commands.call_args_list[1:]], [
+            ("pnpm", "run", "lint:prune"), ("pnpm", "run", "check"),
+            ("node", "scripts/build.mjs", "--test"), ("pnpm", "exec", "playwright"),
+        ])
+        self.assertEqual(self.job["paths"], ["docs/spec.md", "eslint-suppressions.json"])
+        self.assertEqual(self.job["kind"], "fix")
+        review = self.codex.call_args.args
+        self.assertEqual(review[1:3], ("review", "review-json"))
+        request = Path(review[3]).read_text()
+        self.assertIn("## 呼び出し元が実行した E2E の結果", request)
+        self.assertIn("[chrome] tests/e2e/screen.spec.ts", request)
+        self.assertNotIn("[chrome-quiet] tests/e2e/screen.spec.ts", request)
+        self.assertIn("期待どおり 1、失敗 0、再試行で成功 0、未実行 1", request)
+        self.assertIn("画面の確認が成功", request)
+
+    def test_E2Eの失敗や時間切れを記録してレビューの前に止める(self):
+        for failure, reason in (
+            (subprocess.CalledProcessError(1, "playwright"), "失敗"),
+            (subprocess.TimeoutExpired("playwright", RUNNER["E2E_TIMEOUT_SECONDS"]), "制限時間"),
+        ):
+            with self.subTest(failure=failure):
+                self.codex.reset_mock()
+                self.codex.side_effect = [("implementation", "実装済み")]
+                self.checked_paths.side_effect = [["docs/spec.md"], ["docs/spec.md"]]
+
+                def run(*args, **options):
+                    if args[:3] == ("pnpm", "exec", "playwright"):
+                        options["output"].write("Playwright の診断\n")
+                        raise failure
+
+                self.commands.side_effect = run
+                with patch.dict(RUNNER["build"].__globals__, self.stubs), self.assertRaisesRegex(STOP, reason):
+                    RUNNER["build"](self.directory, self.job, None)
+                self.assertEqual(self.codex.call_count, 1)
+                self.assertIn("Playwright の診断", (self.directory / "e2e.log").read_text())
+                self.assertFalse((self.directory / "review-request.md").exists())
+                self.assertNotIn("phase", self.job)
 
 
 class CiGateTest(unittest.TestCase):
