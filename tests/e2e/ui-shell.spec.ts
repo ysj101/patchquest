@@ -1,6 +1,6 @@
 // 学習UI：アプリシェル・ミッション一覧・開始前チェック（Issue #11）
 import type { Page } from '@playwright/test';
-import { backToList, blockIndexedDb, enterAndReproduce, enterWorkbench, expect, launchButton, preflightHeading, settingsButton, tabTo, test, openHome, openMissions } from './fixtures';
+import { backToList, blockIndexedDb, enterAndReproduce, enterWorkbench, expect, launchButton, preflightHeading, settingsButton, tabTo, test, ticketSeals, openHome, openMissions, openMission } from './fixtures';
 import { showAdvancedMissions } from './mission-settings';
 
 const card = (page: Page, id: string) => page.locator(`[data-mission="${id}"]`);
@@ -146,11 +146,27 @@ test('キーボードだけで課題一覧から始めると、開始前チェ�
   await page.keyboard.press('Enter');
   await expect(page.locator('#exercise-title')).toBeFocused();
   await expect(page.locator('footer .fictional-label')).toContainText('学習用に、わざとセキュリティホールを入れた架空のサービスです。');
-  const stamps = page.getByRole('list', { name: 'スタンプ' });
-  await expect(stamps).toBeHidden();
-  await page.getByText('達成印', { exact: true }).press('Enter');
-  await expect(stamps).toBeVisible();
-  await expect(stamps).toContainText('再現：未達成');
+  await expect(ticketSeals(page)).toBeVisible();
+  await expect(ticketSeals(page).getByRole('listitem')).toContainText(['再現：未達成', '防御：未達成', '理解：未達成']);
+  await expect(page.getByText('達成印', { exact: true })).toHaveCount(0);
+});
+
+test('狭い画面では演習票が折り返し、達成印と操作が重ならない', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openMission(page, 'test-pack');
+  const header = page.locator('.ticket');
+  await expect(ticketSeals(page)).toBeInViewport({ ratio: 1 });
+  await expect(header.getByRole('button', { name: '課題一覧へ戻る' })).toBeInViewport({ ratio: 1 });
+  await expect(header.getByRole('button', { name: '設定' })).toBeInViewport({ ratio: 1 });
+  const rows = await header.evaluate((ticket) => {
+    const boxes = Array.from(ticket.children, (child) => child.getBoundingClientRect());
+    return {
+      wraps: boxes.some((box) => boxes.some((other) => box.bottom <= other.top)),
+      overlaps: boxes.some((box, index) => boxes.slice(index + 1).some((other) =>
+        box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)),
+    };
+  });
+  expect(rows).toEqual({ wraps: true, overlaps: false });
 });
 
 test('攻撃が成立しない課題は開始できず、理由と次の操作を示す', async ({ page }) => {
@@ -188,6 +204,8 @@ test('進捗を保存し、続きから始め、書き出し・読み込み・�
   await card(page, 'test-pack').getByRole('button', { name: '続きから始める' }).click();
   await enterWorkbench(page);
   await expect(page.locator('.exercise')).toHaveAttribute('data-attempt', ticket);
+  await expect(ticketSeals(page)).toBeVisible();
+  await expect(ticketSeals(page)).toContainText('再現：達成');
   await backToList(page).click();
 
   // 課題一覧に進捗の区画はなく、見出しの移動にも「進捗」はない

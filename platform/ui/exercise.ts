@@ -69,7 +69,6 @@ export class ExerciseView {
   private readonly stages: StageProgress;
   readonly achievements: AchievementToast;
   private readonly sealSlot = h('div', { class: 'ticket-seals' });
-  private readonly sealFold = h('details', { class: 'ticket-progress' }, h('summary', {}, '達成印'), this.sealSlot);
   private readonly sealGuard = renderGuard();
   private readonly panels: ExercisePanels;
   private readonly workbench = h('div', { class: 'workbench' });
@@ -104,7 +103,7 @@ export class ExerciseView {
         { class: 'ticket' },
         h('button', { type: 'button', class: 'button button-quiet ticket-back', on: { click: actions.back } }, '課題一覧へ戻る'),
         h('div', { class: 'ticket-main' }, this.title),
-        this.sealFold,
+        this.sealSlot,
         settingsButton(() => actions.openSettings()),
       ),
       this.resumeNote,
@@ -138,7 +137,6 @@ export class ExerciseView {
       ),
     );
     this.stages.reset();
-    this.sealFold.open = false;
     this.achievements.reset();
     const story = snapshot.pack.manifest.story;
     fill(
