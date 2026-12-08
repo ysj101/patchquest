@@ -36,7 +36,7 @@ bash scripts/pstack-codex.sh review /path/to/issue.md "$base_sha" "$head_sha"
 対象は利用案内と、通常の画面操作やブラウザ実行環境の不具合。完了条件を満たすために必要な実装・テスト・文書は、`対象:` の記載にかかわらず、新規ファイルも含めて変更できる。画面の受入条件に対応する Playwright の検査は `tests/e2e/` に追加または更新する。
 
 自動実装を動かす設定と依存を保護するため、`.github/`、`.githooks/`、`scripts/pstack-*`、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`.machine/` の差分は取り込まない。リポジトリ外のパス、シンボリックリンク、実行権限の変更や実行可能ファイルの追加も拒否する。
-課題の問題・解き方・教材の動作に関わる `missions/`、`catalog/`、`apps/` の変更は個別に扱う。通信の実行、対策の適用、安全性の判定は学習結果に直結するため、`platform/ui/security-*` と `scripts/pstack-issues.py` の `MANUAL_UI` が示す画面も保護する。依頼の題名・本文に教材や安全性の判断が含まれる場合も個別に扱う。
+課題の問題・解き方・教材の動作に関わる `missions/`、`catalog/`、`apps/` の変更は個別に扱う。画面の変更で壊れる `missions/<課題>/__tests__/*.spec.ts` の Playwright 検査だけは、確認内容を保つ範囲で更新できる。通信の実行、対策の適用、安全性の判定は学習結果に直結するため、`platform/ui/security-*` と `scripts/pstack-issues.py` の `MANUAL_UI` が示す画面も保護する。依頼の題名・本文に教材や安全性の判断が含まれる場合も個別に扱う。
 
 ```markdown
 対象: platform/styles.css

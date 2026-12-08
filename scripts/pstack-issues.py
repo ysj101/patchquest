@@ -18,6 +18,7 @@ LEGACY_DOC_TARGETS = {"README.md", "docs/local-readme.md"}
 PROTECTED_DIRECTORIES = {".github", ".githooks", ".machine", "apps", "catalog", "missions"}
 PROTECTED_FILES = {"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"}
 PROTECTED_PREFIXES = {"scripts/pstack-", "platform/ui/security-"}
+MISSION_TEST = re.compile(r"missions/[a-z0-9]+(?:-[a-z0-9]+)*/__tests__/[^/]+\.spec\.ts")
 MANUAL_UI = {"request-sender", "repair", "repair-record", "verdict", "vulnerability-terms"}
 REQUIRED_JOBS = {"品質ゲート・ビルド", "配布物の確認（Chrome）"}
 SCRIPT = Path(__file__).resolve().with_name("pstack-codex.sh")
@@ -197,7 +198,9 @@ def validate_path(root, name):
     if not path.parts or path.is_absolute() or ".." in path.parts:
         raise Stop(f"リポジトリ内のパスを確認できません: {name!r}")
     normalized = path.as_posix().casefold()
-    if any(normalized.startswith(prefix) for prefix in PROTECTED_PREFIXES) or any(
+    if MISSION_TEST.fullmatch(path.as_posix()):
+        pass
+    elif any(normalized.startswith(prefix) for prefix in PROTECTED_PREFIXES) or any(
         normalized == protected or normalized.startswith(protected + "/")
         for protected in protected_paths()
     ):
@@ -366,6 +369,7 @@ def build(directory, job, cache):
         "関連テスト（tests/e2e を含む）、文書、新規ファイルも変更できます。"
         f"次のパスや配下は変更しないでください: {', '.join(sorted(protected_paths()))}。"
         f"次で始まるパスも変更しないでください: {', '.join(sorted(PROTECTED_PREFIXES))}。"
+        "ただし画面の変更で壊れる課題の Playwright 検査（missions/<課題>/__tests__/*.spec.ts）は、確認内容を保ったまま更新できます。"
         "シンボリックリンク、ファイルモード、リポジトリ外のパスも変更しないでください。\n"
         "対象は利用案内と通常の画面表示、操作、起動と表示の不具合です。"
         "攻撃の開発・再現、通信を送信する処理、対策を適用する処理、安全性の判定、隔離やアクセス制御、"

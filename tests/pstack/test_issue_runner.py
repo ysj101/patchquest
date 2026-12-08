@@ -189,6 +189,13 @@ class ChangeGateTest(unittest.TestCase):
                 self.git("rm", "-f", "--", path)
                 self.assertFalse(file.exists())
 
+    def test_課題の画面検査だけは更新できるが教材そのものは拒む(self):
+        self.write("missions/onboarding/__tests__/onboarding.spec.ts")
+        self.assertEqual(VALIDATE_CHANGE(self.root, self.base), ["missions/onboarding/__tests__/onboarding.spec.ts"])
+        self.write("missions/onboarding/__tests__/helper.ts")
+        with self.assertRaisesRegex(STOP, "保護対象"):
+            VALIDATE_CHANGE(self.root, self.base)
+
     def test_シンボリックリンクとファイルモードの変更を拒む(self):
         link = self.root / "link"
         link.symlink_to(self.root.parent)
