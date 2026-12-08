@@ -163,7 +163,6 @@ export class InvestigationPanel {
   /** パックが調べ方を持つときだけ、操作より先に見せる。カードを 1 枚ずつ出す */
   private readonly approach = h('section', { class: 'tool-section approach', 'aria-labelledby': 'approach-title' });
   private readonly approachSlot = h('div', { hidden: true });
-  private readonly hints = h('details', { class: 'investigation-hints' }, h('summary', {}, '困ったときは'));
   private count = 0;
   private refs: Scope = {};
   private describers: AppDescribers = DESCRIBES_NOTHING;
@@ -177,9 +176,8 @@ export class InvestigationPanel {
       this.approachSlot,
       this.example,
       this.editor,
-      this.hints,
+      footer,
     );
-    this.hints.append(footer);
     this.logSection = h(
       'section',
       { class: 'log-section', 'aria-labelledby': 'log-title', 'data-anchor': 'investigation-log' },
@@ -192,7 +190,6 @@ export class InvestigationPanel {
   setup({ workedExample: example, approach, actions }: { workedExample?: WorkedExample; approach?: ApproachDef; actions: ActionDef[] }, refs: Scope, describers: AppDescribers): void {
     fill(this.example, example ? workedExample(example) : null);
     this.showApproach(approach, actions.length > 0);
-    this.hints.open = false;
     this.refs = refs;
     this.describers = describers;
     fill(this.actionList, ...actions.map((a) => this.actionForm(a)));

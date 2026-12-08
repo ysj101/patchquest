@@ -50,7 +50,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   /** プレビューと調査パネルで、いま操作している利用者 */
   let viewer: ActorKey = ANONYMOUS;
   const hints = new HintsPanel({ openHint: (level) => orchestrator.openHint(level), viewSolution: () => orchestrator.viewSolution() });
-  const repair = new RepairPanel({ apply: applyDefense, verify, reset: resetToInitial }, hints.place('repair-hints-title', 'repair'));
+  const repair = new RepairPanel({ apply: applyDefense, verify, reset: resetToInitial }, hints.place('repair'));
   const debrief = new DebriefPanel({
     answer: (answers) => {
       const correct = orchestrator.answerTransfer(answers);
@@ -78,7 +78,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     {
       repair: repair.element,
       debrief: debrief.element,
-      investigationFooter: hints.place('investigation-hints-title'),
+      investigationFooter: hints.place('all'),
       callout: resultEffects.element,
     },
     say,
