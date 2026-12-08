@@ -326,6 +326,23 @@ def e2e_summary(report_path, log_path):
     )
 
 
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def check_summary(directory):
+    try:
+        text = ANSI.sub("", (directory / "check.log").read_text(errors="replace"))
+    except OSError:
+        return ""
+    picked = [line.strip() for line in text.splitlines()
+              if line.strip().startswith(("Test Files", "Tests "))]
+    return (
+        "\n\n## 呼び出し元が実行した品質検査の結果\n\n"
+        "`pnpm run check`（型、lint、依存の境界、重複、未使用コード、ユニットテスト）が成功。\n\n"
+        + "".join(f"    {line}\n" for line in picked[-40:])
+    )
+
+
 def failure_excerpt(directory, error):
     log = directory / ("check.log" if isinstance(error, subprocess.CalledProcessError) else "e2e.log")
     try:
@@ -422,7 +439,9 @@ def build(directory, job, cache):
         git(checkout, "commit", *(["--amend"] if amend else []), "-m", f"{kind}: Issue #{job['number']} の不具合を直す")
         head = git(checkout, "rev-parse", "HEAD")
         review_request = directory / ("review-request.md" if review_round == 0 else f"review-request-{review_round + 1}.md")
-        review_request.write_text(request.read_text() + "\n## 実装担当が報告した確認結果\n" + result + e2e)
+        review_request.write_text(
+            request.read_text() + "\n## 実装担当が報告した確認結果\n" + result + check_summary(directory) + e2e
+        )
         review, message = codex_events(directory, "review" if review_round == 0 else f"review-{review_round + 1}",
                                        "review-json", str(review_request), main, head)
         verdict = json.loads(message)
