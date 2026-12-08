@@ -246,6 +246,7 @@ class BuildChecksTest(unittest.TestCase):
                 self.assertIn("--project", args)
                 self.assertIn("chrome", args)
                 self.assertIn("chrome-quiet", args)
+                self.assertIn("--retries=2", args)
                 self.assertNotIn("chrome-machine", args)
                 self.assertEqual(options["timeout"], RUNNER["E2E_TIMEOUT_SECONDS"])
                 options["output"].write("画面の確認が成功\n")

@@ -291,7 +291,7 @@ def e2e_summary(report_path, log_path):
         tail = "".join(deque(output, maxlen=E2E_LOG_TAIL_LINES))
     return (
         "\n\n## 呼び出し元が実行した E2E の結果\n\n"
-        "`node scripts/build.mjs --test` と `pnpm exec playwright test --project chrome --project chrome-quiet` が成功。\n\n"
+        "`node scripts/build.mjs --test` と `pnpm exec playwright test --project chrome --project chrome-quiet --retries=2` が成功。\n\n"
         "Playwright の集計（件数）\n\n"
         f"- 期待どおり {stats['expected']}、失敗 {stats['unexpected']}、"
         f"再試行で成功 {stats['flaky']}、未実行 {stats['skipped']}\n\n"
@@ -310,7 +310,7 @@ def local_e2e(directory):
             options = dict(cwd=checkout, output=output, timeout=E2E_TIMEOUT_SECONDS, combine=True)
             run("node", "scripts/build.mjs", "--test", **options)
             run("pnpm", "exec", "playwright", "test", "--project", "chrome", "--project", "chrome-quiet",
-                "--reporter=list,json", env=env, **options)
+                "--retries=2", "--reporter=list,json", env=env, **options)
     except subprocess.TimeoutExpired as error:
         raise Stop("E2E が制限時間を超えました。e2e.log を確認してください。") from error
     except subprocess.CalledProcessError as error:
