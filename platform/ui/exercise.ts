@@ -1,6 +1,6 @@
 // 演習画面（spec §10）。調査デスクの形で、上に演習票（課題・達成印）、
-// その下の帯に依頼を読み直す操作・ステージ、左に動く教材アプリと観測ログ、右に調査・対策・振り返りの道具、
-// 下に架空サービスの表示を置く
+// その下の帯に依頼を読み直す操作・ステージ、左に動く教材アプリ、右に調査・対策・振り返りの道具、
+// 下に架空サービスの表示を置く。観測ログは調査と対策のペインの末尾に置く
 import { ANONYMOUS, type ActorKey, type AppDescriptor, type AppRequest } from '../contract';
 import { sealStates, stageStates } from '../progress/stages';
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
@@ -89,7 +89,7 @@ export class ExerciseView {
       investigate: this.investigation.element,
       repair: extras.repair,
       debrief: extras.debrief,
-    });
+    }, this.investigation.logSection);
     this.buildWorkbench();
     this.element.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !this.briefing.hidden) {
@@ -163,7 +163,6 @@ export class ExerciseView {
       h('div', { class: 'app-pane' },
         h('div', { class: 'preview-bar' }, this.users, h('button', { type: 'button', class: 'button button-quiet', on: { click: () => this.actions.reloadView() } }, '最初の画面を開き直す')),
         this.previewSlot,
-        this.investigation.logSection,
       ),
       h('div', { class: 'tools' }, this.panels.element),
     );

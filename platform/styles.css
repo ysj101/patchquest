@@ -259,7 +259,7 @@ main > section > * + * { margin-top: 16px; }
 .ticket-progress .seals { margin-top: 6px; }
 .desk-status { margin-top: 24px; padding: 0 12px; font-size: 0.72rem; color: var(--muted); text-align: center; }
 
-/* 作業台：上の帯に依頼（重ねて出す）・ステージ・守るものと壊さないこと、左に教材アプリと観測ログ、右に道具。教材アプリに幅を残すため、依頼は列にしない */
+/* 作業台：上の帯に依頼（重ねて出す）・ステージ・守るものと壊さないこと、左に教材アプリ、右に調査・対策・振り返り。教材アプリに幅を残すため、依頼は列にしない */
 .workbench { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px 16px; align-items: start; margin-top: 8px; }
 /* 広い画面では教材アプリを道具と同じ幅まで広げる。狭い画面では道具の操作が切れないよう、道具を広く保つ */
 @media (min-width: 1400px) { .workbench { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -274,10 +274,11 @@ main > section > * + * { margin-top: 16px; }
 .preview-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .preview-slot { padding: 10px; }
 .preview-slot iframe { display: block; width: 100%; height: clamp(440px, 56vh, 620px); border: 0; border-radius: 6px; background: #fff; }
-.log-section { border-top: 1px solid var(--line); padding: 12px; display: grid; gap: 6px; }
+.log-section { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 6px; }
 .log-history { display: grid; gap: 6px; }
 .log-history > button { justify-self: start; }
-.log-recent-only > li:not(:first-child) { display: none; }
+/* 初期表示は最新3件。4件目以降は「以前の記録を表示」で、この並びのあとに出す（log-history.ts の件数と揃える） */
+.log-recent-only > li:nth-child(n + 4) { display: none; }
 .log-section h3 { font-size: 0.75rem; font-weight: 500; color: var(--muted); letter-spacing: 0.06em; }
 .tools { display: grid; gap: 16px; }
 
