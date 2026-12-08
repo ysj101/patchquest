@@ -103,7 +103,7 @@ export class ExerciseView {
         'header',
         { class: 'ticket' },
         h('button', { type: 'button', class: 'button button-quiet ticket-back', on: { click: actions.back } }, '課題一覧へ戻る'),
-        h('div', { class: 'ticket-main' }, this.title),
+        h('div', { class: 'ticket-main' }, this.panels.navigation, this.title),
         this.sealFold,
         settingsButton(() => actions.openSettings()),
       ),
@@ -172,6 +172,7 @@ export class ExerciseView {
   private setBriefingVisible(visible: boolean): void {
     this.briefing.hidden = !visible;
     this.workbench.hidden = visible;
+    this.panels.navigation.hidden = visible;
   }
 
   private openBriefing(): void {
