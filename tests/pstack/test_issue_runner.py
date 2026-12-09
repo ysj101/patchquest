@@ -493,10 +493,17 @@ class ConflictRecoveryTest(unittest.TestCase):
             existing_pulls=Mock(return_value=[12]), merge=Mock(),
         )
 
-    def test_登録した既存PRの競合解消を定期実行し手元に保存する(self):
+    def test_定期実行が既存PRのブランチだけに解消を反映する(self):
         queue_pull = RUNNER["queue_pull"]
-        stubs = self.existing_pull_stubs(self.existing_pull())
+        pull = self.existing_pull()
+        stubs = self.existing_pull_stubs(pull)
         self.git(self.remote, "branch", "observation-log", self.previous)
+        directory = self.directory / "pull-recovery" / "12"
+        state_file = directory / "state.json"
+
+        def github(_):
+            pull["head"]["sha"] = self.git(self.remote, "rev-parse", "observation-log")
+            return pull
 
         def codex(directory, phase, mode, request):
             self.assertEqual((phase, mode), ("resolve", "implement"))
@@ -506,17 +513,40 @@ class ConflictRecoveryTest(unittest.TestCase):
             file.write_text("main の変更\nPR の変更\n")
             return "new-implementation", "両方の案内を表示"
 
-        with patch.dict(queue_pull.__globals__, dict(stubs, codex_events=codex)):
+        with patch.dict(queue_pull.__globals__, dict(stubs, codex_events=codex, github=github)):
             queue_pull(self.directory, 12, 11)
             RUNNER["tick"](self.directory, None)
-        directory = self.directory / "pull-recovery" / "12"
-        job = json.loads((directory / "state.json").read_text())
-        self.assertEqual((job["phase"], job["head"]), ("prepared", self.previous))
+            job = json.loads(state_file.read_text())
+            self.assertEqual((job["phase"], job["head"]), ("publish-resolution", self.previous))
+            self.assertEqual(self.git(self.remote, "rev-parse", "observation-log"), self.previous)
+            RUNNER["tick"](self.directory, None)
+            RUNNER["tick"](self.directory, None)
         checkout = directory / "recovery" / "checkout"
         self.assertEqual(self.git(checkout, "rev-list", "--parents", "-1", "HEAD").split(),
                          [job["prepared_head"], self.base, self.previous])
-        self.assertEqual(self.git(self.remote, "rev-parse", "observation-log"), self.previous)
+        self.assertEqual(self.git(self.remote, "rev-parse", "observation-log"), job["prepared_head"])
+        self.assertEqual(self.git(self.remote, "rev-parse", "main"), self.base)
+        self.assertEqual(json.loads(state_file.read_text())["phase"], "published")
         stubs["merge"].assert_not_called()
+
+    def test_保存済みの解消は反映登録まで待ちPRが進んだ場合は送信しない(self):
+        pull = self.existing_pull()
+        stubs = self.existing_pull_stubs(pull)
+        directory = self.directory / "pull-recovery" / "12"
+        directory.mkdir(parents=True)
+        job = dict(self.job, phase="prepared", branch="observation-log", prepared_head="prepared")
+        RUNNER["save"](directory, job)
+        tick = RUNNER["tick_queued_pulls"]
+        with patch.dict(tick.__globals__, dict(stubs, git=Mock())):
+            self.assertFalse(tick(self.directory, None))
+            stubs["github"].assert_not_called()
+            RUNNER["queue_prepared_publication"](self.directory, 12)
+            pull["head"]["sha"] = self.base
+            tick(self.directory, None)
+            tick.__globals__["git"].assert_not_called()
+        saved = json.loads((directory / "state.json").read_text())
+        self.assertEqual(saved["phase"], "stopped")
+        self.assertIn("コミットが変わりました", saved["reason"])
 
     def test_別のリポジトリのPRや対象Issueと無関係なPRを登録しない(self):
         pull = self.existing_pull()

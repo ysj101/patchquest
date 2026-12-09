@@ -76,4 +76,6 @@ python3 scripts/pstack-issues.py --state /path/to/private-state \
   --codex-home /path/to/private-codex --queue-pull 380 --issue 358
 ```
 
-定期実行が登録時のコミットと最新の main を照合し、通常のテキストファイルの競合を解消して、`pull-recovery/<PR 番号>/recovery/checkout` にコミットを用意する。`pull-recovery/<PR 番号>/state.json` に結果、停止理由、確認用コミットが残る。PR への反映、必須 CI、レビュー、マージは別途行う。
+定期実行が通常のテキストファイルの競合を解消し、`pull-recovery/<PR 番号>/recovery/checkout` にコミットを用意する。登録時の PR のコミットと最新の main が保たれていれば、同じ PR のブランチにコミットを追加する。GitHub の必須チェックは更新した PR 上で確認できる。既存 PR のレビューとマージは通常の手順で行う。`pull-recovery/<PR 番号>/state.json` に結果、停止理由、確認用コミットが残る。
+
+以前の版で手元に保存した解消結果は、同じ保存先を使って `--publish-pull PR番号` で反映を登録できる。

@@ -37,6 +37,7 @@ E2E_LOG_TAIL_LINES = 20
 FAILURE_EXCERPT_LINES = 200
 MAX_FIX_ROUNDS = 1
 MAX_REVIEW_ROUNDS = 1
+MAX_PULL_PUBLISH_ATTEMPTS = 3
 CI_TIMEOUT_MINUTES = 20
 BASE_MOVED = "マージ先が進んだため、新しい基準でのレビューが必要です。"
 LEGACY_RECOVERY_STOPS = {
@@ -692,8 +693,21 @@ def queue_pull(root, number, issue_number):
     directory.parent.mkdir(mode=0o700, exist_ok=True)
     directory.mkdir(mode=0o700)
     save(directory, dict(number=issue_number, pull=number, input=fingerprint(issue),
-                         branch=branch, head=head, phase="queued"))
+                         branch=branch, head=head, phase="queued", publish_resolution=True))
     print(f"PR #{number} の競合解消を登録しました。", flush=True)
+
+
+def queue_prepared_publication(root, number):
+    directory = root / "pull-recovery" / str(number)
+    file = directory / "state.json"
+    if not file.is_file():
+        raise Stop(f"PR #{number} は登録されていません。")
+    job = json.loads(file.read_text())
+    if job["phase"] != "prepared":
+        raise Stop(f"PR #{number} の手元に保存した解消コミットを確認できません。")
+    job["phase"] = "publish-resolution"
+    save(directory, job)
+    print(f"PR #{number} への反映を登録しました。", flush=True)
 
 
 def check_queued_pull(job):
@@ -723,9 +737,39 @@ def prepare_queued_pull(directory, job):
     check_queued_pull(job)
     if main_head() != base or not unchanged_issue(job):
         raise Stop("解消中に main または Issue の状態が変わりました。")
-    job.update(phase="prepared", base=base, prepared_head=head, paths=paths)
+    phase = "publish-resolution" if job.get("publish_resolution") else "prepared"
+    job.update(phase=phase, base=base, prepared_head=head, paths=paths)
     save(directory, job)
     print(f"PR #{job['pull']} の競合解消コミットを手元に保存しました。", flush=True)
+    return True
+
+
+def publish_queued_pull(directory, job):
+    pull = job["pull"]
+    branch, remote_head = recovery_pull(pull)
+    prepared = job["prepared_head"]
+    if branch != job["branch"] or remote_head not in {job["head"], prepared}:
+        raise Stop("登録した PR のブランチまたはコミットが変わりました。")
+    if remote_head == prepared:
+        job["phase"] = "published"
+        save(directory, job)
+        print(f"PR #{pull} に競合解消コミットが反映されました。", flush=True)
+        return True
+    if not unchanged_issue(job):
+        return False
+    checkout = directory / "recovery" / "checkout"
+    if git(checkout, "rev-list", "--parents", "-n", "1", prepared).split() != [prepared, job["base"], job["head"]]:
+        raise Stop("作業コピーの競合解消コミットを確認できません。")
+    git(checkout, "diff", "--check", job["base"], prepared)
+    if main_head() != job["base"]:
+        raise Stop("競合解消後に main が進みました。")
+    ref = f"refs/heads/{branch}"
+    advertised = git(checkout, "ls-remote", "--refs", REMOTE, ref)
+    if advertised == f"{prepared}\t{ref}":
+        return True  # GitHub の PR 情報が追いつくまで再送しない。
+    if advertised != f"{job['head']}\t{ref}":
+        raise Stop("送信前に PR のブランチが更新または削除されました。")
+    git(checkout, "push", REMOTE, f"{prepared}:{ref}")
     return True
 
 
@@ -734,7 +778,7 @@ def tick_queued_pulls(root, cache):
         job = json.loads(file.read_text())
         if job["phase"] == "preparing":
             stop_job(file.parent, job, "競合解消中に終了したため、作業コピーを残して停止しました。")
-        if job["phase"] == "queued" and process(file.parent, job, cache):
+        if job["phase"] in {"queued", "publish-resolution"} and process(file.parent, job, cache):
             return True
     return False
 
@@ -907,7 +951,8 @@ def tick(root, cache):
 
 
 def stop_job(directory, job, message):
-    target = f"PR #{job['pull']}" if job["phase"] in {"queued", "preparing"} else f"Issue #{job['number']}"
+    existing_pull = job["phase"] in {"queued", "preparing", "publish-resolution"}
+    target = f"PR #{job['pull']}" if existing_pull else f"Issue #{job['number']}"
     job.update(phase="stopped", reason=message)
     save(directory, job)
     print(f"{target}: {message}", flush=True)
@@ -917,6 +962,8 @@ def process(directory, job, cache):
     try:
         if job["phase"] == "queued":
             return prepare_queued_pull(directory, job)
+        if job["phase"] == "publish-resolution":
+            return publish_queued_pull(directory, job)
         if job["phase"] == "building":
             build(directory, job, cache)
         merge(directory, job)
@@ -928,6 +975,14 @@ def process(directory, job, cache):
             if isinstance(details, bytes):
                 details = details.decode(errors="replace")
             (directory / "command-error.log").write_text(details or str(error))
+        if job["phase"] == "publish-resolution" and isinstance(error, subprocess.SubprocessError):
+            job["publish_attempts"] = job.get("publish_attempts", 0) + 1
+            if job["publish_attempts"] >= MAX_PULL_PUBLISH_ATTEMPTS:
+                stop_job(directory, job, "PR への反映を確認できませんでした。command-error.log を確認してください。")
+            else:
+                save(directory, job)
+                print(f"PR #{job['pull']}: 反映処理に失敗。次回再試行します。", flush=True)
+            return True
         if job["phase"] == "publish" and isinstance(error, subprocess.SubprocessError):
             print(f"Issue #{job['number']}: GitHub の操作に失敗。次回再試行します。", flush=True)
             return
@@ -942,13 +997,15 @@ def main():
     parser.add_argument("--state", type=Path, required=True)
     parser.add_argument("--codex-home", type=Path, required=True)
     parser.add_argument("--machine-cache", type=Path)
-    parser.add_argument("--queue-pull", type=int, metavar="PR")
+    enrollment = parser.add_mutually_exclusive_group()
+    enrollment.add_argument("--queue-pull", type=int, metavar="PR")
+    enrollment.add_argument("--publish-pull", type=int, metavar="PR")
     parser.add_argument("--issue", type=int, metavar="ISSUE")
     args = parser.parse_args()
     if (args.queue_pull is None) != (args.issue is None) or any(
-        number is not None and number < 1 for number in (args.queue_pull, args.issue)
+        number is not None and number < 1 for number in (args.queue_pull, args.publish_pull, args.issue)
     ):
-        parser.error("--queue-pull PR と --issue ISSUE に正の番号を指定してください。")
+        parser.error("--queue-pull PR --issue ISSUE または --publish-pull PR に正の番号を指定してください。")
     if not args.codex_home.is_absolute() or not args.codex_home.is_dir():
         parser.error("--codex-home に実行専用の絶対パスを指定してください。")
     os.environ["CODEX_HOME"] = str(args.codex_home.resolve())
@@ -957,12 +1014,14 @@ def main():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            if args.queue_pull is not None:
+            if args.queue_pull is not None or args.publish_pull is not None:
                 parser.exit(1, "別の処理が実行中です。終了してから PR を登録してください。\n")
             return
         try:
             if args.queue_pull is not None:
                 queue_pull(args.state.resolve(), args.queue_pull, args.issue)
+            elif args.publish_pull is not None:
+                queue_prepared_publication(args.state.resolve(), args.publish_pull)
             else:
                 tick(args.state.resolve(), args.machine_cache)
         except Stop as error:
