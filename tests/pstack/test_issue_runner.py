@@ -478,6 +478,7 @@ class ConflictRecoveryTest(unittest.TestCase):
         repo = RUNNER["REPO"]
         return {
             "state": "open", "user": {"login": RUNNER["OWNER"]}, "labels": [],
+            "draft": False, "merged": False, "mergeable": True, "mergeable_state": "clean",
             "head": {"repo": {"full_name": repo}, "ref": "observation-log", "sha": self.previous},
             "base": {"repo": {"full_name": repo}, "ref": "main"},
         }
@@ -526,7 +527,7 @@ class ConflictRecoveryTest(unittest.TestCase):
                          [job["prepared_head"], self.base, self.previous])
         self.assertEqual(self.git(self.remote, "rev-parse", "observation-log"), job["prepared_head"])
         self.assertEqual(self.git(self.remote, "rev-parse", "main"), self.base)
-        self.assertEqual(json.loads(state_file.read_text())["phase"], "published")
+        self.assertEqual(json.loads(state_file.read_text())["phase"], "review-resolution")
         stubs["merge"].assert_not_called()
 
     def test_保存済みの解消は反映登録まで待ちPRが進んだ場合は送信しない(self):
@@ -577,6 +578,67 @@ class ConflictRecoveryTest(unittest.TestCase):
         self.assertIn("コミットが変わりました", job["reason"])
         self.assertFalse((directory / "recovery").exists())
         codex.assert_not_called()
+
+    def published_pull(self):
+        pull = self.existing_pull()
+        pull["head"]["sha"] = "resolved"
+        directory = self.directory / "pull-recovery" / "12"
+        spec = directory / "recovery" / "checkout" / RUNNER["RECOVERY_BROWSER_SPEC"]
+        spec.parent.mkdir(parents=True)
+        spec.touch()
+        stubs = dict(self.existing_pull_stubs(pull), successful_ci=Mock(), review_resolution=Mock(),
+                     ensure_no_other_pull=Mock(), squash_pull=Mock())
+        issue = stubs["read_issue"].return_value
+        job = dict(self.job, phase="published", base=self.base, branch="observation-log", prepared_head="resolved",
+                   input=[issue["title"], issue["body"]], paths=["README.md"])
+        RUNNER["save"](directory, job)
+        return directory, pull, stubs
+
+    def test_公開済みPRの同じコミットのCIと独立レビューが通ったらマージする(self):
+        directory, pull, stubs = self.published_pull()
+        stubs["successful_ci"].side_effect = [False, True, True, True]
+        stubs["review_resolution"].return_value = "independent-review"
+        tick = RUNNER["tick_queued_pulls"]
+        with patch.dict(tick.__globals__, stubs):
+            self.assertFalse(tick(self.directory, None))
+            RUNNER["queue_published_merge"](self.directory, 12)
+            tick(self.directory, None)
+            stubs["review_resolution"].assert_not_called()
+            tick(self.directory, None)
+            stubs["squash_pull"].assert_not_called()
+            pull["mergeable_state"] = "blocked"
+            tick(self.directory, None)
+            stubs["squash_pull"].assert_not_called()
+            pull["mergeable_state"] = "clean"
+            tick(self.directory, None)
+            stubs["squash_pull"].assert_called_once_with(12, "resolved")
+            pull.update(merged=True, merge_commit_sha="squash-result")
+            tick(self.directory, None)
+        for args in stubs["successful_ci"].call_args_list:
+            self.assertEqual((args.args[0]["head"], args.args[1]), ("resolved", 12))
+        stubs["review_resolution"].assert_called_once()
+        job = json.loads((directory / "state.json").read_text())
+        self.assertEqual((job["phase"], job["merge_sha"]), ("merged", "squash-result"))
+
+    def test_独立レビューの差し戻しやmainの更新があれば既存PRをマージしない(self):
+        directory, _, stubs = self.published_pull()
+        stubs["successful_ci"].return_value = True
+        tick = RUNNER["tick_queued_pulls"]
+        with patch.dict(tick.__globals__, stubs):
+            RUNNER["queue_published_merge"](self.directory, 12)
+            saved = json.loads((directory / "state.json").read_text())
+            stubs["review_resolution"].side_effect = STOP("独立レビューで差し戻し")
+            tick(self.directory, None)
+            rejected = json.loads((directory / "state.json").read_text())
+            self.assertEqual(rejected["phase"], "stopped")
+            self.assertIn("差し戻し", rejected["reason"])
+            RUNNER["save"](directory, dict(saved, phase="merge-resolution", review="approved"))
+            stubs["main_head"].return_value = "advanced"
+            tick(self.directory, None)
+        changed = json.loads((directory / "state.json").read_text())
+        self.assertEqual(changed["phase"], "stopped")
+        self.assertIn("main が進んだ", changed["reason"])
+        stubs["squash_pull"].assert_not_called()
 
     def test_過去にローカルの画面検査で止まった管理下のPRを再判定する(self):
         tick = RUNNER["tick"]

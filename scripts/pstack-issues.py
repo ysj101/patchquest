@@ -14,6 +14,7 @@ REPO = "ysj101/patchquest"
 OWNER = "ysj101"
 REMOTE = f"https://github.com/{REPO}.git"
 READY = "Ready"
+HOLD_LABELS = {"pending", "blocked"}
 LEGACY_DOC_TARGETS = {"README.md", "docs/local-readme.md"}
 PROTECTED_DIRECTORIES = {".github", ".githooks", ".machine", "apps", "catalog", "missions"}
 PROTECTED_FILES = {"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"}
@@ -38,6 +39,7 @@ FAILURE_EXCERPT_LINES = 200
 MAX_FIX_ROUNDS = 1
 MAX_REVIEW_ROUNDS = 1
 MAX_PULL_PUBLISH_ATTEMPTS = 3
+PULL_MERGE_PHASES = {"review-resolution", "merge-resolution"}
 CI_TIMEOUT_MINUTES = 20
 BASE_MOVED = "マージ先が進んだため、新しい基準でのレビューが必要です。"
 LEGACY_RECOVERY_STOPS = {
@@ -112,7 +114,7 @@ def eligibility(issue):
 
 def held(issue):
     labels = {label["name"] for label in issue["labels"]}
-    return READY not in labels or bool(labels & {"pending", "blocked"})
+    return READY not in labels or bool(labels & HOLD_LABELS)
 
 
 def read_issue(number):
@@ -187,6 +189,10 @@ def codex_events(directory, phase, *args):
         env.pop(name, None)
     with log.open("w") as output:
         run("bash", str(SCRIPT), *args, cwd=checkout, output=output, env=env)
+    return codex_result(log)
+
+
+def codex_result(log):
     thread = message = None
     complete = False
     with log.open() as output:
@@ -200,7 +206,7 @@ def codex_events(directory, phase, *args):
             if event["type"] == "item.completed" and item.get("type") == "agent_message":
                 message = item["text"]
     if not thread or not complete or not message:
-        raise Stop(f"Codex の {phase} セッションが完了しませんでした。")
+        raise Stop(f"Codex の {log.stem} セッションが完了しませんでした。")
     return thread, message
 
 
@@ -668,13 +674,22 @@ def repair(directory, job, base):
 
 def recovery_pull(number):
     pull = github(f"repos/{REPO}/pulls/{number}")
+    if pull_on_hold(pull):
+        raise Stop("対象の PR が保留中です。")
+    return validate_recovery_pull(pull)
+
+
+def pull_on_hold(pull):
+    return bool({label["name"] for label in pull["labels"]} & HOLD_LABELS)
+
+
+def validate_recovery_pull(pull):
     head = pull["head"]
     if (
         pull["state"] != "open" or pull["user"]["login"] != OWNER
         or (head["repo"] or {}).get("full_name") != REPO
         or head["ref"] == "main" or head["ref"].startswith("codex/auto-")
         or pull["base"]["repo"]["full_name"] != REPO or pull["base"]["ref"] != "main"
-        or {label["name"] for label in pull["labels"]} & {"pending", "blocked"}
     ):
         raise Stop("所有者が作成した、このリポジトリの main 向けの既存 PR を指定してください。")
     return head["ref"], head["sha"]
@@ -693,7 +708,7 @@ def queue_pull(root, number, issue_number):
     directory.parent.mkdir(mode=0o700, exist_ok=True)
     directory.mkdir(mode=0o700)
     save(directory, dict(number=issue_number, pull=number, input=fingerprint(issue),
-                         branch=branch, head=head, phase="queued", publish_resolution=True))
+                         branch=branch, head=head, phase="queued", publish_resolution=True, auto_merge=True))
     print(f"PR #{number} の競合解消を登録しました。", flush=True)
 
 
@@ -708,6 +723,26 @@ def queue_prepared_publication(root, number):
     job["phase"] = "publish-resolution"
     save(directory, job)
     print(f"PR #{number} への反映を登録しました。", flush=True)
+
+
+def request_pull_review(directory, job):
+    job.update(phase="review-resolution", merge_requested_at=datetime.now(timezone.utc).isoformat())
+    save(directory, job)
+
+
+def queue_published_merge(root, number):
+    directory = root / "pull-recovery" / str(number)
+    file = directory / "state.json"
+    if not file.is_file():
+        raise Stop(f"PR #{number} は登録されていません。")
+    job = json.loads(file.read_text())
+    if job["phase"] != "published":
+        raise Stop(f"PR #{number} の反映済みの解消コミットを確認できません。")
+    log = directory / "recovery" / "resolve.jsonl"
+    if "implement" not in job and log.is_file():
+        job["implement"], _ = codex_result(log)
+    request_pull_review(directory, job)
+    print(f"PR #{number} の自動マージを登録しました。", flush=True)
 
 
 def check_queued_pull(job):
@@ -730,7 +765,7 @@ def prepare_queued_pull(directory, job):
     if len(original_base) != 1 or original_base[0] == base:
         raise Stop("最新の main と PR の差分の基準を確認できません。")
     title, body = job["input"]
-    head, paths, _ = commit_recovery(
+    head, paths, implementation = commit_recovery(
         recovery, base, original_base[0], job["head"], f"# {title}\n\n{request_body(body)}\n", None,
         f"fix: PR #{job['pull']} の競合を解消する",
     )
@@ -738,7 +773,7 @@ def prepare_queued_pull(directory, job):
     if main_head() != base or not unchanged_issue(job):
         raise Stop("解消中に main または Issue の状態が変わりました。")
     phase = "publish-resolution" if job.get("publish_resolution") else "prepared"
-    job.update(phase=phase, base=base, prepared_head=head, paths=paths)
+    job.update(phase=phase, base=base, prepared_head=head, paths=paths, implement=implementation)
     save(directory, job)
     print(f"PR #{job['pull']} の競合解消コミットを手元に保存しました。", flush=True)
     return True
@@ -751,8 +786,11 @@ def publish_queued_pull(directory, job):
     if branch != job["branch"] or remote_head not in {job["head"], prepared}:
         raise Stop("登録した PR のブランチまたはコミットが変わりました。")
     if remote_head == prepared:
-        job["phase"] = "published"
-        save(directory, job)
+        if job.get("auto_merge"):
+            request_pull_review(directory, job)
+        else:
+            job["phase"] = "published"
+            save(directory, job)
         print(f"PR #{pull} に競合解消コミットが反映されました。", flush=True)
         return True
     if not unchanged_issue(job):
@@ -778,7 +816,7 @@ def tick_queued_pulls(root, cache):
         job = json.loads(file.read_text())
         if job["phase"] == "preparing":
             stop_job(file.parent, job, "競合解消中に終了したため、作業コピーを残して停止しました。")
-        if job["phase"] in {"queued", "publish-resolution"} and process(file.parent, job, cache):
+        if job["phase"] in {"queued", "publish-resolution"} | PULL_MERGE_PHASES and process(file.parent, job, cache):
             return True
     return False
 
@@ -786,26 +824,87 @@ def tick_queued_pulls(root, cache):
 def review_recovery(directory, job):
     recovery = directory / "recovery-ci"
     request = (directory / "request.md").read_text()
+    job["review"] = review_resolution(recovery, request, job["base"], job["head"], {job["implement"], job["review"]})
+    job.pop("recovery_review_pending")
+    save(directory, job)
+
+
+def review_resolution(recovery, request, base, head, previous_sessions):
     result = (recovery / "resolution-summary.md").read_text()
     review_request = recovery / "review-request.md"
     review_request.write_text(
         request + "\n## 競合解消の確認\n\n最新の main と元の PR の意図が両方保たれているか確認してください。\n"
         + result + "\n\n## GitHub の検査結果\n\n"
-        f"対象コミット `{job['head']}` の品質ゲート・ビルドと配布物の確認（Chrome）が合格しました。\n"
+        f"対象コミット `{head}` の品質ゲート・ビルドと配布物の確認（Chrome）が合格しました。\n"
         f"配布物の画面検査は `{RECOVERY_BROWSER_SPEC}` を含みます。\n"
         "この検査と差分を照合し、依頼の動作を確かめる証拠が足りなければ差し戻してください。\n"
     )
-    review, message = codex_events(recovery, "review", "review-json", str(review_request),
-                                   job["base"], job["head"])
+    review, message = codex_events(recovery, "review", "review-json", str(review_request), base, head)
     verdict = json.loads(message)
     if (
-        review in {job["implement"], job["review"]} or verdict.get("head") != job["head"]
+        review in previous_sessions or verdict.get("head") != head
         or verdict.get("approved") is not True or not verdict.get("summary", "").strip()
     ):
         raise Stop("競合解消後の独立レビューの合格を確認できません。")
-    job["review"] = review
-    job.pop("recovery_review_pending")
-    save(directory, job)
+    return review
+
+
+def check_merge_candidate(pr, job):
+    if validate_recovery_pull(pr) != (job["branch"], job["prepared_head"]):
+        raise Stop("解消後の PR のブランチまたはコミットが変わりました。")
+    if pr["mergeable"] is False:
+        raise Stop("解消後の PR に GitHub が競合を検出しました。")
+
+
+def squash_pull(pull, head):
+    run("gh", "pr", "merge", str(pull), "--repo", REPO, "--squash", "--match-head-commit", head)
+
+
+def merge_queued_pull(directory, job):
+    pull, head, base = job["pull"], job["prepared_head"], job["base"]
+    endpoint = f"repos/{REPO}/pulls/{pull}"
+    pr = github(endpoint)
+    if pr["merged"] and pr["head"]["sha"] == head:
+        job.update(phase="merged", merge_sha=pr["merge_commit_sha"])
+        save(directory, job)
+        print(f"PR #{pull} を自動マージしました。", flush=True)
+        return True
+    check_merge_candidate(pr, job)
+    if pr["draft"] or pull_on_hold(pr) or not unchanged_issue(job):
+        return False
+    if main_head() != base:
+        raise Stop("競合解消後に main が進んだため、再レビューが必要です。")
+    if not successful_ci(dict(job, head=head), pull):
+        started = datetime.fromisoformat(job["merge_requested_at"])
+        if datetime.now(timezone.utc) - started > timedelta(minutes=CI_TIMEOUT_MINUTES):
+            raise Stop("制限時間内に解消コミットの必須検査を確認できませんでした。")
+        return False
+    ensure_no_other_pull(job["number"], job["branch"])
+    if job["phase"] == "review-resolution":
+        recovery = directory / "recovery"
+        if not (recovery / "checkout" / RECOVERY_BROWSER_SPEC).is_file() or RECOVERY_CI_PATHS.intersection(job["paths"]):
+            raise Stop("配布物の画面検査を最新の main から利用できません。")
+        title, body = job["input"]
+        request = f"# {title}\n\n{request_body(body)}\n"
+        review = review_resolution(recovery, request, base, head, {job.get("implement")})
+        job.update(phase="merge-resolution", review=review)
+        save(directory, job)
+        return True
+    if not job.get("review"):
+        raise Stop("解消コミットの独立レビューの合格を確認できません。")
+    if not unchanged_issue(job):
+        return False
+    current = github(endpoint)
+    check_merge_candidate(current, job)
+    if (
+        current["draft"] or pull_on_hold(current)
+        or current["mergeable"] is not True or current["mergeable_state"] != "clean"
+    ):
+        return False
+    if main_head() != base:
+        raise Stop("独立レビュー後に main が進んだため、マージを停止しました。")
+    squash_pull(pull, head)
+    return True
 
 
 def push_repair(directory, job, pr):
@@ -884,7 +983,7 @@ def merge(directory, job):
         return
     if not ready_to_merge(pull, pr["draft"], job):
         return
-    run("gh", "pr", "merge", str(pull), "--repo", REPO, "--squash", "--match-head-commit", job["head"])
+    squash_pull(pull, job["head"])
     merged = github(f"repos/{REPO}/pulls/{pull}")
     if not merged["merged"]:
         raise Stop("GitHub でマージを確認できませんでした。")
@@ -951,7 +1050,7 @@ def tick(root, cache):
 
 
 def stop_job(directory, job, message):
-    existing_pull = job["phase"] in {"queued", "preparing", "publish-resolution"}
+    existing_pull = job["phase"] in {"queued", "preparing", "publish-resolution"} | PULL_MERGE_PHASES
     target = f"PR #{job['pull']}" if existing_pull else f"Issue #{job['number']}"
     job.update(phase="stopped", reason=message)
     save(directory, job)
@@ -964,6 +1063,8 @@ def process(directory, job, cache):
             return prepare_queued_pull(directory, job)
         if job["phase"] == "publish-resolution":
             return publish_queued_pull(directory, job)
+        if job["phase"] in PULL_MERGE_PHASES:
+            return merge_queued_pull(directory, job)
         if job["phase"] == "building":
             build(directory, job, cache)
         merge(directory, job)
@@ -975,13 +1076,15 @@ def process(directory, job, cache):
             if isinstance(details, bytes):
                 details = details.decode(errors="replace")
             (directory / "command-error.log").write_text(details or str(error))
-        if job["phase"] == "publish-resolution" and isinstance(error, subprocess.SubprocessError):
-            job["publish_attempts"] = job.get("publish_attempts", 0) + 1
-            if job["publish_attempts"] >= MAX_PULL_PUBLISH_ATTEMPTS:
-                stop_job(directory, job, "PR への反映を確認できませんでした。command-error.log を確認してください。")
+        if job["phase"] in {"publish-resolution"} | PULL_MERGE_PHASES and isinstance(error, subprocess.SubprocessError):
+            attempts = job.setdefault("attempts", {})
+            phase = job["phase"]
+            attempts[phase] = attempts.get(phase, 0) + 1
+            if attempts[phase] >= MAX_PULL_PUBLISH_ATTEMPTS:
+                stop_job(directory, job, "PR の操作を確認できませんでした。command-error.log を確認してください。")
             else:
                 save(directory, job)
-                print(f"PR #{job['pull']}: 反映処理に失敗。次回再試行します。", flush=True)
+                print(f"PR #{job['pull']}: 操作に失敗。次回再試行します。", flush=True)
             return True
         if job["phase"] == "publish" and isinstance(error, subprocess.SubprocessError):
             print(f"Issue #{job['number']}: GitHub の操作に失敗。次回再試行します。", flush=True)
@@ -1000,12 +1103,13 @@ def main():
     enrollment = parser.add_mutually_exclusive_group()
     enrollment.add_argument("--queue-pull", type=int, metavar="PR")
     enrollment.add_argument("--publish-pull", type=int, metavar="PR")
+    enrollment.add_argument("--merge-pull", type=int, metavar="PR")
     parser.add_argument("--issue", type=int, metavar="ISSUE")
     args = parser.parse_args()
     if (args.queue_pull is None) != (args.issue is None) or any(
-        number is not None and number < 1 for number in (args.queue_pull, args.publish_pull, args.issue)
+        number is not None and number < 1 for number in (args.queue_pull, args.publish_pull, args.merge_pull, args.issue)
     ):
-        parser.error("--queue-pull PR --issue ISSUE または --publish-pull PR に正の番号を指定してください。")
+        parser.error("PR または Issue には正の番号を指定し、--queue-pull と --issue は組で使ってください。")
     if not args.codex_home.is_absolute() or not args.codex_home.is_dir():
         parser.error("--codex-home に実行専用の絶対パスを指定してください。")
     os.environ["CODEX_HOME"] = str(args.codex_home.resolve())
@@ -1014,7 +1118,7 @@ def main():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            if args.queue_pull is not None or args.publish_pull is not None:
+            if any(number is not None for number in (args.queue_pull, args.publish_pull, args.merge_pull)):
                 parser.exit(1, "別の処理が実行中です。終了してから PR を登録してください。\n")
             return
         try:
@@ -1022,6 +1126,8 @@ def main():
                 queue_pull(args.state.resolve(), args.queue_pull, args.issue)
             elif args.publish_pull is not None:
                 queue_prepared_publication(args.state.resolve(), args.publish_pull)
+            elif args.merge_pull is not None:
+                queue_published_merge(args.state.resolve(), args.merge_pull)
             else:
                 tick(args.state.resolve(), args.machine_cache)
         except Stop as error:
