@@ -255,12 +255,12 @@ main > section > * + * { margin-top: 16px; }
   display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
   background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 12px;
 }
-.ticket-main { display: flex; gap: 12px; align-items: center; flex: 1 1 280px; min-width: 0; }
-.ticket h1 { font-size: 1.1rem; min-width: 0; overflow-wrap: anywhere; }
-.work-navigation { display: flex; flex: none; gap: 8px; }
+.ticket-main { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; flex: 1 1 280px; min-width: 0; }
+.ticket h1 { flex: 1 1 8em; font-size: 1.1rem; min-width: 0; overflow-wrap: anywhere; }
+.work-navigation { display: flex; flex-wrap: wrap; max-width: 100%; gap: 8px; }
 .work-navigation .button { min-width: 40px; padding-inline: 8px; }
 .ticket-seals .seals { flex-wrap: wrap; }
-.ticket-actions { display: flex; align-items: center; gap: 8px; }
+.ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .desk-status { margin-top: auto; padding: 24px 12px 8px; font-size: 0.72rem; color: var(--muted); text-align: center; }
 
 /* 作業台：上の帯にステージ、左に教材アプリと観測ログ、右に道具 */

@@ -1,6 +1,6 @@
 // 学習UI：アプリシェル・ミッション一覧・開始前チェック（Issue #11）
-import type { Page } from '@playwright/test';
-import { backToList, blockIndexedDb, enterAndReproduce, enterWorkbench, expect, launchButton, preflightHeading, settingsButton, tabTo, test, ticketSeals, openHome, openMissions, openMission } from './fixtures';
+import type { Locator, Page } from '@playwright/test';
+import { backToList, blockIndexedDb, enterAndReproduce, enterWorkbench, expect, launchButton, preflightHeading, settingsButton, tabTo, test, ticketSeals, openHome, openMissions, openMission, verifyWith } from './fixtures';
 import { showAdvancedMissions } from './mission-settings';
 
 const card = (page: Page, id: string) => page.locator(`[data-mission="${id}"]`);
@@ -190,6 +190,47 @@ test('狭い画面では演習票が折り返し、達成印と操作が重な�
     };
   });
   expect(rows).toEqual({ wraps: true, overlaps: false });
+});
+
+async function expectTicketLayout(page: Page, ticket: Locator, destinations: ReadonlyArray<readonly [string, string]>): Promise<void> {
+  const moves = await Promise.all(destinations.map(async ([name, caption]) => {
+    const move = ticket.getByRole('button', { name, exact: true });
+    await expect(move).toHaveText(caption, { useInnerText: true });
+    return move;
+  }));
+  await ticket.scrollIntoViewIfNeeded();
+  const elements = [
+    ...moves,
+    ticket.getByRole('heading', { level: 1 }),
+    ticketSeals(page),
+    ticket.getByRole('button', { name: '依頼を読み直す', exact: true }),
+    ticket.getByRole('button', { name: '設定', exact: true }),
+  ];
+  const boxes = await Promise.all(elements.map(async (element) => {
+    await expect(element).toBeInViewport({ ratio: 1 });
+    const box = await element.boundingBox();
+    if (!box) throw new Error('演習票の要素が見つかりません');
+    return box;
+  }));
+  expect(boxes.some((box, index) => boxes.slice(index + 1).some((other) =>
+    box.x < other.x + other.width && box.x + box.width > other.x
+    && box.y < other.y + other.height && box.y + box.height > other.y)), destinations.map(([name]) => name).join('・')).toBe(false);
+}
+
+test('幅 390px では移動先が見え、課題名・達成印・操作が重ならない', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openMission(page, 'test-pack');
+  await enterWorkbench(page);
+  const ticket = page.locator('.ticket');
+  const backToInvestigation = ['調査へ戻る', '← 調査へ戻る'] as const;
+  await expectTicketLayout(page, ticket, [['対策へ進む', '→ 対策へ進む']]);
+  await ticket.getByRole('button', { name: '対策へ進む', exact: true }).click();
+  await expectTicketLayout(page, ticket, [backToInvestigation]);
+
+  await verifyWith(page, '所有者を照合する');
+  await expectTicketLayout(page, ticket, [backToInvestigation, ['振り返りへ進む', '→ 振り返りへ進む']]);
+  await ticket.getByRole('button', { name: '振り返りへ進む', exact: true }).click();
+  await expectTicketLayout(page, ticket, [['対策へ戻る', '← 対策へ戻る']]);
 });
 
 test('攻撃が成立しない課題は開始できず、理由と次の操作を示す', async ({ page }) => {

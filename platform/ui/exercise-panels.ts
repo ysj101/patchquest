@@ -73,11 +73,11 @@ export class ExercisePanels {
 
   private control(phase: Phase, id: string, label: string, arrow: '←' | '→'): HTMLButtonElement {
     return h('button', {
-      id: `work-control-${id}`, type: 'button', class: 'button', 'aria-label': label, title: label, on: { click: () => {
+      id: `work-control-${id}`, type: 'button', class: 'button', title: label, on: { click: () => {
         this.select(phase);
         this.headings[phase].focus();
       } },
-    }, arrow);
+    }, h('span', { 'aria-hidden': 'true' }, arrow), ' ', label);
   }
 
   private select(phase: Phase): void {

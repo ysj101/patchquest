@@ -14,7 +14,7 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await expect(nextRepair).toBeHidden();
   await page.keyboard.press('Escape');
   await expectWorkbench(page);
-  await expect(nextRepair).toHaveText('→');
+  await expect(nextRepair).toHaveText('→ 対策へ進む');
   await expect(page.getByRole('region', { name: '調査', exact: true }).getByRole('button', { name: '対策へ進む' })).toHaveCount(0);
   const title = await ticket.getByRole('heading', { level: 1 }).boundingBox();
   const arrow = await nextRepair.boundingBox();
@@ -51,7 +51,7 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await expect(page.getByRole('heading', { name: '対策', exact: true })).toBeFocused();
   await expect(nextDebrief).toBeHidden();
   const backToInvestigation = ticket.getByRole('button', { name: '調査へ戻る', exact: true });
-  await expect(backToInvestigation).toHaveText('←');
+  await expect(backToInvestigation).toHaveText('← 調査へ戻る');
   await tabTo(page, backToInvestigation);
   await page.keyboard.press('Space');
   await expect(page.getByRole('heading', { name: '調査', exact: true })).toBeFocused();
@@ -74,12 +74,12 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await expectSealMatchesVerdict(page);
   await expect(ticketSeals(page)).toContainText('防御：達成');
 
-  await expect(nextDebrief).toHaveText('→');
+  await expect(nextDebrief).toHaveText('→ 振り返りへ進む');
   await tabTo(page, nextDebrief);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: '振り返り', exact: true })).toBeFocused();
   const backToRepair = ticket.getByRole('button', { name: '対策へ戻る', exact: true });
-  await expect(backToRepair).toHaveText('←');
+  await expect(backToRepair).toHaveText('← 対策へ戻る');
   await tabTo(page, backToRepair);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: '対策', exact: true })).toBeFocused();
