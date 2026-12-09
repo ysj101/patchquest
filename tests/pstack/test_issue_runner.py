@@ -602,6 +602,8 @@ class ConflictRecoveryTest(unittest.TestCase):
         with patch.dict(tick.__globals__, stubs):
             self.assertFalse(tick(self.directory, None))
             RUNNER["queue_published_merge"](self.directory, 12)
+            self.assertEqual(json.loads((directory / "state.json").read_text())["phase"], "published")
+            self.assertTrue((directory / "merge-request").is_file())
             tick(self.directory, None)
             stubs["review_resolution"].assert_not_called()
             tick(self.directory, None)
@@ -626,6 +628,7 @@ class ConflictRecoveryTest(unittest.TestCase):
         tick = RUNNER["tick_queued_pulls"]
         with patch.dict(tick.__globals__, stubs):
             RUNNER["queue_published_merge"](self.directory, 12)
+            RUNNER["begin_published_merge"](directory, json.loads((directory / "state.json").read_text()))
             saved = json.loads((directory / "state.json").read_text())
             stubs["review_resolution"].side_effect = STOP("独立レビューで差し戻し")
             tick(self.directory, None)

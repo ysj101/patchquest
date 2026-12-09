@@ -738,11 +738,15 @@ def queue_published_merge(root, number):
     job = json.loads(file.read_text())
     if job["phase"] != "published":
         raise Stop(f"PR #{number} の反映済みの解消コミットを確認できません。")
+    (directory / "merge-request").touch(mode=0o600)
+    print(f"PR #{number} の自動マージを登録しました。", flush=True)
+
+
+def begin_published_merge(directory, job):
     log = directory / "recovery" / "resolve.jsonl"
     if "implement" not in job and log.is_file():
         job["implement"], _ = codex_result(log)
     request_pull_review(directory, job)
-    print(f"PR #{number} の自動マージを登録しました。", flush=True)
 
 
 def check_queued_pull(job):
@@ -816,8 +820,10 @@ def tick_queued_pulls(root, cache):
         job = json.loads(file.read_text())
         if job["phase"] == "preparing":
             stop_job(file.parent, job, "競合解消中に終了したため、作業コピーを残して停止しました。")
-        if job["phase"] in {"queued", "publish-resolution"} | PULL_MERGE_PHASES and process(file.parent, job, cache):
-            return True
+        requested = job["phase"] == "published" and (file.parent / "merge-request").is_file()
+        if requested or job["phase"] in {"queued", "publish-resolution"} | PULL_MERGE_PHASES:
+            if process(file.parent, job, cache):
+                return True
     return False
 
 
@@ -993,6 +999,8 @@ def merge(directory, job):
 
 
 def tick(root, cache):
+    if tick_queued_pulls(root, cache):
+        return
     for file in sorted(root.glob("*/state.json")):
         job = json.loads(file.read_text())
         if job["phase"] == "publish" or (
@@ -1014,8 +1022,6 @@ def tick(root, cache):
             stop_job(file.parent, job, "実装中に終了したため、作業コピーを残して停止しました。")
         if job["phase"] == "repairing":
             stop_job(file.parent, job, "競合解消中に終了したため、作業コピーを残して停止しました。")
-    if tick_queued_pulls(root, cache):
-        return
     issues = json.loads(run(
         "gh", "issue", "list", "--repo", REPO, "--state", "open", "--author", OWNER,
         "--label", READY, "--json", "number", "--limit", "100",
@@ -1050,7 +1056,7 @@ def tick(root, cache):
 
 
 def stop_job(directory, job, message):
-    existing_pull = job["phase"] in {"queued", "preparing", "publish-resolution"} | PULL_MERGE_PHASES
+    existing_pull = job["phase"] in {"queued", "preparing", "publish-resolution", "published"} | PULL_MERGE_PHASES
     target = f"PR #{job['pull']}" if existing_pull else f"Issue #{job['number']}"
     job.update(phase="stopped", reason=message)
     save(directory, job)
@@ -1063,6 +1069,8 @@ def process(directory, job, cache):
             return prepare_queued_pull(directory, job)
         if job["phase"] == "publish-resolution":
             return publish_queued_pull(directory, job)
+        if job["phase"] == "published":
+            begin_published_merge(directory, job)
         if job["phase"] in PULL_MERGE_PHASES:
             return merge_queued_pull(directory, job)
         if job["phase"] == "building":
@@ -1114,11 +1122,17 @@ def main():
         parser.error("--codex-home に実行専用の絶対パスを指定してください。")
     os.environ["CODEX_HOME"] = str(args.codex_home.resolve())
     args.state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if args.merge_pull is not None:
+        try:
+            queue_published_merge(args.state.resolve(), args.merge_pull)
+        except Stop as error:
+            parser.exit(1, f"{error}\n")
+        return
     with (args.state / "lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            if any(number is not None for number in (args.queue_pull, args.publish_pull, args.merge_pull)):
+            if args.queue_pull is not None or args.publish_pull is not None:
                 parser.exit(1, "別の処理が実行中です。終了してから PR を登録してください。\n")
             return
         try:
@@ -1126,8 +1140,6 @@ def main():
                 queue_pull(args.state.resolve(), args.queue_pull, args.issue)
             elif args.publish_pull is not None:
                 queue_prepared_publication(args.state.resolve(), args.publish_pull)
-            elif args.merge_pull is not None:
-                queue_published_merge(args.state.resolve(), args.merge_pull)
             else:
                 tick(args.state.resolve(), args.machine_cache)
         except Stop as error:
