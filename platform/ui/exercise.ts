@@ -85,7 +85,7 @@ export class ExerciseView {
       investigate: this.investigation.element,
       repair: extras.repair,
       debrief: extras.debrief,
-    });
+    }, this.investigation.logSection);
     this.buildWorkbench();
     this.element.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !this.briefing.hidden) {
@@ -157,7 +157,6 @@ export class ExerciseView {
       h('div', { class: 'app-pane' },
         h('div', { class: 'preview-bar' }, this.users),
         this.previewSlot,
-        this.investigation.logSection,
       ),
       h('div', { class: 'tools' }, this.panels.element),
     );

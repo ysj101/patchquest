@@ -18,7 +18,7 @@ async function investigate(page: Page): Promise<void> {
   await showRequestEditor(page);
   await openRawRequest(page);
   await page.locator('[data-anchor="request-editor"]').getByRole('button', { name: 'このリクエストを送る' }).click();
-  // 観測ログは直前の記録だけを出すので、記録が増えきる前に次へ進むと、開こうとした記録が隠れる
+  // 送った要求が観測ログに出るまで待つ。描き直しが続くと、開こうとした行が最新3件から外れることがある
   await expect(page.locator('.log-summary').filter({ hasText: /^alice → GET \/$/ })).toBeVisible();
 }
 

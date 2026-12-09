@@ -135,7 +135,7 @@ function parseBody(text: string): JsonValue {
 
 export class InvestigationPanel {
   readonly element: HTMLElement;
-  /** 観測ログ。道具のタブではなく、教材アプリの下に置く */
+  /** 観測ログ。調査と対策のペインの末尾で、同じ記録を共有して出す */
   readonly logSection: HTMLElement;
   private readonly log = new LogHistory();
   private readonly method = h('select', { 'aria-label': 'メソッド' }, ...HTTP_METHODS.map((m) => h('option', { value: m }, m)));
