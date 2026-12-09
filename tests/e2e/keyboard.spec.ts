@@ -8,8 +8,20 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await tabTo(page, page.locator('[data-mission="test-pack"]').getByRole('button', { name: '始める', exact: true }));
   await page.keyboard.press('Enter');
   await expect(launchButton(page)).toBeFocused({ timeout: 15_000 });
+  const ticket = page.locator('.ticket');
+  const nextRepair = ticket.getByRole('button', { name: '対策へ進む', exact: true });
+  const nextDebrief = ticket.getByRole('button', { name: '振り返りへ進む', exact: true });
+  await expect(nextRepair).toBeHidden();
   await page.keyboard.press('Escape');
   await expectWorkbench(page);
+  await expect(nextRepair).toHaveText('→');
+  await expect(page.getByRole('region', { name: '調査', exact: true }).getByRole('button', { name: '対策へ進む' })).toHaveCount(0);
+  const title = await ticket.getByRole('heading', { level: 1 }).boundingBox();
+  const arrow = await nextRepair.boundingBox();
+  if (!title || !arrow) throw new Error('課題名か移動矢印が見つかりません');
+  expect(arrow.x + arrow.width).toBeLessThanOrEqual(title.x);
+  expect(arrow.y).toBeLessThan(title.y + title.height);
+  expect(arrow.y + arrow.height).toBeGreaterThan(title.y);
   await expect(preview(page).getByRole('heading', { name: 'ノート（alice）' })).toBeVisible();
 
   await tabTo(page, settingsButton(page));
@@ -34,9 +46,17 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await page.keyboard.press('Enter');
   await expect(ticketSeals(page)).toContainText('再現：達成');
 
-  await tabTo(page, '対策へ進む');
+  await tabTo(page, nextRepair);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: '対策', exact: true })).toBeFocused();
+  await expect(nextDebrief).toBeHidden();
+  const backToInvestigation = ticket.getByRole('button', { name: '調査へ戻る', exact: true });
+  await expect(backToInvestigation).toHaveText('←');
+  await tabTo(page, backToInvestigation);
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('heading', { name: '調査', exact: true })).toBeFocused();
+  await tabTo(page, nextRepair);
+  await page.keyboard.press('Enter');
   const defense = page.getByRole('radio', { name: /^所有者を照合する/ });
   // どれも選んでいないときは、Tab で最初の候補に入る。選ぶとその場で使われ、切り替えの後もフォーカスは選んだ候補に残る
   const options = page.locator('.defense-choices input');
@@ -54,9 +74,17 @@ test('キーボードだけで導入を飛ばし、動きをオフにして演�
   await expectSealMatchesVerdict(page);
   await expect(ticketSeals(page)).toContainText('防御：達成');
 
-  await tabTo(page, '振り返りへ進む');
+  await expect(nextDebrief).toHaveText('→');
+  await tabTo(page, nextDebrief);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: '振り返り', exact: true })).toBeFocused();
+  const backToRepair = ticket.getByRole('button', { name: '対策へ戻る', exact: true });
+  await expect(backToRepair).toHaveText('←');
+  await tabTo(page, backToRepair);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: '対策', exact: true })).toBeFocused();
+  await tabTo(page, nextDebrief);
+  await page.keyboard.press('Enter');
   // 選択肢の並びは演習ごとに変わる。Tab では最初の選択肢に入り、矢印で正解まで移る
   const answer = page.getByRole('radio', { name: '取得時に所有者を照合する', exact: true });
   await tabTo(page, page.locator('.transfer .choice input').first());

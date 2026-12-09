@@ -98,7 +98,7 @@ export class ExerciseView {
       h(
         'header',
         { class: 'ticket' },
-        h('div', { class: 'ticket-main' }, this.title),
+        h('div', { class: 'ticket-main' }, this.panels.navigation, this.title),
         this.sealSlot,
         h('div', { class: 'ticket-actions' }, this.request, settingsButton(() => actions.openSettings())),
       ),
@@ -167,6 +167,7 @@ export class ExerciseView {
     this.briefing.hidden = !visible;
     this.workbench.hidden = visible;
     this.request.hidden = visible;
+    this.panels.navigation.hidden = visible;
   }
 
   private openBriefing(): void {
