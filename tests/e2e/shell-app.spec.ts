@@ -120,7 +120,8 @@ test('観測ログと調査タブは、HTTP のリクエストではなく端末
   const succeeded = log.locator('.log-entry').filter({ hasText: 'operator → $ whoami' });
   const failed = log.locator('.log-entry').filter({ hasText: 'operator → $ cat /etc/sudoers' });
   await expect(failed).toBeVisible();
-  await expect(succeeded).toBeHidden();
+  // 端末を開いた記録・whoami・cat は最新3件に入るので、whoami も初めから見える
+  await expect(succeeded).toBeVisible();
   await showObservation(page, succeeded);
   await expect(succeeded).toContainText('終了コード 0');
   await expect(failed).toContainText('終了コード 1');

@@ -1,3 +1,4 @@
+// 演習の調査・対策・振り返り。開いている作業だけを出し、観測ログは調査と対策の末尾で共有する
 import type { ExerciseSnapshot } from '../orchestrator/orchestrator';
 import { REVEALABLE_ATTR, REVEAL_EVENT, SHOWN_EVENT } from './components';
 import { h } from './dom';
@@ -30,7 +31,7 @@ export class ExercisePanels {
   private phase: Phase = 'investigate';
   private reflectionReady = false;
 
-  constructor(panels: Panels) {
+  constructor(panels: Panels, private readonly log: HTMLElement) {
     this.headings = {
       investigate: this.heading('investigate'),
       repair: this.heading('repair'),
@@ -94,6 +95,16 @@ export class ExercisePanels {
     }
     else this.regions.debrief.removeAttribute(REVEALABLE_ATTR);
     for (const [name, region] of Object.entries(this.regions)) region.hidden = name !== phase;
+    this.placeLog();
     this.regions[phase].dispatchEvent(new Event(SHOWN_EVENT, { bubbles: true }));
+  }
+
+  /** 観測ログは、開いている調査か対策の末尾に1つだけ置く。振り返りには出さない */
+  private placeLog(): void {
+    if (this.phase === 'debrief') {
+      this.log.remove();
+      return;
+    }
+    this.regions[this.phase].append(this.log);
   }
 }
