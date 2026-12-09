@@ -474,6 +474,80 @@ class ConflictRecoveryTest(unittest.TestCase):
                 self.repair(self.directory, self.job, self.base)
         self.stubs["local_check"].assert_not_called()
 
+    def existing_pull(self):
+        repo = RUNNER["REPO"]
+        return {
+            "state": "open", "user": {"login": RUNNER["OWNER"]}, "labels": [],
+            "head": {"repo": {"full_name": repo}, "ref": "observation-log", "sha": self.previous},
+            "base": {"repo": {"full_name": repo}, "ref": "main"},
+        }
+
+    def existing_pull_stubs(self, pull):
+        issue = {
+            "state": "open", "user": {"login": RUNNER["OWNER"]}, "labels": [{"name": "Ready"}],
+            "title": "案内を修正", "body": "## 完了条件\n両方の案内を表示する。\n",
+        }
+        return dict(
+            self.stubs, github=Mock(return_value=pull), read_issue=Mock(return_value=issue),
+            ready_by_owner=Mock(return_value=True), main_head=Mock(return_value=self.base),
+            existing_pulls=Mock(return_value=[12]), merge=Mock(),
+        )
+
+    def test_登録した既存PRの競合解消を定期実行し手元に保存する(self):
+        queue_pull = RUNNER["queue_pull"]
+        stubs = self.existing_pull_stubs(self.existing_pull())
+        self.git(self.remote, "branch", "observation-log", self.previous)
+
+        def codex(directory, phase, mode, request):
+            self.assertEqual((phase, mode), ("resolve", "implement"))
+            self.assertIn("両方の案内を表示する", Path(request).read_text())
+            file = directory / "checkout" / "README.md"
+            self.assertIn("<<<<<<<", file.read_text())
+            file.write_text("main の変更\nPR の変更\n")
+            return "new-implementation", "両方の案内を表示"
+
+        with patch.dict(queue_pull.__globals__, dict(stubs, codex_events=codex)):
+            queue_pull(self.directory, 12, 11)
+            RUNNER["tick"](self.directory, None)
+        directory = self.directory / "pull-recovery" / "12"
+        job = json.loads((directory / "state.json").read_text())
+        self.assertEqual((job["phase"], job["head"]), ("prepared", self.previous))
+        checkout = directory / "recovery" / "checkout"
+        self.assertEqual(self.git(checkout, "rev-list", "--parents", "-1", "HEAD").split(),
+                         [job["prepared_head"], self.base, self.previous])
+        self.assertEqual(self.git(self.remote, "rev-parse", "observation-log"), self.previous)
+        stubs["merge"].assert_not_called()
+
+    def test_別のリポジトリのPRや対象Issueと無関係なPRを登録しない(self):
+        pull = self.existing_pull()
+        queue_pull = RUNNER["queue_pull"]
+        stubs = self.existing_pull_stubs(pull)
+        with patch.dict(queue_pull.__globals__, stubs):
+            pull["head"]["repo"] = {"full_name": "someone/other"}
+            with self.assertRaisesRegex(STOP, "このリポジトリ"):
+                queue_pull(self.directory, 12, 11)
+            pull["head"]["repo"] = {"full_name": RUNNER["REPO"]}
+            stubs["existing_pulls"].return_value = []
+            with self.assertRaisesRegex(STOP, "関連を確認できません"):
+                queue_pull(self.directory, 12, 11)
+        self.assertFalse((self.directory / "pull-recovery").exists())
+
+    def test_登録後にPRのコミットが変わったら解消を始めない(self):
+        pull = self.existing_pull()
+        queue_pull = RUNNER["queue_pull"]
+        codex = Mock()
+        stubs = dict(self.existing_pull_stubs(pull), codex_events=codex)
+        with patch.dict(queue_pull.__globals__, stubs):
+            queue_pull(self.directory, 12, 11)
+            pull["head"]["sha"] = self.base
+            RUNNER["tick_queued_pulls"](self.directory, None)
+        directory = self.directory / "pull-recovery" / "12"
+        job = json.loads((directory / "state.json").read_text())
+        self.assertEqual(job["phase"], "stopped")
+        self.assertIn("コミットが変わりました", job["reason"])
+        self.assertFalse((directory / "recovery").exists())
+        codex.assert_not_called()
+
     def test_過去にローカルの画面検査で止まった管理下のPRを再判定する(self):
         tick = RUNNER["tick"]
         cache = Path("/cache")

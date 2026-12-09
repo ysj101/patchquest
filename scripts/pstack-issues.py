@@ -616,37 +616,127 @@ def resolve_conflicts(directory, base, head, scope, request, implementation):
     return implementation, result
 
 
+def recovery_checkout(recovery, base):
+    recovery.mkdir(mode=0o700)
+    checkout = recovery / "checkout"
+    run("git", "clone", "--quiet", "--no-checkout", REMOTE, str(checkout))
+    if git(checkout, "rev-parse", "origin/main") != base:
+        raise Stop("競合解消の準備中にマージ先が進みました。")
+    git(checkout, "switch", "--detach", base)
+    return checkout
+
+
+def commit_recovery(recovery, base, original_base, previous, request, implementation, subject):
+    checkout = recovery / "checkout"
+    git(checkout, "merge-base", "--is-ancestor", original_base, previous)
+    scope = diff_names(checkout, original_base, previous)
+    for path in scope:
+        validate_path(checkout, path)
+    implementation, result = resolve_conflicts(recovery, base, previous, scope, request, implementation)
+    paths = validate_change(checkout, base)
+    if not set(paths) <= scope:
+        raise Stop("解消後の差分が元の PR の範囲を超えています。")
+    git(checkout, "commit", "-m", subject)
+    head, *parents = git(checkout, "rev-list", "--parents", "-n", "1", "HEAD").split()
+    if parents != [base, previous]:
+        raise Stop("競合解消後のコミットを確認できません。")
+    (recovery / "resolution-summary.md").write_text(result)
+    return head, paths, implementation
+
+
 def repair(directory, job, base):
     if job.get("previous_head") or job.get("recovered_at"):
         raise Stop("競合解消を試みたあとにマージ先が進みました。再レビューが必要です。")
     job.update(phase="repairing")
     save(directory, job)
     recovery = directory / "recovery-ci"
-    recovery.mkdir(mode=0o700)
-    checkout = recovery / "checkout"
+    checkout = recovery_checkout(recovery, base)
     previous = job["head"]
-    run("git", "clone", "--quiet", "--no-checkout", REMOTE, str(checkout))
-    if git(checkout, "rev-parse", "origin/main") != base:
-        raise Stop("競合解消の準備中にマージ先が進みました。")
-    git(checkout, "merge-base", "--is-ancestor", job["base"], previous)
-    scope = diff_names(checkout, job["base"], previous)
-    git(checkout, "switch", "--detach", base)
     request = (directory / "request.md").read_text()
-    implementation, result = resolve_conflicts(recovery, base, previous, scope, request, job["implement"])
-    paths = validate_change(checkout, base)
-    if not set(paths) <= scope:
-        raise Stop("解消後の差分が元の PR の範囲を超えています。")
-    git(checkout, "commit", "-m", f"fix: Issue #{job['number']} の競合を解消する")
-    head, *parents = git(checkout, "rev-list", "--parents", "-n", "1", "HEAD").split()
-    if parents != [base, previous]:
-        raise Stop("競合解消後のコミットを確認できません。")
+    head, paths, implementation = commit_recovery(
+        recovery, base, job["base"], previous, request, job["implement"],
+        f"fix: Issue #{job['number']} の競合を解消する",
+    )
     if not (checkout / RECOVERY_BROWSER_SPEC).is_file() or RECOVERY_CI_PATHS.intersection(paths):
         raise Stop("配布物の画面検査を最新の main から利用できません。")
-    (recovery / "resolution-summary.md").write_text(result)
     job.pop("reason", None)
     job.update(phase="publish", base=base, head=head, previous_head=previous,
                implement=implementation, paths=paths, recovery_review_pending=True)
     save(directory, job)
+
+
+def recovery_pull(number):
+    pull = github(f"repos/{REPO}/pulls/{number}")
+    head = pull["head"]
+    if (
+        pull["state"] != "open" or pull["user"]["login"] != OWNER
+        or (head["repo"] or {}).get("full_name") != REPO
+        or head["ref"] == "main" or head["ref"].startswith("codex/auto-")
+        or pull["base"]["repo"]["full_name"] != REPO or pull["base"]["ref"] != "main"
+        or {label["name"] for label in pull["labels"]} & {"pending", "blocked"}
+    ):
+        raise Stop("所有者が作成した、このリポジトリの main 向けの既存 PR を指定してください。")
+    return head["ref"], head["sha"]
+
+
+def queue_pull(root, number, issue_number):
+    directory = root / "pull-recovery" / str(number)
+    if directory.exists():
+        raise Stop(f"PR #{number} の競合解消は登録済みです。")
+    branch, head = recovery_pull(number)
+    issue = read_issue(issue_number)
+    if "pull_request" in issue or eligibility(issue) is None or not ready_by_owner(issue_number):
+        raise Stop("所有者が Ready を付けた、対象 PR の Issue を指定してください。")
+    if number not in existing_pulls(issue_number):
+        raise Stop(f"PR #{number} と Issue #{issue_number} の関連を確認できません。")
+    directory.parent.mkdir(mode=0o700, exist_ok=True)
+    directory.mkdir(mode=0o700)
+    save(directory, dict(number=issue_number, pull=number, input=fingerprint(issue),
+                         branch=branch, head=head, phase="queued"))
+    print(f"PR #{number} の競合解消を登録しました。", flush=True)
+
+
+def check_queued_pull(job):
+    if recovery_pull(job["pull"]) != (job["branch"], job["head"]):
+        raise Stop("登録した PR のブランチまたはコミットが変わりました。")
+
+
+def prepare_queued_pull(directory, job):
+    if not unchanged_issue(job):
+        return False
+    check_queued_pull(job)
+    job["phase"] = "preparing"
+    save(directory, job)
+    base = main_head()
+    recovery = directory / "recovery"
+    checkout = recovery_checkout(recovery, base)
+    if git(checkout, "rev-parse", f"refs/remotes/origin/{job['branch']}") != job["head"]:
+        raise Stop("作業コピーに登録時の PR のコミットを確認できません。")
+    original_base = git(checkout, "merge-base", "--all", base, job["head"]).splitlines()
+    if len(original_base) != 1 or original_base[0] == base:
+        raise Stop("最新の main と PR の差分の基準を確認できません。")
+    title, body = job["input"]
+    head, paths, _ = commit_recovery(
+        recovery, base, original_base[0], job["head"], f"# {title}\n\n{request_body(body)}\n", None,
+        f"fix: PR #{job['pull']} の競合を解消する",
+    )
+    check_queued_pull(job)
+    if main_head() != base or not unchanged_issue(job):
+        raise Stop("解消中に main または Issue の状態が変わりました。")
+    job.update(phase="prepared", base=base, prepared_head=head, paths=paths)
+    save(directory, job)
+    print(f"PR #{job['pull']} の競合解消コミットを手元に保存しました。", flush=True)
+    return True
+
+
+def tick_queued_pulls(root, cache):
+    for file in sorted((root / "pull-recovery").glob("*/state.json")):
+        job = json.loads(file.read_text())
+        if job["phase"] == "preparing":
+            stop_job(file.parent, job, "競合解消中に終了したため、作業コピーを残して停止しました。")
+        if job["phase"] == "queued" and process(file.parent, job, cache):
+            return True
+    return False
 
 
 def review_recovery(directory, job):
@@ -781,6 +871,8 @@ def tick(root, cache):
             stop_job(file.parent, job, "実装中に終了したため、作業コピーを残して停止しました。")
         if job["phase"] == "repairing":
             stop_job(file.parent, job, "競合解消中に終了したため、作業コピーを残して停止しました。")
+    if tick_queued_pulls(root, cache):
+        return
     issues = json.loads(run(
         "gh", "issue", "list", "--repo", REPO, "--state", "open", "--author", OWNER,
         "--label", READY, "--json", "number", "--limit", "100",
@@ -815,13 +907,16 @@ def tick(root, cache):
 
 
 def stop_job(directory, job, message):
+    target = f"PR #{job['pull']}" if job["phase"] in {"queued", "preparing"} else f"Issue #{job['number']}"
     job.update(phase="stopped", reason=message)
     save(directory, job)
-    print(f"Issue #{job['number']}: {message}", flush=True)
+    print(f"{target}: {message}", flush=True)
 
 
 def process(directory, job, cache):
     try:
+        if job["phase"] == "queued":
+            return prepare_queued_pull(directory, job)
         if job["phase"] == "building":
             build(directory, job, cache)
         merge(directory, job)
@@ -847,7 +942,13 @@ def main():
     parser.add_argument("--state", type=Path, required=True)
     parser.add_argument("--codex-home", type=Path, required=True)
     parser.add_argument("--machine-cache", type=Path)
+    parser.add_argument("--queue-pull", type=int, metavar="PR")
+    parser.add_argument("--issue", type=int, metavar="ISSUE")
     args = parser.parse_args()
+    if (args.queue_pull is None) != (args.issue is None) or any(
+        number is not None and number < 1 for number in (args.queue_pull, args.issue)
+    ):
+        parser.error("--queue-pull PR と --issue ISSUE に正の番号を指定してください。")
     if not args.codex_home.is_absolute() or not args.codex_home.is_dir():
         parser.error("--codex-home に実行専用の絶対パスを指定してください。")
     os.environ["CODEX_HOME"] = str(args.codex_home.resolve())
@@ -856,8 +957,16 @@ def main():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            if args.queue_pull is not None:
+                parser.exit(1, "別の処理が実行中です。終了してから PR を登録してください。\n")
             return
-        tick(args.state.resolve(), args.machine_cache)
+        try:
+            if args.queue_pull is not None:
+                queue_pull(args.state.resolve(), args.queue_pull, args.issue)
+            else:
+                tick(args.state.resolve(), args.machine_cache)
+        except Stop as error:
+            parser.exit(1, f"{error}\n")
 
 
 if __name__ == "__main__":
