@@ -25,8 +25,10 @@ const HOME_INTRO = {
 function nextAction(entries: MissionEntry[], actions: MissionListActions): HTMLElement | null {
   const tutorial = entries.find((entry) => entry.pack.manifest.kind === 'tutorial');
   if (tutorial && !tutorial.latest?.badges.understanding.achieved) {
-    const label = `まずは練習（${tutorial.pack.manifest.estimatedMinutes} 分）`;
-    return h('button', { type: 'button', class: 'button button-primary button-big', on: { click: () => actions.start(tutorial.pack.manifest.id) } }, label);
+    const target = resumeTarget(tutorial);
+    const label = target ? '練習を続きから始める' : `まずは練習（${tutorial.pack.manifest.estimatedMinutes} 分）`;
+    const click = target ? () => actions.resume(target) : () => actions.start(tutorial.pack.manifest.id);
+    return h('button', { type: 'button', class: 'button button-primary button-big', on: { click } }, label);
   }
   const next = nextEntry(entries);
   const record = next && resumeTarget(next);
