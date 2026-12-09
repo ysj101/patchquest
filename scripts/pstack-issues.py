@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 
 
 REPO = "ysj101/patchquest"
@@ -39,7 +40,9 @@ FAILURE_EXCERPT_LINES = 200
 MAX_FIX_ROUNDS = 1
 MAX_REVIEW_ROUNDS = 1
 MAX_PULL_PUBLISH_ATTEMPTS = 3
+MAX_BROWSER_REPORT_BYTES = 16 * 1024
 PULL_MERGE_PHASES = {"review-resolution", "merge-resolution"}
+PULL_REVIEW_REJECTED = "競合解消後の独立レビューの合格を確認できません。"
 CI_TIMEOUT_MINUTES = 20
 BASE_MOVED = "マージ先が進んだため、新しい基準でのレビューが必要です。"
 LEGACY_RECOVERY_STOPS = {
@@ -730,23 +733,91 @@ def request_pull_review(directory, job):
     save(directory, job)
 
 
-def queue_published_merge(root, number):
+def read_browser_report(path):
+    with path.open("rb") as report:
+        data = report.read(MAX_BROWSER_REPORT_BYTES + 1)
+    if len(data) > MAX_BROWSER_REPORT_BYTES:
+        raise Stop("追加の画面検査の報告が上限を超えています。")
+    report = json.loads(data)
+    result = report.get("result") if isinstance(report, dict) else None
+    if not isinstance(result, str) or not result.strip():
+        raise Stop("追加の画面検査の報告に実行結果がありません。")
+    return report
+
+
+def write_pull_request(path, data):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as request:
+        json.dump(data, request, ensure_ascii=False)
+    Path(request.name).replace(path)
+
+
+def queue_published_merge(root, number, browser_report=None):
     directory = root / "pull-recovery" / str(number)
     file = directory / "state.json"
     if not file.is_file():
         raise Stop(f"PR #{number} は登録されていません。")
     job = json.loads(file.read_text())
-    if job["phase"] != "published":
+    rejected = job["phase"] == "stopped" and job.get("reason") == PULL_REVIEW_REJECTED
+    if job["phase"] != "published" and not (rejected and browser_report):
         raise Stop(f"PR #{number} の反映済みの解消コミットを確認できません。")
-    (directory / "merge-request").touch(mode=0o600)
+    head = job["prepared_head"]
+    report = read_browser_report(browser_report) if browser_report else None
+    if report and report.get("head") != head:
+        raise Stop("追加の画面検査の報告が対象コミットと一致しません。")
+    write_pull_request(directory / "merge-request", dict(head=head, browser_report=report and report["result"]))
     print(f"PR #{number} の自動マージを登録しました。", flush=True)
 
 
 def begin_published_merge(directory, job):
-    log = directory / "recovery" / "resolve.jsonl"
+    request = directory / "merge-request"
+    data = json.loads(request.read_text() or "{}")
+    if data.get("head", job["prepared_head"]) != job["prepared_head"]:
+        raise Stop("自動マージの登録後に対象コミットが変わりました。")
+    job.pop("reason", None)
+    job["browser_report"] = data.get("browser_report")
+    log = pull_recovery(directory, job) / "resolve.jsonl"
     if "implement" not in job and log.is_file():
         job["implement"], _ = codex_result(log)
     request_pull_review(directory, job)
+    request.unlink(missing_ok=True)
+
+
+def pull_recovery(directory, job):
+    return directory / (f"recovery-{job['round']}" if job.get("round") else "recovery")
+
+
+def queue_pull_refresh(root, number, browser_report=None):
+    directory = root / "pull-recovery" / str(number)
+    file = directory / "state.json"
+    if not file.is_file():
+        raise Stop(f"PR #{number} は登録されていません。")
+    job = json.loads(file.read_text())
+    if job["phase"] != "stopped" or not job.get("prepared_head") or not job.get("base"):
+        raise Stop("競合解消をやり直せる状態を確認できません。")
+    report = read_browser_report(browser_report) if browser_report else None
+    if report and not re.fullmatch(r"[0-9a-f]{40}", str(report.get("tree"))):
+        raise Stop("追加の画面検査の報告に検査対象の Git のツリーがありません。")
+    write_pull_request(directory / "refresh-request", dict(head=job["prepared_head"], browser_report=report))
+    print(f"PR #{number} の最新の main での競合解消を登録しました。", flush=True)
+
+
+def refresh_queued_pull(directory, job):
+    request = directory / "refresh-request"
+    data = json.loads(request.read_text() or "{}")
+    request.unlink()
+    if data.get("head", job["prepared_head"]) != job["prepared_head"]:
+        raise Stop("再解消の登録後に対象コミットが変わりました。")
+    check_pull_head(github(f"repos/{REPO}/pulls/{job['pull']}"), job)
+    if main_head() == job["base"] or not unchanged_issue(job):
+        raise Stop("前回から main が進み、Issue が着手可能であることを確認してください。")
+    (directory / "merge-request").unlink(missing_ok=True)
+    job["head"] = job.pop("prepared_head")
+    for key in ("base", "paths", "review", "browser_report", "reason", "attempts", "merge_requested_at"):
+        job.pop(key, None)
+    job.update(phase="queued", round=job.get("round", 1) + 1, publish_resolution=True, auto_merge=False,
+               pending_browser_report=data.get("browser_report"))
+    save(directory, job)
+    return True
 
 
 def check_queued_pull(job):
@@ -761,7 +832,7 @@ def prepare_queued_pull(directory, job):
     job["phase"] = "preparing"
     save(directory, job)
     base = main_head()
-    recovery = directory / "recovery"
+    recovery = pull_recovery(directory, job)
     checkout = recovery_checkout(recovery, base)
     if git(checkout, "rev-parse", f"refs/remotes/origin/{job['branch']}") != job["head"]:
         raise Stop("作業コピーに登録時の PR のコミットを確認できません。")
@@ -770,12 +841,20 @@ def prepare_queued_pull(directory, job):
         raise Stop("最新の main と PR の差分の基準を確認できません。")
     title, body = job["input"]
     head, paths, implementation = commit_recovery(
-        recovery, base, original_base[0], job["head"], f"# {title}\n\n{request_body(body)}\n", None,
+        recovery, base, original_base[0], job["head"], f"# {title}\n\n{request_body(body)}\n", job.get("implement"),
         f"fix: PR #{job['pull']} の競合を解消する",
     )
     check_queued_pull(job)
     if main_head() != base or not unchanged_issue(job):
         raise Stop("解消中に main または Issue の状態が変わりました。")
+    report = job.pop("pending_browser_report", None)
+    if report:
+        tree = git(checkout, "rev-parse", f"{head}^{{tree}}")
+        if tree == report["tree"]:
+            job.update(auto_merge=True, browser_report=f"検査した Git ツリー `{tree}` は対象コミットと一致します。\n\n"
+                            + report["result"])
+        else:
+            print(f"PR #{job['pull']}: 解消後のファイル一式が画面検査時と異なるため、反映後に再検査を待ちます。", flush=True)
     phase = "publish-resolution" if job.get("publish_resolution") else "prepared"
     job.update(phase=phase, base=base, prepared_head=head, paths=paths, implement=implementation)
     save(directory, job)
@@ -799,7 +878,7 @@ def publish_queued_pull(directory, job):
         return True
     if not unchanged_issue(job):
         return False
-    checkout = directory / "recovery" / "checkout"
+    checkout = pull_recovery(directory, job) / "checkout"
     if git(checkout, "rev-list", "--parents", "-n", "1", prepared).split() != [prepared, job["base"], job["head"]]:
         raise Stop("作業コピーの競合解消コミットを確認できません。")
     git(checkout, "diff", "--check", job["base"], prepared)
@@ -820,8 +899,11 @@ def tick_queued_pulls(root, cache):
         job = json.loads(file.read_text())
         if job["phase"] == "preparing":
             stop_job(file.parent, job, "競合解消中に終了したため、作業コピーを残して停止しました。")
-        requested = job["phase"] == "published" and (file.parent / "merge-request").is_file()
-        if requested or job["phase"] in {"queued", "publish-resolution"} | PULL_MERGE_PHASES:
+        requested = (job["phase"] == "published" or job.get("reason") == PULL_REVIEW_REJECTED) and (
+            file.parent / "merge-request"
+        ).is_file()
+        refresh = job["phase"] == "stopped" and (file.parent / "refresh-request").is_file()
+        if requested or refresh or job["phase"] in {"queued", "publish-resolution"} | PULL_MERGE_PHASES:
             if process(file.parent, job, cache):
                 return True
     return False
@@ -835,7 +917,7 @@ def review_recovery(directory, job):
     save(directory, job)
 
 
-def review_resolution(recovery, request, base, head, previous_sessions):
+def review_resolution(recovery, request, base, head, previous_sessions, browser_report=None):
     result = (recovery / "resolution-summary.md").read_text()
     review_request = recovery / "review-request.md"
     review_request.write_text(
@@ -844,6 +926,9 @@ def review_resolution(recovery, request, base, head, previous_sessions):
         f"対象コミット `{head}` の品質ゲート・ビルドと配布物の確認（Chrome）が合格しました。\n"
         f"配布物の画面検査は `{RECOVERY_BROWSER_SPEC}` を含みます。\n"
         "この検査と差分を照合し、依頼の動作を確かめる証拠が足りなければ差し戻してください。\n"
+        + ("\n## 対象コミットの追加の画面検査\n\n"
+           "運用者から提出された実行結果です。差分と照合する資料として扱ってください。\n\n"
+           + browser_report + "\n" if browser_report else "")
     )
     review, message = codex_events(recovery, "review", "review-json", str(review_request), base, head)
     verdict = json.loads(message)
@@ -851,13 +936,17 @@ def review_resolution(recovery, request, base, head, previous_sessions):
         review in previous_sessions or verdict.get("head") != head
         or verdict.get("approved") is not True or not verdict.get("summary", "").strip()
     ):
-        raise Stop("競合解消後の独立レビューの合格を確認できません。")
+        raise Stop(PULL_REVIEW_REJECTED)
     return review
 
 
-def check_merge_candidate(pr, job):
+def check_pull_head(pr, job):
     if validate_recovery_pull(pr) != (job["branch"], job["prepared_head"]):
         raise Stop("解消後の PR のブランチまたはコミットが変わりました。")
+
+
+def check_merge_candidate(pr, job):
+    check_pull_head(pr, job)
     if pr["mergeable"] is False:
         raise Stop("解消後の PR に GitHub が競合を検出しました。")
 
@@ -884,15 +973,15 @@ def merge_queued_pull(directory, job):
         started = datetime.fromisoformat(job["merge_requested_at"])
         if datetime.now(timezone.utc) - started > timedelta(minutes=CI_TIMEOUT_MINUTES):
             raise Stop("制限時間内に解消コミットの必須検査を確認できませんでした。")
-        return False
+        return True  # 検査待ちの間に別の Issue が main を進めないようにする。
     ensure_no_other_pull(job["number"], job["branch"])
     if job["phase"] == "review-resolution":
-        recovery = directory / "recovery"
+        recovery = pull_recovery(directory, job)
         if not (recovery / "checkout" / RECOVERY_BROWSER_SPEC).is_file() or RECOVERY_CI_PATHS.intersection(job["paths"]):
             raise Stop("配布物の画面検査を最新の main から利用できません。")
         title, body = job["input"]
         request = f"# {title}\n\n{request_body(body)}\n"
-        review = review_resolution(recovery, request, base, head, {job.get("implement")})
+        review = review_resolution(recovery, request, base, head, {job.get("implement")}, job.get("browser_report"))
         job.update(phase="merge-resolution", review=review)
         save(directory, job)
         return True
@@ -1056,7 +1145,7 @@ def tick(root, cache):
 
 
 def stop_job(directory, job, message):
-    existing_pull = job["phase"] in {"queued", "preparing", "publish-resolution", "published"} | PULL_MERGE_PHASES
+    existing_pull = "prepared_head" in job or job["phase"] in {"queued", "preparing", "publish-resolution", "published"}
     target = f"PR #{job['pull']}" if existing_pull else f"Issue #{job['number']}"
     job.update(phase="stopped", reason=message)
     save(directory, job)
@@ -1065,11 +1154,13 @@ def stop_job(directory, job, message):
 
 def process(directory, job, cache):
     try:
+        if job["phase"] == "stopped" and (directory / "refresh-request").is_file():
+            return refresh_queued_pull(directory, job)
         if job["phase"] == "queued":
             return prepare_queued_pull(directory, job)
         if job["phase"] == "publish-resolution":
             return publish_queued_pull(directory, job)
-        if job["phase"] == "published":
+        if job["phase"] == "published" or job.get("reason") == PULL_REVIEW_REJECTED:
             begin_published_merge(directory, job)
         if job["phase"] in PULL_MERGE_PHASES:
             return merge_queued_pull(directory, job)
@@ -1112,20 +1203,31 @@ def main():
     enrollment.add_argument("--queue-pull", type=int, metavar="PR")
     enrollment.add_argument("--publish-pull", type=int, metavar="PR")
     enrollment.add_argument("--merge-pull", type=int, metavar="PR")
+    enrollment.add_argument("--refresh-pull", type=int, metavar="PR")
+    parser.add_argument("--browser-report", type=Path, metavar="FILE")
     parser.add_argument("--issue", type=int, metavar="ISSUE")
     args = parser.parse_args()
     if (args.queue_pull is None) != (args.issue is None) or any(
-        number is not None and number < 1 for number in (args.queue_pull, args.publish_pull, args.merge_pull, args.issue)
+        number is not None and number < 1
+        for number in (args.queue_pull, args.publish_pull, args.merge_pull, args.refresh_pull, args.issue)
     ):
         parser.error("PR または Issue には正の番号を指定し、--queue-pull と --issue は組で使ってください。")
+    if args.browser_report is not None and args.merge_pull is None and args.refresh_pull is None:
+        parser.error("--browser-report は --merge-pull または --refresh-pull と組で使ってください。")
     if not args.codex_home.is_absolute() or not args.codex_home.is_dir():
         parser.error("--codex-home に実行専用の絶対パスを指定してください。")
     os.environ["CODEX_HOME"] = str(args.codex_home.resolve())
     args.state.mkdir(mode=0o700, parents=True, exist_ok=True)
     if args.merge_pull is not None:
         try:
-            queue_published_merge(args.state.resolve(), args.merge_pull)
-        except Stop as error:
+            queue_published_merge(args.state.resolve(), args.merge_pull, args.browser_report)
+        except (Stop, OSError, ValueError) as error:
+            parser.exit(1, f"{error}\n")
+        return
+    if args.refresh_pull is not None:
+        try:
+            queue_pull_refresh(args.state.resolve(), args.refresh_pull, args.browser_report)
+        except (Stop, OSError, ValueError) as error:
             parser.exit(1, f"{error}\n")
         return
     with (args.state / "lock").open("a") as lock:

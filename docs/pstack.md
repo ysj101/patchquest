@@ -79,3 +79,7 @@ python3 scripts/pstack-issues.py --state /path/to/private-state \
 定期実行が通常のテキストファイルの競合を解消し、`pull-recovery/<PR 番号>/recovery/checkout` にコミットを用意する。登録時の PR のコミットと最新の main が保たれていれば、同じ PR のブランチにコミットを追加する。そのコミットの必須 CI と独立レビューが合格し、PR と Issue が作業可能な状態にあり、main と PR の先頭が照合できたら squash マージする。下書きや保留中の PR は、その状態を担当者が解除するまで待つ。`pull-recovery/<PR 番号>/state.json` に結果、停止理由、確認用コミットが残る。
 
 以前の版で手元に保存した解消結果は、同じ保存先を使って `--publish-pull PR番号` で反映を登録できる。反映済みの PR は `--merge-pull PR番号` で必須 CI と独立レビューの判定に進める。
+
+独立レビューで画面検査の結果を求められたときは、`--merge-pull PR番号 --browser-report FILE` で追加の実行結果を渡せる。`FILE` は JSON とし、`head` に検査対象のコミット、`result` に実行したコマンド・検査対象・結果を書く。対象が現在の解消コミットと一致する場合だけ受け付け、必須 CI と独立レビューを改めて確認する。
+
+停止中に main が進んだ場合は、`--refresh-pull PR番号` で別の作業コピーでの解消を登録できる。前回の反映コミットが PR の先頭にある場合だけ進める。新しい解消コミットの反映後は `--merge-pull PR番号` で再開する。先に検査した場合は、`--refresh-pull` と `--browser-report` を一緒に指定できる。報告には `head` の代わりに `tree` を書く。検査したファイル一式が解消後のファイル一式と一致したときに、必須 CI と独立レビューに進む。
