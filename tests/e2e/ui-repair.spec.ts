@@ -185,6 +185,8 @@ test('不合格のあと①に戻って、別の対策を選び直せる', async
 });
 
 test('対策を適用した演習を続きから始めると、開始前チェックの後に前回の対策を適用し直して演習を始められる', async ({ page }) => {
+  const resumed = page.locator('.exercise > .banner-ok');
+  await expect(resumed).toBeHidden();
   await verifyWith(page, '所有者を照合する');
   await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
   const hints = repairPanel(page).getByRole('region', { name: 'ヒント' });
@@ -192,17 +194,39 @@ test('対策を適用した演習を続きから始めると、開始前チェ�
   await backToList(page).click();
 
   await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '続きから始める' }).click();
+  const sentences = [
+    '続きから始めました。',
+    '教材アプリのデータは、最初の状態に戻っています。',
+    '前回の対策「所有者を照合する」を、もう一度付けてあります。',
+    '替えるときは「対策」タブで選び直します。',
+  ];
+  await expect(page.locator('[aria-live="polite"]')).toContainText(sentences.join('').slice(0, -1));
   await enterWorkbench(page);
-  const resumed = page.locator('.exercise').getByText('前回の対策「所有者を照合する」を使い直しました');
   await expect(resumed).toBeVisible();
+  await expect.poll(() => resumed.innerText()).toBe(sentences.join('\n'));
   await openExercisePhase(page, '対策');
   await expect(page.getByText('使っている対策：所有者を照合する')).toBeVisible();
   await expect(hints.getByText('取得時（note.read）に所有者を照合する')).toBeVisible();
   await expect(hints.getByRole('button', { name: '解法を見る' })).toBeVisible();
   // 記録の合格は、再検証するまで現在の合格として扱わない
   await expect(seals(page)).toContainText('防御：記録あり（もう一度テストすると確定）');
-  // 対策を外すと、使い直した知らせは合わなくなるので消える
   await page.getByRole('button', { name: '対策を外す' }).click();
+  await expect(resumed).toBeHidden();
+});
+
+test('対策を付けて再開した演習で別の対策を選ぶと、再開の知らせが消える', async ({ page }) => {
+  await verifyWith(page, '所有者を照合する');
+  await expect(verifyResults(page)).toContainText('防御できました', { timeout: 15_000 });
+  await backToList(page).click();
+
+  await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '続きから始める' }).click();
+  await enterWorkbench(page);
+  await openExercisePhase(page, '対策');
+  const resumed = page.locator('.exercise > .banner-ok');
+  await expect(resumed).toBeVisible();
+
+  await page.getByRole('radio', { name: /すべて拒否する/ }).check();
+  await expect(page.getByText('使っている対策：すべて拒否する')).toBeVisible();
   await expect(resumed).toBeHidden();
 });
 
@@ -300,6 +324,7 @@ test('対策の候補は、続きから始めても同じ順に並ぶ', async ({
   await backToList(page).click();
   await page.locator('[data-mission="test-pack"]').getByRole('button', { name: '続きから始める' }).click();
   await enterWorkbench(page);
+  await expect(page.locator('.exercise > .banner-ok')).toBeHidden();
   await openExercisePhase(page, '対策');
   await expect(labels).toHaveText(shown);
 });

@@ -187,8 +187,13 @@ export class ExerciseView {
     this.resumeNote.hidden = !resumed;
     this.resumedDefense = resumed?.id ?? null;
     if (!resumed) return;
-    const message = `データを最初の状態に戻し、前回の対策「${resumed.label}」を使い直しました`;
-    this.resumeNote.textContent = `${message}。`;
+    const message = [
+      '続きから始めました',
+      '教材アプリのデータは、最初の状態に戻っています',
+      `前回の対策「${resumed.label}」を、もう一度付けてあります`,
+      '替えるときは「対策」タブで選び直します',
+    ].join('。');
+    fill(this.resumeNote, `${message}。`);
     this.announce(message);
   }
 
