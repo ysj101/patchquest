@@ -474,6 +474,236 @@ class ConflictRecoveryTest(unittest.TestCase):
                 self.repair(self.directory, self.job, self.base)
         self.stubs["local_check"].assert_not_called()
 
+    def existing_pull(self):
+        repo = RUNNER["REPO"]
+        return {
+            "state": "open", "user": {"login": RUNNER["OWNER"]}, "labels": [],
+            "draft": False, "merged": False, "mergeable": True, "mergeable_state": "clean",
+            "head": {"repo": {"full_name": repo}, "ref": "observation-log", "sha": self.previous},
+            "base": {"repo": {"full_name": repo}, "ref": "main"},
+        }
+
+    def existing_pull_stubs(self, pull):
+        issue = {
+            "state": "open", "user": {"login": RUNNER["OWNER"]}, "labels": [{"name": "Ready"}],
+            "title": "案内を修正", "body": "## 完了条件\n両方の案内を表示する。\n",
+        }
+        return dict(
+            self.stubs, github=Mock(return_value=pull), read_issue=Mock(return_value=issue),
+            ready_by_owner=Mock(return_value=True), main_head=Mock(return_value=self.base),
+            existing_pulls=Mock(return_value=[12]), merge=Mock(),
+        )
+
+    def test_定期実行が既存PRのブランチだけに解消を反映する(self):
+        queue_pull = RUNNER["queue_pull"]
+        pull = self.existing_pull()
+        stubs = self.existing_pull_stubs(pull)
+        self.git(self.remote, "branch", "observation-log", self.previous)
+        directory = self.directory / "pull-recovery" / "12"
+        state_file = directory / "state.json"
+
+        def github(_):
+            pull["head"]["sha"] = self.git(self.remote, "rev-parse", "observation-log")
+            return pull
+
+        def codex(directory, phase, mode, request):
+            self.assertEqual((phase, mode), ("resolve", "implement"))
+            self.assertIn("両方の案内を表示する", Path(request).read_text())
+            file = directory / "checkout" / "README.md"
+            self.assertIn("<<<<<<<", file.read_text())
+            file.write_text("main の変更\nPR の変更\n")
+            return "new-implementation", "両方の案内を表示"
+
+        with patch.dict(queue_pull.__globals__, dict(stubs, codex_events=codex, github=github)):
+            queue_pull(self.directory, 12, 11)
+            RUNNER["tick"](self.directory, None)
+            job = json.loads(state_file.read_text())
+            self.assertEqual((job["phase"], job["head"]), ("publish-resolution", self.previous))
+            self.assertEqual(self.git(self.remote, "rev-parse", "observation-log"), self.previous)
+            RUNNER["tick"](self.directory, None)
+            RUNNER["tick"](self.directory, None)
+        checkout = directory / "recovery" / "checkout"
+        self.assertEqual(self.git(checkout, "rev-list", "--parents", "-1", "HEAD").split(),
+                         [job["prepared_head"], self.base, self.previous])
+        self.assertEqual(self.git(self.remote, "rev-parse", "observation-log"), job["prepared_head"])
+        self.assertEqual(self.git(self.remote, "rev-parse", "main"), self.base)
+        self.assertEqual(json.loads(state_file.read_text())["phase"], "review-resolution")
+        stubs["merge"].assert_not_called()
+
+    def test_保存済みの解消は反映登録まで待ちPRが進んだ場合は送信しない(self):
+        pull = self.existing_pull()
+        stubs = self.existing_pull_stubs(pull)
+        directory = self.directory / "pull-recovery" / "12"
+        directory.mkdir(parents=True)
+        job = dict(self.job, phase="prepared", branch="observation-log", prepared_head="prepared")
+        RUNNER["save"](directory, job)
+        tick = RUNNER["tick_queued_pulls"]
+        with patch.dict(tick.__globals__, dict(stubs, git=Mock())):
+            self.assertFalse(tick(self.directory, None))
+            stubs["github"].assert_not_called()
+            RUNNER["queue_prepared_publication"](self.directory, 12)
+            pull["head"]["sha"] = self.base
+            tick(self.directory, None)
+            tick.__globals__["git"].assert_not_called()
+        saved = json.loads((directory / "state.json").read_text())
+        self.assertEqual(saved["phase"], "stopped")
+        self.assertIn("コミットが変わりました", saved["reason"])
+
+    def test_別のリポジトリのPRや対象Issueと無関係なPRを登録しない(self):
+        pull = self.existing_pull()
+        queue_pull = RUNNER["queue_pull"]
+        stubs = self.existing_pull_stubs(pull)
+        with patch.dict(queue_pull.__globals__, stubs):
+            pull["head"]["repo"] = {"full_name": "someone/other"}
+            with self.assertRaisesRegex(STOP, "このリポジトリ"):
+                queue_pull(self.directory, 12, 11)
+            pull["head"]["repo"] = {"full_name": RUNNER["REPO"]}
+            stubs["existing_pulls"].return_value = []
+            with self.assertRaisesRegex(STOP, "関連を確認できません"):
+                queue_pull(self.directory, 12, 11)
+        self.assertFalse((self.directory / "pull-recovery").exists())
+
+    def test_登録後にPRのコミットが変わったら解消を始めない(self):
+        pull = self.existing_pull()
+        queue_pull = RUNNER["queue_pull"]
+        codex = Mock()
+        stubs = dict(self.existing_pull_stubs(pull), codex_events=codex)
+        with patch.dict(queue_pull.__globals__, stubs):
+            queue_pull(self.directory, 12, 11)
+            pull["head"]["sha"] = self.base
+            RUNNER["tick_queued_pulls"](self.directory, None)
+        directory = self.directory / "pull-recovery" / "12"
+        job = json.loads((directory / "state.json").read_text())
+        self.assertEqual(job["phase"], "stopped")
+        self.assertIn("コミットが変わりました", job["reason"])
+        self.assertFalse((directory / "recovery").exists())
+        codex.assert_not_called()
+
+    def published_pull(self):
+        pull = self.existing_pull()
+        pull["head"]["sha"] = "resolved"
+        directory = self.directory / "pull-recovery" / "12"
+        spec = directory / "recovery" / "checkout" / RUNNER["RECOVERY_BROWSER_SPEC"]
+        spec.parent.mkdir(parents=True)
+        spec.touch()
+        stubs = dict(self.existing_pull_stubs(pull), successful_ci=Mock(), review_resolution=Mock(),
+                     ensure_no_other_pull=Mock(), squash_pull=Mock())
+        issue = stubs["read_issue"].return_value
+        job = dict(self.job, phase="published", base=self.base, branch="observation-log", prepared_head="resolved",
+                   input=[issue["title"], issue["body"]], paths=["README.md"])
+        RUNNER["save"](directory, job)
+        return directory, pull, stubs
+
+    def test_公開済みPRの同じコミットのCIと独立レビューが通ったらマージする(self):
+        directory, pull, stubs = self.published_pull()
+        stubs["successful_ci"].side_effect = [False, True, True, True]
+        stubs["review_resolution"].return_value = "independent-review"
+        tick = RUNNER["tick_queued_pulls"]
+        with patch.dict(tick.__globals__, stubs):
+            self.assertFalse(tick(self.directory, None))
+            RUNNER["queue_published_merge"](self.directory, 12)
+            self.assertEqual(json.loads((directory / "state.json").read_text())["phase"], "published")
+            self.assertTrue((directory / "merge-request").is_file())
+            self.assertTrue(tick(self.directory, None))
+            stubs["review_resolution"].assert_not_called()
+            tick(self.directory, None)
+            stubs["squash_pull"].assert_not_called()
+            pull["mergeable_state"] = "blocked"
+            tick(self.directory, None)
+            stubs["squash_pull"].assert_not_called()
+            pull["mergeable_state"] = "clean"
+            tick(self.directory, None)
+            stubs["squash_pull"].assert_called_once_with(12, "resolved")
+            pull.update(merged=True, merge_commit_sha="squash-result")
+            tick(self.directory, None)
+        for args in stubs["successful_ci"].call_args_list:
+            self.assertEqual((args.args[0]["head"], args.args[1]), ("resolved", 12))
+        stubs["review_resolution"].assert_called_once()
+        job = json.loads((directory / "state.json").read_text())
+        self.assertEqual((job["phase"], job["merge_sha"]), ("merged", "squash-result"))
+
+    def test_独立レビューの差し戻しやmainの更新があれば既存PRをマージしない(self):
+        directory, _, stubs = self.published_pull()
+        stubs["successful_ci"].return_value = True
+        tick = RUNNER["tick_queued_pulls"]
+        with patch.dict(tick.__globals__, stubs):
+            RUNNER["queue_published_merge"](self.directory, 12)
+            RUNNER["begin_published_merge"](directory, json.loads((directory / "state.json").read_text()))
+            saved = json.loads((directory / "state.json").read_text())
+            stubs["review_resolution"].side_effect = STOP("独立レビューで差し戻し")
+            tick(self.directory, None)
+            rejected = json.loads((directory / "state.json").read_text())
+            self.assertEqual(rejected["phase"], "stopped")
+            self.assertIn("差し戻し", rejected["reason"])
+            RUNNER["save"](directory, dict(saved, phase="merge-resolution", review="approved"))
+            stubs["main_head"].return_value = "advanced"
+            tick(self.directory, None)
+        changed = json.loads((directory / "state.json").read_text())
+        self.assertEqual(changed["phase"], "stopped")
+        self.assertIn("main が進んだ", changed["reason"])
+        stubs["squash_pull"].assert_not_called()
+
+    def test_対象コミットの画面検査だけを独立レビューのやり直しに渡す(self):
+        directory, _, stubs = self.published_pull()
+        stubs["review_resolution"].return_value = "new-independent-review"
+        state_file = directory / "state.json"
+        job = json.loads(state_file.read_text())
+        RUNNER["save"](directory, dict(job, phase="stopped", reason=RUNNER["PULL_REVIEW_REJECTED"]))
+        report = self.directory / "report.json"
+        report.write_text(json.dumps(dict(head="previous", result="Chrome: 2 passed")))
+        with self.assertRaisesRegex(STOP, "対象コミットと一致しません"):
+            RUNNER["queue_published_merge"](self.directory, 12, report)
+        self.assertFalse((directory / "merge-request").exists())
+        report.write_text(json.dumps(dict(head="resolved", result="Chrome: 2 passed")))
+        RUNNER["queue_published_merge"](self.directory, 12, report)
+        tick = RUNNER["tick_queued_pulls"]
+        with patch.dict(tick.__globals__, stubs):
+            tick(self.directory, None)
+        self.assertEqual(stubs["review_resolution"].call_args.args[-1], "Chrome: 2 passed")
+        self.assertFalse((directory / "merge-request").exists())
+        stubs["squash_pull"].assert_not_called()
+
+    def test_mainが進んだ停止中のPRを前回反映したコミットからやり直す(self):
+        directory, _, stubs = self.published_pull()
+        state_file = directory / "state.json"
+        job = json.loads(state_file.read_text())
+        RUNNER["save"](directory, dict(job, phase="stopped", reason="main が進みました", review="old-review"))
+        (directory / "merge-request").touch()
+        stubs["main_head"].return_value = "advanced"
+        RUNNER["queue_pull_refresh"](self.directory, 12)
+        self.assertEqual(json.loads(state_file.read_text())["phase"], "stopped")
+        tick = RUNNER["tick_queued_pulls"]
+        with patch.dict(tick.__globals__, stubs):
+            tick(self.directory, None)
+        revived = json.loads(state_file.read_text())
+        self.assertEqual((revived["phase"], revived["head"]), ("queued", "resolved"))
+        self.assertEqual(RUNNER["pull_recovery"](directory, revived).name, "recovery-2")
+        self.assertNotIn("review", revived)
+        self.assertFalse(revived["auto_merge"])
+        self.assertFalse((directory / "merge-request").exists())
+        stubs["squash_pull"].assert_not_called()
+
+    def test_検査したファイル一式が解消結果と一致する場合だけ報告を引き継ぐ(self):
+        queue_pull = RUNNER["queue_pull"]
+        for matches in (True, False):
+            with self.subTest(matches=matches):
+                root = self.directory / str(matches)
+                root.mkdir()
+                pull = self.existing_pull()
+                stubs = self.existing_pull_stubs(pull)
+                with patch.dict(queue_pull.__globals__, stubs):
+                    queue_pull(root, 12, 11)
+                directory = root / "pull-recovery" / "12"
+                job = json.loads((directory / "state.json").read_text())
+                tree = "a" * 40 if matches else "b" * 40
+                job.update(auto_merge=False, pending_browser_report=dict(tree=tree, result="Chrome: 3 passed"))
+                stubs.update(git=Mock(side_effect=[self.previous, "merge-base", "a" * 40]),
+                             recovery_checkout=Mock(), commit_recovery=Mock(return_value=("resolved", ["README.md"], None)))
+                with patch.dict(queue_pull.__globals__, stubs):
+                    RUNNER["prepare_queued_pull"](directory, job)
+                self.assertIs(job["auto_merge"], matches)
+                self.assertEqual("browser_report" in job, matches)
+
     def test_過去にローカルの画面検査で止まった管理下のPRを再判定する(self):
         tick = RUNNER["tick"]
         cache = Path("/cache")
