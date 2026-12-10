@@ -1,3 +1,4 @@
+import base64
 import json
 from pathlib import Path
 import runpy
@@ -196,6 +197,19 @@ class ChangeGateTest(unittest.TestCase):
         with self.assertRaisesRegex(STOP, "保護対象"):
             VALIDATE_CHANGE(self.root, self.base)
 
+    def test_比較用の環境変数を追加すると通常の画面検査に直すよう求める(self):
+        spec = "tests/e2e/guide.spec.ts"
+        self.write(spec, "if (process.env.DEMO_GUIDE_PADDING === '1') compare();\n")
+        paths = VALIDATE_CHANGE(self.root, self.base)
+        with self.assertRaisesRegex(STOP, "別々の Playwright ケース"):
+            RUNNER["require_default_browser_cases"](self.root, self.base, RUNNER["browser_specs"](paths))
+        self.git("add", "--", spec)
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "existing")
+        base = self.git("rev-parse", "HEAD")
+        self.write(spec, "if (process.env.DEMO_GUIDE_PADDING === '1') compare();\ntest('通常表示', view);\n")
+        paths = VALIDATE_CHANGE(self.root, base)
+        RUNNER["require_default_browser_cases"](self.root, base, RUNNER["browser_specs"](paths))
+
     def test_シンボリックリンクとファイルモードの変更を拒む(self):
         link = self.root / "link"
         link.symlink_to(self.root.parent)
@@ -226,6 +240,40 @@ class ChangeGateTest(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError) as error:
             VALIDATE_CHANGE(self.root, self.base)
         self.assertIn("trailing whitespace", error.exception.stdout)
+
+
+class BrowserEvidenceTest(unittest.TestCase):
+    def test_実行した比較条件と報告のない条件をレビューで区別できる(self):
+        file = "tests/e2e/guide.spec.ts"
+        missing = "tests/e2e/not-discovered.spec.ts"
+
+        def suite(mode, actual):
+            return {"title": mode, "file": file, "specs": [{
+                "title": "フォーカス先を覆わない", "file": file,
+                "tests": [{"projectName": "chrome", "results": [{"status": value} for value in actual]}],
+            }]}
+
+        fixed = suite("画面に固定する表示", ["failed", "passed"])
+        failed, passed = fixed["specs"][0]["tests"][0]["results"]
+        for result, measurement in [(failed, -25), (passed, 12)]:
+            result["attachments"] = [{
+                "name": "browser-comparison", "contentType": "application/json",
+                "body": base64.b64encode(json.dumps({"gap": measurement}).encode()).decode(),
+            }]
+        cases = [suite("通常表示", ["passed"]), fixed, suite("未実行の比較", ["skipped"])]
+        data = {"stats": {"expected": 1, "unexpected": 0, "flaky": 1, "skipped": 1},
+                "suites": [{"title": file, "file": file, "specs": [], "suites": cases}]}
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "report.json"
+            log = Path(folder) / "e2e.log"
+            report.write_text(json.dumps(data))
+            log.write_text("2 passed, 1 skipped\n")
+            result = RUNNER["e2e_summary"](report, log, {file, missing})
+        self.assertIn('"通常表示 › フォーカス先を覆わない": passed', result)
+        self.assertIn('"画面に固定する表示 › フォーカス先を覆わない": passed、測定値 {"gap": 12}', result)
+        self.assertNotIn('{"gap": -25}', result)
+        self.assertIn('"未実行の比較 › フォーカス先を覆わない": skipped', result)
+        self.assertIn(f"{missing}: 実行されたケースはありません。", result)
 
 
 class BuildChecksTest(unittest.TestCase):

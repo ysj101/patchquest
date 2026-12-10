@@ -1,4 +1,6 @@
 import argparse
+import base64
+import binascii
 from collections import deque
 from datetime import datetime, timedelta, timezone
 import fcntl
@@ -21,6 +23,7 @@ PROTECTED_DIRECTORIES = {".github", ".githooks", ".machine", "apps", "catalog", 
 PROTECTED_FILES = {"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"}
 PROTECTED_PREFIXES = {"scripts/pstack-", "platform/ui/security-"}
 MISSION_TEST = re.compile(r"missions/[a-z0-9]+(?:-[a-z0-9]+)*/__tests__/[^/]+\.spec\.ts")
+BROWSER_TEST_ENV = re.compile(r"""\bprocess(?:\s*\.\s*env\b|\s*\[\s*['"]env['"]\s*\])""")
 MANUAL_UI = {"request-sender", "repair", "repair-record", "verdict", "vulnerability-terms"}
 REQUIRED_JOBS = {"品質ゲート・ビルド", "配布物の確認（Chrome）"}
 SCRIPT = Path(__file__).resolve().with_name("pstack-codex.sh")
@@ -35,6 +38,8 @@ MANUAL_SCOPE = re.compile(
 COMMAND_TIMEOUT_SECONDS = 600
 E2E_TIMEOUT_SECONDS = 1800
 MAX_E2E_REPORT_BYTES = 16 * 1024 * 1024
+MAX_REVIEW_BROWSER_CASES = 80
+MAX_BROWSER_COMPARISON_LENGTH = 1024
 E2E_LOG_TAIL_LINES = 20
 FAILURE_EXCERPT_LINES = 200
 MAX_FIX_ROUNDS = 1
@@ -318,23 +323,74 @@ def prune_suppressions(directory):
         run("pnpm", "run", "lint:prune", cwd=directory / "checkout", output=output, combine=True)
 
 
-def executed_specs(suites):
+def browser_specs(paths):
+    return {
+        path for path in paths
+        if (path.startswith("tests/e2e/") and path.endswith(".spec.ts")) or MISSION_TEST.fullmatch(path)
+    }
+
+
+def require_default_browser_cases(checkout, base, specs):
+    for spec in sorted(specs):
+        diff = git(checkout, "--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--unified=0", base, "--", spec)
+        if any(BROWSER_TEST_ENV.search(line[1:]) for line in diff.splitlines() if line.startswith("+") and not line.startswith("+++")):
+            raise Stop(f"{spec} に環境変数で検査を切り替える変更があります。比較条件を通常実行される別々の Playwright ケースに分けてください。")
+
+
+def comparison_measurement(result):
+    for attachment in result.get("attachments", []):
+        if attachment.get("name") != "browser-comparison" or attachment.get("contentType") != "application/json":
+            continue
+        body = attachment.get("body", "")
+        if not isinstance(body, str) or not 0 < len(body) <= MAX_BROWSER_COMPARISON_LENGTH:
+            continue
+        try:
+            data = json.loads(base64.b64decode(body, validate=True))
+        except (binascii.Error, ValueError, RecursionError):
+            continue
+        if isinstance(data, dict):
+            return json.dumps(data, ensure_ascii=False)
+    return ""
+
+
+def browser_cases(suites, group=()):
     for suite in suites:
+        title = suite.get("title")
+        names = (*group, title) if title and title != suite.get("file") else group
         for spec in suite["specs"]:
             for test in spec["tests"]:
-                if any(result["status"] != "skipped" for result in test["results"]):
-                    yield f"[{test['projectName']}] {spec['file']}"
-        yield from executed_specs(suite.get("suites", []))
+                ran = [result for result in test["results"] if result["status"] != "skipped"]
+                result = ran[-1] if ran else {"status": "skipped"}
+                yield (test["projectName"], spec["file"], " › ".join((*names, spec.get("title", ""))),
+                       result["status"], comparison_measurement(result))
+        yield from browser_cases(suite.get("suites", []), names)
 
 
-def e2e_summary(report_path, log_path):
+def changed_browser_summary(cases, changed_specs):
+    relevant = [case for case in cases if case[1] in changed_specs]
+    if not changed_specs:
+        return ""
+    lines = ["\n変更した画面検査のケースと結果（JSON レポート）\n\n"]
+    for project, path, title, outcome, measurement in sorted(relevant)[:MAX_REVIEW_BROWSER_CASES]:
+        evidence = f"、測定値 {measurement}" if measurement else ""
+        lines.append(f"- [{project}] {path} {json.dumps(title, ensure_ascii=False)}: {outcome}{evidence}\n")
+    missing = changed_specs - {path for _, path, _, outcome, _ in relevant if outcome != "skipped"}
+    for path in sorted(missing):
+        lines.append(f"- {path}: 実行されたケースはありません。\n")
+    if len(relevant) > MAX_REVIEW_BROWSER_CASES:
+        lines.append(f"- 残り {len(relevant) - MAX_REVIEW_BROWSER_CASES} 件は {MAX_REVIEW_BROWSER_CASES} 件の上限により省略。\n")
+    return "".join(lines)
+
+
+def e2e_summary(report_path, log_path, changed_specs):
     with report_path.open("rb") as output:
         data = output.read(MAX_E2E_REPORT_BYTES + 1)
     if len(data) > MAX_E2E_REPORT_BYTES:
         raise Stop("E2E の結果が大きすぎます。e2e.log と e2e-results.json を確認してください。")
     report = json.loads(data)
     stats = report["stats"]
-    specs = sorted(set(executed_specs(report["suites"])))
+    cases = list(browser_cases(report["suites"]))
+    specs = sorted({f"[{project}] {path}" for project, path, _, outcome, _ in cases if outcome != "skipped"})
     if not specs or stats["unexpected"] or not (stats["expected"] or stats["flaky"]):
         raise Stop("実行済みの E2E の合格を確認できません。e2e.log を確認してください。")
     with log_path.open(errors="replace") as output:
@@ -346,6 +402,7 @@ def e2e_summary(report_path, log_path):
         f"- 期待どおり {stats['expected']}、失敗 {stats['unexpected']}、"
         f"再試行で成功 {stats['flaky']}、未実行 {stats['skipped']}\n\n"
         "実行した検査ファイル\n\n" + "\n".join(f"- {spec}" for spec in specs)
+        + "\n" + changed_browser_summary(cases, changed_specs)
         + "\n\ne2e.log の末尾\n\n" + "".join(f"    {line}\n" for line in tail.splitlines())
     )
 
@@ -378,13 +435,19 @@ def failure_excerpt(directory, error):
     return f"{log.name} の抜粋\n\n" + "".join(f"    {line}\n" for line in picked)
 
 
-def local_e2e(directory):
+def local_e2e(directory, base, paths):
     checkout = directory / "checkout"
+    specs = {path for path in browser_specs(paths) if (checkout / path).is_file()}
     log = directory / "e2e.log"
     report = directory / "e2e-results.json"
     env = dict(os.environ, CI="true", PLAYWRIGHT_JSON_OUTPUT_FILE=str(report))
     try:
         with log.open("w") as output:
+            try:
+                require_default_browser_cases(checkout, base, specs)
+            except Stop as error:
+                output.write(f"{error}\n")
+                raise
             options = dict(cwd=checkout, output=output, timeout=E2E_TIMEOUT_SECONDS, combine=True)
             run("node", "scripts/build.mjs", "--test", **options)
             run("pnpm", "exec", "playwright", "test", "--project", "chrome", "--project", "chrome-quiet",
@@ -394,7 +457,7 @@ def local_e2e(directory):
     except subprocess.CalledProcessError as error:
         raise Stop("E2E のビルドまたは画面検査が失敗しました。e2e.log を確認してください。") from error
     try:
-        return e2e_summary(report, log)
+        return e2e_summary(report, log, specs)
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise Stop("E2E の結果を読み取れません。e2e.log を確認してください。") from error
 
@@ -418,6 +481,9 @@ def build(directory, job, cache):
         "該当するときや受入条件を特定できないときは変更せず停止理由を返してください。"
         "実装担当は実際の入口と修正の根拠を確認し、実行できた検査の結果を報告してください。"
         "画面の受入条件に対応する Playwright 検査を tests/e2e に追加または更新してください。"
+        "複数案を比較するときは、案ごとの名前を付けたケースを登録し、通常の Chrome 検査で全案が実行されるようにしてください。"
+        "環境変数によってテスト内の検査内容を変えず、比較用のケースの中で条件を設定してください。"
+        "比較して得た数値や可否は testInfo.attach で browser-comparison という名前の短い application/json として記録してください。"
         "サンドボックス内でブラウザを起動できなくても構いません。呼び出し元がサンドボックス外で実行し、結果をレビューに渡します。"
         "計画のコミットと pnpm run check、"
         "依存の準備、最終コミット、PR の操作は呼び出し元が担当します。"
@@ -442,7 +508,7 @@ def build(directory, job, cache):
         paths = validate_change(checkout, plan_head)
         try:
             local_check(directory)
-            e2e = local_e2e(directory)
+            e2e = local_e2e(directory, plan_head, paths)
             break
         except (Stop, subprocess.CalledProcessError) as error:
             if attempt == MAX_FIX_ROUNDS:
@@ -480,6 +546,7 @@ def build(directory, job, cache):
             request.read_text() + "\n## 独立レビューの差し戻し\n\n"
             "前回の実装は作業ツリーに残っています。独立レビューが次の理由で合格にしませんでした。"
             "指摘が受入条件の検証不足なら、その受入条件を確かめる Playwright 検査を tests/e2e に追加または更新してください。"
+            "特定の案や条件の実行記録がなければ、その案や条件を通常の Chrome 検査で実行する名前付きのケースにしてください。"
             "実装の不具合なら直してください。保護対象のパスは変更しないでください。\n\n"
             + str(verdict.get("summary", "")) + "\n"
         )
@@ -491,7 +558,7 @@ def build(directory, job, cache):
             paths = validate_change(checkout, plan_head)
             try:
                 local_check(directory)
-                e2e = local_e2e(directory)
+                e2e = local_e2e(directory, plan_head, paths)
                 break
             except (Stop, subprocess.CalledProcessError) as error:
                 if attempt == MAX_FIX_ROUNDS:
